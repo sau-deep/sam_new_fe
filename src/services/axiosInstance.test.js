@@ -3,6 +3,7 @@
 jest.mock('axios', () => jest.requireActual('axios/dist/browser/axios.cjs'));
 
 /* eslint-disable import/first */
+import { fetchReleasePolicy } from './releasePolicyService';
 import api, { clearApiCache, _apiCacheSize } from './axiosInstance';
 /* eslint-enable import/first */
 
@@ -121,4 +122,24 @@ it('honours noCache and invalidation by url pattern', async () => {
   clearApiCache('/form-location/HOUSE_HOLD');
   await api.get('/form-location/HOUSE_HOLD');
   expect(calls).toHaveLength(3);
+});
+
+it('treats a 401 from the optional policy as a failed check without expiring the session', async () => {
+  localStorage.setItem('iegAccessToken', 'current-session');
+  api.defaults.adapter = async config => {
+    expect(config.headers.Authorization).toBeUndefined();
+    throw Object.assign(new Error('Unauthorized'), { config, response: { status: 401 } });
+  };
+  await expect(fetchReleasePolicy()).rejects.toThrow('Unauthorized');
+  expect(localStorage.getItem('iegAccessToken')).toBe('current-session');
+});
+
+it('keeps a newer login when a previous session receives a late 401', async () => {
+  localStorage.setItem('iegAccessToken', 'old-session');
+  api.defaults.adapter = async config => {
+    localStorage.setItem('iegAccessToken', 'new-session');
+    throw Object.assign(new Error('Unauthorized'), { config, response: { status: 401 } });
+  };
+  await expect(api.get('/private')).rejects.toThrow('Unauthorized');
+  expect(localStorage.getItem('iegAccessToken')).toBe('new-session');
 });

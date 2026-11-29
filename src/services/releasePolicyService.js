@@ -23,7 +23,7 @@ export function readLastKnownPolicy() {
 }
 
 export async function fetchReleasePolicy() {
-  const res = await api.get('/app/releases/policy', { noCache: true, timeout: POLICY_TIMEOUT_MS });
+  const res = await api.get('/app/releases/policy', { publicRequest: true, noCache: true, timeout: POLICY_TIMEOUT_MS });
   const policy = res?.data;
   if (!isSupportedPolicy(policy)) {
     // A newer policy format: keep using the last one we understood.

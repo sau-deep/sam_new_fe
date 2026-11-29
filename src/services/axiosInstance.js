@@ -90,7 +90,7 @@ export function _apiCacheSize() {
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(JWT_KEY);
-  if (token) {
+  if (token && !config.publicRequest) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   if (wantsReleaseHeaders(config)) {
@@ -141,9 +141,12 @@ api.interceptors.response.use(
 
     if (error.response?.status === 401) {
       const isDevBypass = process.env.NODE_ENV === "development" && localStorage.getItem("sam_dev_user");
-      if (!isDevBypass) {
+      const currentToken = localStorage.getItem(JWT_KEY);
+      const sentAuthorization = error.config?.headers?.Authorization;
+      if (!isDevBypass && !error.config?.publicRequest && currentToken &&
+          sentAuthorization === `Bearer ${currentToken}`) {
         localStorage.removeItem(JWT_KEY);
-        window.location.href = "/auth/login";
+        if (window.location.pathname !== "/auth/login") window.location.replace("/auth/login");
       }
     }
     return Promise.reject(error);

@@ -47,7 +47,7 @@ export default function Login() {
       const { data } = await api.post("/auth/signin", {
         username: values.username,
         password: values.password,
-      });
+      }, { publicRequest: true });
       if (data.success) {
         if (process.env.REACT_APP_SURVEYOR_ONLY === "true" && !isSurveyorAccount(data.data.authorities)) {
           message.error(surveyText("Please sign in with a surveyor account."));
