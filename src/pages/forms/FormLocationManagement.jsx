@@ -77,6 +77,21 @@ async function settleWithLimit(items, limit, task) {
 }
 
 
+function locationOptions(rows, field) {
+  const names = new Set();
+  const repeated = new Set();
+  rows.forEach(row => {
+    if (names.has(row[field])) repeated.add(row[field]);
+    names.add(row[field]);
+  });
+  return rows.map(row => {
+    const code = row[field + "Code"];
+    const key = JSON.stringify([row.stateCode, row.districtCode, row.blockCode, row.villageCode, row[field]]);
+    const label = repeated.has(row[field]) ? `${row[field]} (${row.stateCode}/${code})` : row[field];
+    return <Option key={key} value={key} data={row}>{label}</Option>;
+  });
+}
+
 export default function FormLocationManagement() {
   const [form]       = Form.useForm();
   const [customForm] = Form.useForm();
@@ -135,21 +150,16 @@ export default function FormLocationManagement() {
   const [customSelDistrict,    setCustomSelDistrict]    = useState(null); // full district object
   const [customSelBlock,       setCustomSelBlock]       = useState(null); // full block object
 
-  const districtOptions = stateCode
-    ? locationData.districts.filter(d => String(d.stateCode) === String(stateCode))
-    : [];
-  const blockOptions = districtCode
-    ? Array.from(
-        new Map(
-          locationData.blocks
-            .filter(b => String(b.districtCode) === String(districtCode))
-            .map(b => [b.block, b])
-        ).values()
-      )
-    : [];
-  const villageOptions = blockCode
-    ? (locationData.villages || []).filter(v => String(v.blockCode) === String(blockCode))
-    : [];
+  const stateNames = [...new Set(locationData.districts.map(d => d.state?.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const districtOptions = locationData.districts.filter(d => d.state?.trim() === selectedState);
+  const blockOptions = locationData.blocks.filter(b =>
+    b.stateCode === stateCode && b.districtCode === districtCode && b.district === selectedDistrict
+  );
+  const villageOptions = (locationData.villages || []).filter(v =>
+    v.stateCode === stateCode && v.districtCode === districtCode && v.district === selectedDistrict
+    && v.blockCode === blockCode && v.block === selectedBlock
+  );
 
   // ─── Cache invalidation ───────────────────────────────────────────────────
   // Clears both the localStorage entry and the module-level in-memory cache so
@@ -213,30 +223,30 @@ export default function FormLocationManagement() {
   };
 
   const handleStateChange = (value) => {
-    const entry = locationData.districts.find(d => d.state === value);
     setSelectedState(value);
-    setStateCode(entry?.stateCode ?? null);
+    setStateCode(null);
     clearDistrict();
   };
 
-  const handleDistrictChange = (value) => {
-    const district = districtOptions.find(d => d.district === value);
-    setSelectedDistrict(value);
+  const handleDistrictChange = (_, option) => {
+    const district = option.data;
+    setSelectedDistrict(district.district);
+    setStateCode(district.stateCode);
     setDistrictCode(district?.districtCode ?? null);
     clearBlock();
   };
 
-  const handleBlockChange = (value) => {
-    const b = blockOptions.find(b => b.block === value);
-    setSelectedBlock(value);
+  const handleBlockChange = (_, option) => {
+    const b = option.data;
+    setSelectedBlock(b.block);
     setBlockCode(b?.blockCode ?? null);
     setSelectedVillage(null); setVillageCode(null);
     form.setFieldsValue({ village: undefined });
   };
 
-  const handleVillageChange = (value) => {
-    const v = villageOptions.find(v => v.village === value);
-    setSelectedVillage(value);
+  const handleVillageChange = (_, option) => {
+    const v = option.data;
+    setSelectedVillage(v.village);
     setVillageCode(v?.villageCode ?? null);
   };
 
@@ -718,9 +728,7 @@ export default function FormLocationManagement() {
                           showSearch
                           filterOption={(i, o) => o?.children?.toLowerCase().includes(i.toLowerCase())}
                         >
-                          {[...new Map(locationData.districts.map(d => [d.stateCode, d])).values()]
-                            .sort((a, b) => a.state.localeCompare(b.state))
-                            .map(d => <Option key={d.stateCode} value={d.state}>{d.state}</Option>)}
+                          {stateNames.map(name => <Option key={name} value={name}>{name}</Option>)}
                         </Select>
                       </Form.Item>
                     </Col>
@@ -734,7 +742,7 @@ export default function FormLocationManagement() {
                           showSearch
                           filterOption={(i, o) => o?.children?.toLowerCase().includes(i.toLowerCase())}
                         >
-                          {districtOptions.map(d => <Option key={d.districtCode} value={d.district}>{d.district}</Option>)}
+                          {locationOptions(districtOptions, "district")}
                         </Select>
                       </Form.Item>
                     </Col>
@@ -749,7 +757,7 @@ export default function FormLocationManagement() {
                             showSearch
                             filterOption={(i, o) => o?.children?.toLowerCase().includes(i.toLowerCase())}
                           >
-                            {blockOptions.map(b => <Option key={b.blockCode} value={b.block}>{b.block}</Option>)}
+                            {locationOptions(blockOptions, "block")}
                           </Select>
                         </Form.Item>
                       </Col>
@@ -765,7 +773,7 @@ export default function FormLocationManagement() {
                             showSearch
                             filterOption={(i, o) => o?.children?.toLowerCase().includes(i.toLowerCase())}
                           >
-                            {villageOptions.map(v => <Option key={v.villageCode} value={v.village}>{v.village}</Option>)}
+                            {locationOptions(villageOptions, "village")}
                           </Select>
                         </Form.Item>
                       </Col>
@@ -1018,7 +1026,7 @@ export default function FormLocationManagement() {
                             }}
                           >
                             {locationData.blocks
-                              .filter(b => b.districtCode === customSelDistrict?.districtCode)
+                              .filter(b => b.stateCode === customSelDistrict?.stateCode && b.districtCode === customSelDistrict?.districtCode)
                               .map(b => (
                                 <Option key={b.blockCode} value={b.blockCode} data={b}>{b.block}</Option>
                               ))}
@@ -1260,12 +1268,15 @@ export default function FormLocationManagement() {
           onChange={event => setLocationSearch(event.target.value)}
           style={{ maxWidth: 360, marginBottom: 12 }}
         />
+        {query && <Text type="secondary" role="status" style={{ marginLeft: 12 }}>
+          {visibleLocations.length} matching {visibleLocations.length === 1 ? "location" : "locations"}
+        </Text>}
         <Table
           dataSource={visibleLocations}
           columns={columns}
           rowKey={r => r.id ?? `${r.blockCode}__${r.villageCode ?? ""}`}
           loading={loadingList}
-          pagination={{ pageSize: 10, showSizeChanger: false }}
+          pagination={query ? false : { pageSize: 10, showSizeChanger: false }}
           size="small"
           rowClassName={r => r.isActive === false ? "row-inactive" : ""}
           locale={{ emptyText: <Empty description={query ? "No matching locations" : "No locations assigned to this form yet."} /> }}
