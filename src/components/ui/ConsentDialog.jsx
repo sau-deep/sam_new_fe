@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState } from 'react';
 import {
   Dialog,
@@ -64,47 +65,32 @@ const ConsentDialog = ({ open, onClose, onConsentGiven }) => {
         alignItems: 'center',
         gap: 1
       }}>
-        <WhatsApp />
-        Error Reporting Consent
-      </DialogTitle>
+        <WhatsApp />{surveyText("Error Reporting Consent")} </DialogTitle>
       
       <DialogContent sx={{ pt: 3 }}>
         <Alert severity="info" sx={{ mb: 3 }}>
-          <Typography variant="body2">
-            We've detected an error with your form submission. To help us improve the system and provide better support, 
-            we'd like to send a detailed error report to our support team via WhatsApp.
-          </Typography>
+          <Typography variant="body2">{surveyText("We've detected an error with your form submission. To help us improve the system and provide better support, we'd like to send a detailed error report to our support team via WhatsApp.")} </Typography>
         </Alert>
 
-        <Typography variant="h6" gutterBottom>
-          What information will be shared?
-        </Typography>
+        <Typography variant="h6" gutterBottom>{surveyText("What information will be shared?")} </Typography>
         
         <Box sx={{ mb: 3 }}>
-          <Typography variant="body2" paragraph>
-            The error report will include:
-          </Typography>
+          <Typography variant="body2" paragraph>{surveyText("The error report will include:")} </Typography>
           <Box component="ul" sx={{ pl: 2 }}>
             <Typography component="li" variant="body2">
-              <strong>Error details:</strong> What went wrong and when
-            </Typography>
+              <strong>{surveyText("Error details:")}</strong> {surveyText("What went wrong and when")} </Typography>
             <Typography component="li" variant="body2">
-              <strong>Form data:</strong> The information you entered (excluding sensitive personal data)
-            </Typography>
+              <strong>{surveyText("Form data:")}</strong> {surveyText("The information you entered (excluding sensitive personal data)")} </Typography>
             <Typography component="li" variant="body2">
-              <strong>Your user information:</strong> Name, email, and role for support purposes
-            </Typography>
+              <strong>{surveyText("Your user information:")}</strong> {surveyText("Name, email, and role for support purposes")} </Typography>
             <Typography component="li" variant="body2">
-              <strong>Technical details:</strong> Browser information and system status
-            </Typography>
+              <strong>{surveyText("Technical details:")}</strong> {surveyText("Browser information and system status")} </Typography>
           </Box>
         </Box>
 
         <Alert severity="warning" sx={{ mb: 3 }}>
           <Typography variant="body2">
-            <strong>Important:</strong> This consent is valid for 1 year and can be revoked at any time in your settings. 
-            Your data will be used only for error resolution and system improvement.
-          </Typography>
+            <strong>{surveyText("Important:")}</strong> {surveyText("This consent is valid for 1 year and can be revoked at any time in your settings. Your data will be used only for error resolution and system improvement.")} </Typography>
         </Alert>
 
         <FormControlLabel
@@ -116,9 +102,7 @@ const ConsentDialog = ({ open, onClose, onConsentGiven }) => {
             />
           }
           label={
-            <Typography variant="body2">
-              I understand and agree to share error information for support purposes
-            </Typography>
+            <Typography variant="body2">{surveyText("I understand and agree to share error information for support purposes")} </Typography>
           }
         />
       </DialogContent>
@@ -129,18 +113,14 @@ const ConsentDialog = ({ open, onClose, onConsentGiven }) => {
           disabled={loading}
           variant="outlined"
           color="secondary"
-        >
-          Decline
-        </Button>
+        >{surveyText("Decline")} </Button>
         <Button 
           onClick={handleAccept}
           disabled={!agreed || loading}
           variant="contained"
           color="primary"
           startIcon={<WhatsApp />}
-        >
-          Accept & Send Report
-        </Button>
+        >{surveyText("Accept & Send Report")} </Button>
       </DialogActions>
     </Dialog>
   );

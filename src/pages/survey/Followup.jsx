@@ -1,3 +1,5 @@
+import { surveyText } from "utils/surveyText";
+import FormLanguageSelect from "../../components/survey/FormLanguageSelect";
 import React, {useState, useEffect, useRef} from "react";
 import Switch from '@mui/material/Switch';
 import {useNavigate, useLocation} from "react-router-dom";
@@ -476,7 +478,7 @@ const Followup = () => {
       const { fields, unmatched } = mapRequestErrors(validateFollowupRequest(request), followupFieldForKey, values);
       const errors = { ...fields, ...yupErrors };
       if (Object.keys(errors).length > 0) {
-        showFormErrors(errors, `Please correct the highlighted fields. ${errorSummary(errors)}`);
+        showFormErrors(errors, surveyText("Please correct the highlighted fields. {{part1}}", { part1: errorSummary(errors) }));
         return null;
       }
       if (Object.keys(unmatched).length > 0) {
@@ -513,7 +515,7 @@ const Followup = () => {
         setLoadingStatus(false);
         setSubmitButtonDisabled(false);
         setShowSnackBar(true);
-        setSnackBarMessage({ text: "Could not save the survey on this device. Your answers are still here - please try again.", type: "error" });
+        setSnackBarMessage({ text: surveyText("Could not save the survey on this device. Your answers are still here - please try again."), type: "error" });
         return false;
       }
       setLoadingStatus(false);
@@ -525,7 +527,7 @@ const Followup = () => {
       setShowSaveOfflineOption(false);
       setShowSnackBar(true);
       setSnackBarMessage({
-          text: "Form saved offline. It will sync when you're online.",
+          text: surveyText("Form saved offline. It will sync when you're online."),
           type: "warning",
       });
       setTimeout(() => {
@@ -561,7 +563,7 @@ const Followup = () => {
         preparedRef.current = null;
         setShowSnackBar(true);
         setSnackBarMessage({
-          text: "Form submitted successfully!",
+          text: surveyText("Form submitted successfully!"),
           type: "success",
         });
         setHasUnsavedChanges(false);
@@ -582,7 +584,7 @@ const Followup = () => {
       if (result.status === 'invalid') {
         // C1: show the server's message, mark the fields it names, keep every answer.
         const { fields } = mapRequestErrors(result.fieldErrors, followupFieldForKey, formikRef.current?.values || {});
-        showFormErrors(fields, `Submission failed: ${result.message}`);
+        showFormErrors(fields, surveyText("Submission failed: {{part1}}", { part1: result.message }));
         return;
       }
       // Network / server problem: offer Retry and Save Offline with the same request.
@@ -660,7 +662,7 @@ const Followup = () => {
             // Just went offline - notify user
             setShowSnackBar(true);
             setSnackBarMessage({
-                text: "Connection lost. Form data will be preserved locally.",
+                text: surveyText("Connection lost. Form data will be preserved locally."),
                 type: "warning",
             });
             lastNotificationTime.current = now;
@@ -668,7 +670,7 @@ const Followup = () => {
             // Just came back online
             setShowSnackBar(true);
             setSnackBarMessage({
-                text: "Connection restored. You can now submit your form.",
+                text: surveyText("Connection restored. You can now submit your form."),
                 type: "success",
             });
             lastNotificationTime.current = now;
@@ -751,7 +753,7 @@ const Followup = () => {
     return (
         <>
             <SnackBar
-                message={snackBarMessage.text}
+                message={surveyText(snackBarMessage.text)}
                 open={showSnackBar}
                 handleClose={handleCloseSnackBar}
                 type={snackBarMessage.type}
@@ -785,12 +787,13 @@ const Followup = () => {
                             <IconButton 
                                 onClick={handleGoBack}
                                 sx={{ mr: 2 }}
-                                aria-label="Go back"
+                                aria-label={surveyText("Go back")}
                             >
                                 <ArrowBack />
                             </IconButton>
-                            <Typography variant="h3" className={styles.heading}>Followup Assessment</Typography>
+                            <Typography variant="h3" className={styles.heading}>{t('followup')}</Typography>
                         </Box>
+                        <FormLanguageSelect />
                         <Formik
                             initialValues={initialValues}
                             validationSchema={(values) =>
@@ -830,9 +833,7 @@ const Followup = () => {
                                                         <Typography className={styles.sectionTitle}>
                                                             {t('general_information')}
                                                         </Typography>
-                                                        <Typography className={styles.sectionSubtitle}>
-                                                            Basic location and demographic information
-                                                        </Typography>
+                                                        <Typography className={styles.sectionSubtitle}>{surveyText("Basic location and demographic information")} </Typography>
                                                     </Box>
                                                 </Box>
                                                 <Grid container rowSpacing={2} sx={{
@@ -850,7 +851,7 @@ const Followup = () => {
                                                             size="small"
                                                             name="state"
                                                             id="state"
-                                                            placeholder="Select one"
+                                                            placeholder={surveyText("Select one")}
                                                             className={styles.formInput}
                                                             value={values.state}
                                                             onChange={(e) => {
@@ -868,14 +869,14 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             error={touched.state && !!errors.state}
                                                         >
-                                                            <MenuItem value={null} disabled>Select State</MenuItem>
+                                                            <MenuItem value={null} disabled>{surveyText("Select State")}</MenuItem>
                                                             {getStateOptions().map((state, i) => (
                                                                 <MenuItem key={i}
                                                                           value={state.text}>{state.text}</MenuItem>
                                                             ))}
                                                         </Select>
                                                         {touched.state && errors.state ? (
-                                                            <div className={styles.error}>{errors.state}</div>
+                                                            <div className={styles.error}>{surveyText(errors.state)}</div>
                                                         ) : null}
                                                     </Grid>
 
@@ -891,7 +892,7 @@ const Followup = () => {
                                                             className={styles.formInput}
                                                             name="district"
                                                             id="district"
-                                                            placeholder="Select one"
+                                                            placeholder={surveyText("Select one")}
                                                             value={values.district}
                                                             onChange={(e) => {
                                                                 const {value} = e.target;
@@ -906,14 +907,14 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             error={touched.district && !!errors.district}
                                                         >
-                                                            <MenuItem value={null} disabled>Select District</MenuItem>
+                                                            <MenuItem value={null} disabled>{surveyText("Select District")}</MenuItem>
                                                             {values.state && address.state_code && getDistrictOptions(address.state_code).map((district, i) => (
                                                                 <MenuItem key={i}
                                                                           value={district.text}>{district.text}</MenuItem>
                                                             ))}
                                                         </Select>
                                                         {touched.district && errors.district ? (
-                                                            <div className={styles.error}>{errors.district}</div>
+                                                            <div className={styles.error}>{surveyText(errors.district)}</div>
                                                         ) : null}
                                                     </Grid>
 
@@ -929,7 +930,7 @@ const Followup = () => {
                                                             className={styles.formInput}
                                                             name="block"
                                                             id="block"
-                                                            placeholder="Select Block"
+                                                            placeholder={surveyText("Select Block")}
                                                             value={values.block}
                                                             onChange={(e) => {
                                                                 const {value} = e.target;
@@ -942,13 +943,13 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             error={touched.block && !!errors.block}
                                                         >
-                                                            <MenuItem value={null} disabled>Select Block</MenuItem>
+                                                            <MenuItem value={null} disabled>{surveyText("Select Block")}</MenuItem>
                                                             {values.district && address.district_code && getBlockOptions(address.state_code, address.district_code).length > 0 && getBlockOptions(address.state_code, address.district_code).map((block, i) => (
                                                                 <MenuItem key={i} value={block.text}>{block.text}</MenuItem>
                                                             ))}
                                                         </Select>
                                                         {touched.block && errors.block ? (
-                                                            <div className={styles.error}>{errors.block}</div>
+                                                            <div className={styles.error}>{surveyText(errors.block)}</div>
                                                         ) : null}
                                                     </Grid>
 
@@ -965,7 +966,7 @@ const Followup = () => {
                                                             type="text"
                                                             name="village"
                                                             id="village"
-                                                            placeholder="Enter village name"
+                                                            placeholder={surveyText("Enter village name")}
                                                             value={values.village}
                                                             onChange={(e) => {
                                                                 const {value} = e.target;
@@ -975,7 +976,7 @@ const Followup = () => {
                                                             }}
                                                             onBlur={handleBlur}
                                                             error={touched.village && !!errors.village}
-                                                            helperText={touched.village && errors.village}
+                                                            helperText={surveyText(touched.village && errors.village)}
                                                             inputProps={{maxLength: 150}}
                                                         />
                                                     </Grid>
@@ -992,7 +993,7 @@ const Followup = () => {
                                                             type="text"
                                                             name="icdsProject"
                                                             id="icdsProject"
-                                                            placeholder="Enter ICDS Project name"
+                                                            placeholder={surveyText("Enter ICDS Project name")}
                                                             value={values.icdsProject}
                                                             onChange={(e) => {
                                                                 const {value} = e.target;
@@ -1002,7 +1003,7 @@ const Followup = () => {
                                                             }}
                                                             onBlur={handleBlur}
                                                             error={touched.icdsProject && !!errors.icdsProject}
-                                                            helperText={touched.icdsProject && errors.icdsProject}
+                                                            helperText={surveyText(touched.icdsProject && errors.icdsProject)}
                                                             inputProps={{maxLength: 150}}
                                                         />
                                                     </Grid>
@@ -1031,7 +1032,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.childCode && !!errors.childCode}
-                                                            helperText={touched.childCode && errors.childCode}
+                                                            helperText={surveyText(touched.childCode && errors.childCode)}
                                                         />
                                                     </Grid>
 
@@ -1053,7 +1054,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             fullWidth={false}
                                                             error={touched.visitDate && !!errors.visitDate}
-                                                            helperText={touched.visitDate && errors.visitDate}
+                                                            helperText={surveyText(touched.visitDate && errors.visitDate)}
                                                             inputProps={{max: today}}
                                                         />
                                                     </Grid>
@@ -1081,7 +1082,7 @@ const Followup = () => {
                                                             }}
                                                             onBlur={handleBlur}
                                                             error={touched.nameOfRespondent && !!errors.nameOfRespondent}
-                                                            helperText={touched.nameOfRespondent && errors.nameOfRespondent}
+                                                            helperText={surveyText(touched.nameOfRespondent && errors.nameOfRespondent)}
                                                         />
                                                     </Grid>
                                                     <Grid item xs={12} className={{
@@ -1091,12 +1092,12 @@ const Followup = () => {
                                                             {t("gender_of_respondent")} <span
                                                             className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Beneficiary caste category"
+                                                        <RadioGroup aria-label={surveyText("Beneficiary caste category")}
                                                                     name="sexOfRespondent" size="small"
                                                                     id="sexOfRespondent" value={values.sexOfRespondent}
                                                                     onChange={handleChange}
                                                                     onBlur={handleBlur}
-                                                                    error={touched.sexOfRespondent && errors.sexOfRespondent}>
+                                                                    error={surveyText(touched.sexOfRespondent && errors.sexOfRespondent)}>
                                                             <FormControlLabel value="Male" control={<Radio/>}
                                                                               label={t('male')}/>
                                                             <FormControlLabel value="Female" control={<Radio/>}
@@ -1125,7 +1126,7 @@ const Followup = () => {
                                                                 onChange={handleChange}
                                                                 onBlur={handleBlur}
                                                                 error={touched.sexOfRespondent_other && !!errors.sexOfRespondent_other}
-                                                                helperText={touched.sexOfRespondent_other && errors.sexOfRespondent_other}
+                                                                helperText={surveyText(touched.sexOfRespondent_other && errors.sexOfRespondent_other)}
                                                             />
                                                         </Grid>
                                                     )}
@@ -1153,7 +1154,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.ageRespondent && !!errors.ageRespondent}
-                                                            helperText={touched.ageRespondent && errors.ageRespondent}
+                                                            helperText={surveyText(touched.ageRespondent && errors.ageRespondent)}
                                                         />
                                                     </Grid>
 
@@ -1165,13 +1166,13 @@ const Followup = () => {
                                                             {t("education_level_of_respondent")} <span
                                                             className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Beneficiary caste category"
+                                                        <RadioGroup aria-label={surveyText("Beneficiary caste category")}
                                                                     name="educationRespondent" size="small"
                                                                     id="educationRespondent"
                                                                     value={values.educationRespondent}
                                                                     onChange={handleChange}
                                                                     onBlur={handleBlur}
-                                                                    error={touched.educationRespondent && errors.educationRespondent}>
+                                                                    error={surveyText(touched.educationRespondent && errors.educationRespondent)}>
                                                             <FormControlLabel value="No formal education"
                                                                               control={<Radio/>}
                                                                               label={t('no_formal_education')}/>
@@ -1223,9 +1224,7 @@ const Followup = () => {
                                                         <Typography className={styles.sectionTitle}>
                                                             {t("responses_from_caregiver")}
                                                         </Typography>
-                                                        <Typography className={styles.sectionSubtitle}>
-                                                            Caregiver responses and assessments
-                                                        </Typography>
+                                                        <Typography className={styles.sectionSubtitle}>{surveyText("Caregiver responses and assessments")} </Typography>
                                                     </Box>
                                                 </Box>
                                                 <Grid container rowSpacing={2} sx={{
@@ -1254,7 +1253,7 @@ const Followup = () => {
                                                             }}
                                                             onBlur={handleBlur}
                                                             error={touched.childName && !!errors.childName}
-                                                            helperText={touched.childName && errors.childName}
+                                                            helperText={surveyText(touched.childName && errors.childName)}
                                                         />
                                                     </Grid>
                                                     <Grid item xs={12} className={{
@@ -1264,12 +1263,12 @@ const Followup = () => {
                                                             {t('cq2_sex_of_child')} <span
                                                             className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Beneficiary caste category"
+                                                        <RadioGroup aria-label={surveyText("Beneficiary caste category")}
                                                                     name="childSex" size="small"
                                                                     id="childSex" value={values.childSex}
                                                                     onChange={handleChange}
                                                                     onBlur={handleBlur}
-                                                                    error={touched.childSex && errors.childSex}>
+                                                                    error={surveyText(touched.childSex && errors.childSex)}>
                                                             <FormControlLabel value="Male" control={<Radio/>}
                                                                               label={t('male')}/>
                                                             <FormControlLabel value="Female" control={<Radio/>}
@@ -1295,7 +1294,7 @@ const Followup = () => {
                                                                 onChange={handleChange}
                                                                 onBlur={handleBlur}
                                                                 error={touched.childSex_other && !!errors.childSex_other}
-                                                                helperText={touched.childSex_other && errors.childSex_other}
+                                                                helperText={surveyText(touched.childSex_other && errors.childSex_other)}
                                                             />
                                                         </Grid>
                                                     )}
@@ -1327,8 +1326,8 @@ const Followup = () => {
                                                             }}
                                                             onBlur={handleBlur}
                                                             fullWidth={false}
-                                                            error={touched.childDob && errors.childDob}
-                                                            helperText={touched.childDob && errors.childDob}
+                                                            error={surveyText(touched.childDob && errors.childDob)}
+                                                            helperText={surveyText(touched.childDob && errors.childDob)}
                                                             inputProps={{max: today}}
                                                         />
                                                     </Grid>
@@ -1357,7 +1356,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.birthWeight && !!errors.birthWeight}
-                                                            helperText={touched.birthWeight && errors.birthWeight}
+                                                            helperText={surveyText(touched.birthWeight && errors.birthWeight)}
 
                                                         />
                                                     </Grid>
@@ -1379,7 +1378,7 @@ const Followup = () => {
                                                             onChange={handleChange}
                                                             onBlur={handleBlur}
                                                             error={touched.childAgeMonths && !!errors.childAgeMonths}
-                                                            helperText={touched.childAgeMonths && errors.childAgeMonths}
+                                                            helperText={surveyText(touched.childAgeMonths && errors.childAgeMonths)}
                                                             InputProps={{
                                                                 disabled: true,
                                                             }}
@@ -1394,7 +1393,7 @@ const Followup = () => {
                                                             {t('cq6_does_the_child_have_any_chronic_medical_condition_/_disability?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Chronic medical condition"
+                                                        <RadioGroup aria-label={surveyText("Chronic medical condition")}
                                                                     name="chronicMedicalCondition" size="small"
                                                                     id="chronicMedicalCondition"
                                                                     value={values.chronicMedicalCondition}
@@ -1416,7 +1415,7 @@ const Followup = () => {
                                                                 {t('cq7_If_yes,_please_specify')} <span
                                                                 className={styles.requiredStar}>*</span>
                                                             </label>
-                                                            <RadioGroup aria-label="Chronic medical condition specify"
+                                                            <RadioGroup aria-label={surveyText("Chronic medical condition specify")}
                                                                         name="chronicMedicalConditionSpecify"
                                                                         size="small"
                                                                         id="chronicMedicalConditionSpecify"
@@ -1454,7 +1453,7 @@ const Followup = () => {
                                                                         onChange={handleChange}
                                                                         onBlur={handleBlur}
                                                                         error={touched.chronicMedicalConditionSpecify_other && !!errors.chronicMedicalConditionSpecify_other}
-                                                                        helperText={touched.chronicMedicalConditionSpecify_other && errors.chronicMedicalConditionSpecify_other}
+                                                                        helperText={surveyText(touched.chronicMedicalConditionSpecify_other && errors.chronicMedicalConditionSpecify_other)}
                                                                     />
                                                                 )}
                                                             </RadioGroup>
@@ -1467,7 +1466,7 @@ const Followup = () => {
                                                             {t("gm1_weight_measured")}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Child weight measured last month"
+                                                        <RadioGroup aria-label={surveyText("Child weight measured last month")}
                                                                     name="childWeightLast1Month" size="small"
                                                                     id="childWeightLast1Month"
                                                                     value={values.childWeightLast1Month}
@@ -1506,7 +1505,7 @@ const Followup = () => {
                                                                 onBlur={handleBlur}
                                                                 onKeyDown={filterNumberKeyDown}
                                                                 error={touched.weightMeasuredTimes && !!errors.weightMeasuredTimes}
-                                                                helperText={touched.weightMeasuredTimes && errors.weightMeasuredTimes}
+                                                                helperText={surveyText(touched.weightMeasuredTimes && errors.weightMeasuredTimes)}
                                                             />
                                                         </Grid>
                                                     )}
@@ -1517,7 +1516,7 @@ const Followup = () => {
                                                             {t("gm2_height_measured")}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Child height measured last month"
+                                                        <RadioGroup aria-label={surveyText("Child height measured last month")}
                                                                     name="childHeightLast1Month" size="small"
                                                                     id="childHeightLast1Month"
                                                                     value={values.childHeightLast1Month}
@@ -1556,7 +1555,7 @@ const Followup = () => {
                                                                 onBlur={handleBlur}
                                                                 onKeyDown={filterNumberKeyDown}
                                                                 error={touched.heightMeasuredTimes && !!errors.heightMeasuredTimes}
-                                                                helperText={touched.heightMeasuredTimes && errors.heightMeasuredTimes}
+                                                                helperText={surveyText(touched.heightMeasuredTimes && errors.heightMeasuredTimes)}
                                                             />
                                                         </Grid>
                                                     )}
@@ -1568,7 +1567,7 @@ const Followup = () => {
                                                             {t('thr1_Did_the_child_receive_THR_during_past_three_months?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Received THR" name="receivedThr"
+                                                        <RadioGroup aria-label={surveyText("Received THR")} name="receivedThr"
                                                                     size="small"
                                                                     id="receivedThr" value={values.receivedThr}
                                                                     onChange={handleChange}
@@ -1595,7 +1594,7 @@ const Followup = () => {
                                                                     {t('thr2_out_of_the_three_months,_in_how_many_months_did_you_receive_THR_for_the_child?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <RadioGroup aria-label="THR months count"
+                                                                <RadioGroup aria-label={surveyText("THR months count")}
                                                                             name="receivedThrMonthsCount" size="small"
                                                                             id="receivedThrMonthsCount"
                                                                             value={values.receivedThrMonthsCount}
@@ -1622,7 +1621,7 @@ const Followup = () => {
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
                                                                 <em>{t("Check if there is any card available with mother that records provision of THR to the mother")}</em>
-                                                                <RadioGroup aria-label="THR records available"
+                                                                <RadioGroup aria-label={surveyText("THR records available")}
                                                                             name="infoRecordsVerification"
                                                                             size="small"
                                                                             id="infoRecordsVerification"
@@ -1648,7 +1647,7 @@ const Followup = () => {
                                                                     {t('thr4_what_was_the_reason_for_not_receiving_THR?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <RadioGroup aria-label="THR not received"
+                                                                <RadioGroup aria-label={surveyText("THR not received")}
                                                                             name="reasonNotReceivedThr" size="small"
                                                                             id="reasonNotReceivedThr"
                                                                             value={values.reasonNotReceivedThr}
@@ -1682,36 +1681,36 @@ const Followup = () => {
                                                                 <div>
                                                                     {values.state === 'Chhattisgarh' && (
                                                                         <img src="/assets/img/chattis.jpg"
-                                                                             alt="Chhattisgarh THR"
+                                                                             alt={surveyText("Chhattisgarh THR")}
                                                                              style={{maxWidth: '100%'}}/>
                                                                     )}
                                                                     {values.state === 'Odisha' && (
                                                                         <img src="/assets/img/odisha.jpg"
-                                                                             alt="Odisha THR"
+                                                                             alt={surveyText("Odisha THR")}
                                                                              style={{maxWidth: '100%'}}/>
                                                                     )}
                                                                     {values.state === 'Jharkhand' && (
                                                                         <img src="/assets/img/jhark.jpg"
-                                                                             alt="Jharkhand THR"
+                                                                             alt={surveyText("Jharkhand THR")}
                                                                              style={{maxWidth: '100%'}}/>
                                                                     )}
                                                                     {values.state === 'Madhya Pradesh' && (
                                                                         <img src="/assets/img/mp.jpg"
-                                                                             alt="MP THR"
+                                                                             alt={surveyText("MP THR")}
                                                                              style={{maxWidth: '100%'}}/>
                                                                     )}
                                                                     {values.state === 'Rajasthan' && (
                                                                         <img src="/assets/img/rajasthan.jpg"
-                                                                             alt="Rajasthan THR"
+                                                                             alt={surveyText("Rajasthan THR")}
                                                                              style={{maxWidth: '100%'}}/>
                                                                     )}
                                                                     {values.state === 'Telangana' && (
                                                                         <img src="/assets/img/telangana.jpg"
-                                                                             alt="Telangana THR"
+                                                                             alt={surveyText("Telangana THR")}
                                                                              style={{maxWidth: '100%'}}/>
                                                                     )}
                                                                 </div>
-                                                                <RadioGroup aria-label="Received THR for SAM children"
+                                                                <RadioGroup aria-label={surveyText("Received THR for SAM children")}
                                                                             name="receivedThrSam" size="small"
                                                                             id="receivedThrSam"
                                                                             value={values.receivedThrSam}
@@ -1757,7 +1756,7 @@ const Followup = () => {
                                                                             onBlur={handleBlur}
                                                                             onKeyDown={filterNumberKeyDown}
                                                                             error={touched.quantityThrReceived && !!errors.quantityThrReceived}
-                                                                            helperText={touched.quantityThrReceived && errors.quantityThrReceived}
+                                                                            helperText={surveyText(touched.quantityThrReceived && errors.quantityThrReceived)}
                                                                         />
                                                                     </Grid>
                                                                     <Grid item xs={12} className={{
@@ -1769,7 +1768,7 @@ const Followup = () => {
                                                                             <span
                                                                                 className={styles.requiredStar}>*</span>
                                                                         </label>
-                                                                        <RadioGroup aria-label="THR consumed"
+                                                                        <RadioGroup aria-label={surveyText("THR consumed")}
                                                                                     name="thrConsumed"
                                                                                     size="small"
                                                                                     id="thrConsumed"
@@ -1804,7 +1803,7 @@ const Followup = () => {
                                                                                     className={styles.requiredStar}>*</span>
                                                                             </label>
                                                                             <RadioGroup
-                                                                                aria-label="Reason for not consuming THR"
+                                                                                aria-label={surveyText("Reason for not consuming THR")}
                                                                                 name="reasonNotConsumed" size="small"
                                                                                 id="reasonNotConsumed"
                                                                                 value={values.reasonNotConsumed}
@@ -1850,7 +1849,7 @@ const Followup = () => {
                                                                                         className={styles.requiredStar}>*</span>
                                                                                 </label>
                                                                                 <RadioGroup
-                                                                                    aria-label="Who consumed THR"
+                                                                                    aria-label={surveyText("Who consumed THR")}
                                                                                     name="whoConsumedThr" size="small"
                                                                                     id="whoConsumedThr"
                                                                                     value={values.whoConsumedThr}
@@ -1902,7 +1901,7 @@ const Followup = () => {
                                                                                     onBlur={handleBlur}
                                                                                     onKeyDown={filterNumberKeyDown}
                                                                                     error={touched.daysThrConsumed1Month && !!errors.daysThrConsumed1Month}
-                                                                                    helperText={touched.daysThrConsumed1Month && errors.daysThrConsumed1Month}
+                                                                                    helperText={surveyText(touched.daysThrConsumed1Month && errors.daysThrConsumed1Month)}
                                                                                 />
                                                                             </Grid>
                                                                             <Grid item xs={12} className={{
@@ -1916,7 +1915,7 @@ const Followup = () => {
                                                                                 </label>
                                                                                 <em>{t('Standard size of Katori is 250ml')}</em>
                                                                                 <RadioGroup
-                                                                                    aria-label="Quantity THR every day"
+                                                                                    aria-label={surveyText("Quantity THR every day")}
                                                                                     name="quantityThrEveryDay"
                                                                                     size="small"
                                                                                     id="quantityThrEveryDay"
@@ -1959,7 +1958,7 @@ const Followup = () => {
                                                                                             }}
                                                                                             onBlur={handleBlur}
                                                                                             error={touched.quantityThrEveryDay_other && !!errors.quantityThrEveryDay_other}
-                                                                                            helperText={touched.quantityThrEveryDay_other && errors.quantityThrEveryDay_other}
+                                                                                            helperText={surveyText(touched.quantityThrEveryDay_other && errors.quantityThrEveryDay_other)}
                                                                                         />
                                                                                     </Grid>
                                                                                 )}
@@ -1973,11 +1972,9 @@ const Followup = () => {
                                                                                     {t('thr12_among_the_different_packets_of_THR_provided_for_the_child,_which_one_is_most_liked_by_the_child?')}
                                                                                     <span
                                                                                         className={styles.requiredStar}>*</span>
-                                                                                </label>
-                                                                                Chhattisgarh
-                                                                                {values.state === 'Chhattisgarh' && (
+                                                                                </label>{surveyText("Chhattisgarh")} {values.state === 'Chhattisgarh' && (
                                                                                     <RadioGroup
-                                                                                        aria-label="THR most liked"
+                                                                                        aria-label={surveyText("THR most liked")}
                                                                                         name="thrMostLiked"
                                                                                         size="small"
                                                                                         id="thrMostLiked"
@@ -2003,7 +2000,7 @@ const Followup = () => {
 
                                                                                 {values.state === 'Jharkhand' && (
                                                                                     <RadioGroup
-                                                                                        aria-label="THR most liked"
+                                                                                        aria-label={surveyText("THR most liked")}
                                                                                         name="thrMostLiked"
                                                                                         size="small"
                                                                                         id="thrMostLiked"
@@ -2029,7 +2026,7 @@ const Followup = () => {
 
                                                                                 {values.state === 'Madhya Pradesh' && (
                                                                                     <RadioGroup
-                                                                                        aria-label="THR most liked"
+                                                                                        aria-label={surveyText("THR most liked")}
                                                                                         name="thrMostLiked"
                                                                                         size="small"
                                                                                         id="thrMostLiked"
@@ -2059,7 +2056,7 @@ const Followup = () => {
 
                                                                                 {values.state === 'Odisha' && (
                                                                                     <RadioGroup
-                                                                                        aria-label="THR most liked"
+                                                                                        aria-label={surveyText("THR most liked")}
                                                                                         name="thrMostLiked"
                                                                                         size="small"
                                                                                         id="thrMostLiked"
@@ -2081,7 +2078,7 @@ const Followup = () => {
 
                                                                                 {values.state === 'Rajasthan' && (
                                                                                     <RadioGroup
-                                                                                        aria-label="THR most liked"
+                                                                                        aria-label={surveyText("THR most liked")}
                                                                                         name="thrMostLiked"
                                                                                         size="small"
                                                                                         id="thrMostLiked"
@@ -2115,7 +2112,7 @@ const Followup = () => {
 
                                                                                 {values.state === 'Telangana' && (
                                                                                     <RadioGroup
-                                                                                        aria-label="THR most liked"
+                                                                                        aria-label={surveyText("THR most liked")}
                                                                                         name="thrMostLiked"
                                                                                         size="small"
                                                                                         id="thrMostLiked"
@@ -2147,7 +2144,7 @@ const Followup = () => {
                                                                                         className={styles.requiredStar}>*</span>
                                                                                 </label>
                                                                                 <RadioGroup
-                                                                                    aria-label="Store THR packet"
+                                                                                    aria-label={surveyText("Store THR packet")}
                                                                                     name="storeThrPacket" size="small"
                                                                                     id="storeThrPacket"
                                                                                     value={values.storeThrPacket}
@@ -2183,7 +2180,7 @@ const Followup = () => {
                                                                                             }}
                                                                                             onBlur={handleBlur}
                                                                                             error={touched.storeThrPacket_other && !!errors.storeThrPacket_other}
-                                                                                            helperText={touched.storeThrPacket_other && errors.storeThrPacket_other}
+                                                                                            helperText={surveyText(touched.storeThrPacket_other && errors.storeThrPacket_other)}
                                                                                         />
                                                                                     </Grid>
                                                                                 )}
@@ -2201,7 +2198,7 @@ const Followup = () => {
                                                                         {t('thr14_If_no,_have_you_received_any_other_THR,_during_past_one_month?')}
                                                                         <span className={styles.requiredStar}>*</span>
                                                                     </label>
-                                                                    <RadioGroup aria-label="Received other THR"
+                                                                    <RadioGroup aria-label={surveyText("Received other THR")}
                                                                                 name="receivedOtherThr" size="small"
                                                                                 id="receivedOtherThr"
                                                                                 value={values.receivedOtherThr}
@@ -2241,22 +2238,22 @@ const Followup = () => {
                                                                                         className={styles.requiredStar}>*</span>
                                                                                 </label>
                                                                                 <FormGroup
-                                                                                    aria-label="Received other food AWC"
+                                                                                    aria-label={surveyText("Received other food AWC")}
                                                                                     id="receivedOtherFoodAwc">
                                                                                     {[
                                                                                         {
                                                                                             value: 'Hot Cooked Meal',
-                                                                                            label: 'hot_cooked_meal'
+                                                                                            label: "hot_cooked_meal"
                                                                                         },
-                                                                                        {value: 'Milk', label: 'milk'},
-                                                                                        {value: 'Egg', label: 'egg'},
+                                                                                        {value: 'Milk', label: "milk"},
+                                                                                        {value: 'Egg', label: "egg"},
                                                                                         {
                                                                                             value: 'Other',
-                                                                                            label: 'other'
+                                                                                            label: "other"
                                                                                         },
                                                                                         {
                                                                                             value: 'Nothing',
-                                                                                            label: 'nothing'
+                                                                                            label: "nothing"
                                                                                         },
                                                                                     ].map((option) => {
                                                                                         const selectedValues = typeof values.receivedOtherFoodAwc === 'string'
@@ -2306,7 +2303,7 @@ const Followup = () => {
                                                                                             }}
                                                                                             onBlur={handleBlur}
                                                                                             error={touched.receivedOtherFoodAwc_other && !!errors.receivedOtherFoodAwc_other}
-                                                                                            helperText={touched.receivedOtherFoodAwc_other && errors.receivedOtherFoodAwc_other}
+                                                                                            helperText={surveyText(touched.receivedOtherFoodAwc_other && errors.receivedOtherFoodAwc_other)}
                                                                                         />
                                                                                     </Grid>
                                                                                 )}
@@ -2314,7 +2311,7 @@ const Followup = () => {
                                                                                 {/* Error handling */}
                                                                                 {touched.receivedOtherFoodAwc && errors.receivedOtherFoodAwc && (
                                                                                     <div
-                                                                                        className={styles.error}>{errors.receivedOtherFoodAwc}</div>
+                                                                                        className={styles.error}>{surveyText(errors.receivedOtherFoodAwc)}</div>
                                                                                 )}
                                                                             </Grid>
 
@@ -2338,7 +2335,7 @@ const Followup = () => {
                                                             {t('fd1_for_children_above_six_months_Yesterday_in_the_day_or_at_night_did_you_feed_the_child_any_solid_or_semi-solid_foods?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Feed solid food"
+                                                        <RadioGroup aria-label={surveyText("Feed solid food")}
                                                                     name="fedSolidOrSemisolidFood" size="small"
                                                                     id="fedSolidOrSemisolidFood"
                                                                     value={values.fedSolidOrSemisolidFood}
@@ -2378,7 +2375,7 @@ const Followup = () => {
                                                                     onBlur={handleBlur}
                                                                     onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                                     error={touched.timesFedSolidOrSemisolidFood && !!errors.timesFedSolidOrSemisolidFood}
-                                                                    helperText={touched.timesFedSolidOrSemisolidFood && errors.timesFedSolidOrSemisolidFood}
+                                                                    helperText={surveyText(touched.timesFedSolidOrSemisolidFood && errors.timesFedSolidOrSemisolidFood)}
                                                                 />
                                                             </Grid>
                                                             <Grid item xs={12} className={{
@@ -2395,125 +2392,125 @@ const Followup = () => {
                                                                 {[
                                                                     {
                                                                         id: "foodYesterdayBreastmilk",
-                                                                        label: "Breastmilk"
+                                                                        label: surveyText("Breastmilk")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayPlainWater",
-                                                                        label: "Plain water"
+                                                                        label: surveyText("Plain water")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayMilkAnimals",
-                                                                        label: "Milk from animals (fresh, tinned or powdered milk)"
+                                                                        label: surveyText("Milk from animals (fresh, tinned or powdered milk)")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayYogurtDrink",
-                                                                        label: "Yogurt drink"
+                                                                        label: surveyText("Yogurt drink")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayTeaCoffee",
-                                                                        label: "Any beverages – tea, coffee, etc."
+                                                                        label: surveyText("Any beverages – tea, coffee, etc.")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdaySweetBeverages",
-                                                                        label: "Any other sweetened beverages – soft drinks, commercial juices, etc."
+                                                                        label: surveyText("Any other sweetened beverages – soft drinks, commercial juices, etc.")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayClearBroth",
-                                                                        label: "Clear broth or clear soup"
+                                                                        label: surveyText("Clear broth or clear soup")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayPorridgeGruel",
-                                                                        label: "Any porridge or gruel (kheer, dal-rice, soft khichadi)"
+                                                                        label: surveyText("Any porridge or gruel (kheer, dal-rice, soft khichadi)")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayFortifiedBabyFood",
-                                                                        label: "Any commercially fortified baby food"
+                                                                        label: surveyText("Any commercially fortified baby food")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayGrains",
-                                                                        label: "Any bread, roti, chapati, rice, noodles, idli, upma, halwa or any other foods made from grains"
+                                                                        label: surveyText("Any bread, roti, chapati, rice, noodles, idli, upma, halwa or any other foods made from grains")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayYellowVeg",
-                                                                        label: "Any pumpkin, carrots, or sweet potatoes that are yellow or orange inside"
+                                                                        label: surveyText("Any pumpkin, carrots, or sweet potatoes that are yellow or orange inside")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayWhiteRoots",
-                                                                        label: "Any white potatoes, or any other foods made from roots"
+                                                                        label: surveyText("Any white potatoes, or any other foods made from roots")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayGreenLeafyVeg",
-                                                                        label: "Any dark green leafy vegetables"
+                                                                        label: surveyText("Any dark green leafy vegetables")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayRipeFruits",
-                                                                        label: "Any ripe mangoes, papayas, muskmelon, watermelon, or jackfruit"
+                                                                        label: surveyText("Any ripe mangoes, papayas, muskmelon, watermelon, or jackfruit")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayUnripeFruits",
-                                                                        label: "Any unripe mangoes, papayas, muskmelon, watermelon, or jackfruit"
+                                                                        label: surveyText("Any unripe mangoes, papayas, muskmelon, watermelon, or jackfruit")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayOtherFruits",
-                                                                        label: "Any other fruits"
+                                                                        label: surveyText("Any other fruits")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayOtherVeg",
-                                                                        label: "Any other vegetables"
+                                                                        label: surveyText("Any other vegetables")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayDryFruits",
-                                                                        label: "Any dry fruits (raisins, sultanas, dried dates)"
+                                                                        label: surveyText("Any dry fruits (raisins, sultanas, dried dates)")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayOrganMeats",
-                                                                        label: "Any liver or other organ meats (kidney, brain)"
+                                                                        label: surveyText("Any liver or other organ meats (kidney, brain)")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayMeat",
-                                                                        label: "Any chicken, animal, or other bird meat"
+                                                                        label: surveyText("Any chicken, animal, or other bird meat")
                                                                     },
-                                                                    {id: "foodYesterdayEggs", label: "Any eggs"},
+                                                                    {id: "foodYesterdayEggs", label: surveyText("Any eggs")},
                                                                     {
                                                                         id: "foodYesterdayFish",
-                                                                        label: "Any fresh or dried fish, shellfish, oysters, crabs"
+                                                                        label: surveyText("Any fresh or dried fish, shellfish, oysters, crabs")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayMushrooms",
-                                                                        label: "Any mushrooms"
+                                                                        label: surveyText("Any mushrooms")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayBeansPeasLentils",
-                                                                        label: "Any foods made from beans, peas, or lentils"
+                                                                        label: surveyText("Any foods made from beans, peas, or lentils")
                                                                     },
-                                                                    {id: "foodYesterdaySeeds", label: "Any seeds"},
-                                                                    {id: "foodYesterdayNuts", label: "Any nuts"},
+                                                                    {id: "foodYesterdaySeeds", label: surveyText("Any seeds")},
+                                                                    {id: "foodYesterdayNuts", label: surveyText("Any nuts")},
                                                                     {
                                                                         id: "foodYesterdayMilkProducts",
-                                                                        label: "Any cheese, curd or other milk products"
+                                                                        label: surveyText("Any cheese, curd or other milk products")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayOilsFats",
-                                                                        label: "Any oil, hydrogenated fat, ghee or butter or food made with these"
+                                                                        label: surveyText("Any oil, hydrogenated fat, ghee or butter or food made with these")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdaySugaryFoods",
-                                                                        label: "Any sugary foods – chocolates, sweets, candies, cakes, pastries, biscuits"
+                                                                        label: surveyText("Any sugary foods – chocolates, sweets, candies, cakes, pastries, biscuits")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayFriedSnacks",
-                                                                        label: "Any chips, crisps, puffs, instant noodles, samosa, pakora, french fries, fried dough"
+                                                                        label: surveyText("Any chips, crisps, puffs, instant noodles, samosa, pakora, french fries, fried dough")
                                                                     },
                                                                     {
                                                                         id: "foodYesterdayOtherFood",
-                                                                        label: "Any other liquid, solid or semi-solid food"
+                                                                        label: surveyText("Any other liquid, solid or semi-solid food")
                                                                     },
                                                                 ].map((item) => (
                                                                     <Grid item xs={12} key={item.id}
                                                                           className={styles.multiRaio}>
                                                                         <label className={styles.label}
                                                                                htmlFor={item.id}>
-                                                                            {t(item.label)}
+                                                                            {item.label}
                                                                         </label>
                                                                         <RadioGroup
                                                                             className={styles.colSpan}
@@ -2558,7 +2555,7 @@ const Followup = () => {
                                                                     <TextField
                                                                         fullWidth
                                                                         name="yesterdayFoodItemsConsumed_other"
-                                                                        label="Specify any other food item given"
+                                                                        label={surveyText("Specify any other food item given")}
                                                                         variant="outlined"
                                                                         onChange={handleChange} // Ensure this updates formik state
                                                                         value={values.yesterdayFoodItemsConsumed_other || ""}
@@ -2578,34 +2575,34 @@ const Followup = () => {
                                                                     {t('fd4_can_you_tell_me_how_to_enrich_homemade_food_for_children_to_make_it_more_nutritious/energy_dense?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <FormGroup aria-label="Enrich homemade food"
+                                                                <FormGroup aria-label={surveyText("Enrich homemade food")}
                                                                            id="howToEnrichHomemadeFood">
                                                                     {[
                                                                         {
                                                                             value: 'peanutSoyabeanChunkPowder',
-                                                                            label: 'by_adding_peanut/soyabean_chunk_powder'
+                                                                            label: "by_adding_peanut/soyabean_chunk_powder"
                                                                         },
                                                                         {
                                                                             value: 'extraOilFat',
-                                                                            label: 'by_adding_extra_oil/fat'
+                                                                            label: "by_adding_extra_oil/fat"
                                                                         },
                                                                         {
                                                                             value: 'greenLeafyVegetables',
-                                                                            label: 'by_adding_green_leafy_vegetables'
+                                                                            label: "by_adding_green_leafy_vegetables"
                                                                         },
                                                                         {
                                                                             value: 'fruitsAndVegetables',
-                                                                            label: 'by_adding_fruits_and_vegetables'
+                                                                            label: "by_adding_fruits_and_vegetables"
                                                                         },
                                                                         {
                                                                             value: 'pulsesAndVegetables',
-                                                                            label: 'by_adding_pulses_and_vegetables'
+                                                                            label: "by_adding_pulses_and_vegetables"
                                                                         },
                                                                         {
                                                                             value: 'animalSourceFood',
-                                                                            label: 'by_adding_animal_source_food'
+                                                                            label: "by_adding_animal_source_food"
                                                                         },
-                                                                        {value: 'Other', label: 'other'},
+                                                                        {value: 'Other', label: "other"},
                                                                         {value: 'dontKnow', label: "dont_know"},
                                                                     ].map((option) => {
                                                                         const selectedValues = typeof values.howToEnrichHomemadeFood === 'string'
@@ -2668,7 +2665,7 @@ const Followup = () => {
                                                                 {/* Error handling */}
                                                                 {touched.howToEnrichHomemadeFood && errors.howToEnrichHomemadeFood && (
                                                                     <div
-                                                                        className={styles.error}>{errors.howToEnrichHomemadeFood}</div>
+                                                                        className={styles.error}>{surveyText(errors.howToEnrichHomemadeFood)}</div>
                                                                 )}
                                                             </Grid>
 
@@ -2687,7 +2684,7 @@ const Followup = () => {
                                                             {t('tm1_were_you_told_that_the_child_is_receiving_treatment_for_undernutrition?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="toldAboutUndernutritionTreatment"
+                                                        <RadioGroup aria-label={surveyText("toldAboutUndernutritionTreatment")}
                                                                     name="toldAboutUndernutritionTreatment"
                                                                     value={values.toldAboutUndernutritionTreatment}
                                                                     onChange={handleChange} onBlur={handleBlur}
@@ -2699,7 +2696,7 @@ const Followup = () => {
                                                         </RadioGroup>
                                                         {touched.toldAboutUndernutritionTreatment && errors.toldAboutUndernutritionTreatment &&
                                                             <div
-                                                                className={styles.error}>{errors.toldAboutUndernutritionTreatment}</div>}
+                                                                className={styles.error}>{surveyText(errors.toldAboutUndernutritionTreatment)}</div>}
                                                     </Grid>
                                                     <Grid item xs={12} className={{
                                                         [styles.invalid]: touched.referredToHealthFacility && !!errors.referredToHealthFacility,
@@ -2709,7 +2706,7 @@ const Followup = () => {
                                                             {t('tm2_was_the_child_referred_to_health_facility_during_past_12/16_weeks?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="referredToHealthFacility"
+                                                        <RadioGroup aria-label={surveyText("referredToHealthFacility")}
                                                                     name="referredToHealthFacility"
                                                                     value={values.referredToHealthFacility}
                                                                     onChange={handleChange} onBlur={handleBlur}
@@ -2721,7 +2718,7 @@ const Followup = () => {
                                                         </RadioGroup>
                                                         {touched.referredToHealthFacility && errors.referredToHealthFacility &&
                                                             <div
-                                                                className={styles.error}>{errors.referredToHealthFacility}</div>}
+                                                                className={styles.error}>{surveyText(errors.referredToHealthFacility)}</div>}
                                                     </Grid>
                                                     {values.referredToHealthFacility === '1' && (
                                                         <>
@@ -2733,7 +2730,7 @@ const Followup = () => {
                                                                     {t('tm3_did_you_take_the_child_to_health_facility?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <RadioGroup aria-label="takenToHealthFacility"
+                                                                <RadioGroup aria-label={surveyText("takenToHealthFacility")}
                                                                             name="takenToHealthFacility"
                                                                             value={values.takenToHealthFacility}
                                                                             onChange={(e) => {
@@ -2754,7 +2751,7 @@ const Followup = () => {
                                                                 </RadioGroup>
                                                                 {touched.takenToHealthFacility && errors.takenToHealthFacility &&
                                                                     <div
-                                                                        className={styles.error}>{errors.takenToHealthFacility}</div>}
+                                                                        className={styles.error}>{surveyText(errors.takenToHealthFacility)}</div>}
                                                             </Grid>
                                                             {values.takenToHealthFacility === '2' && (
                                                                 <>
@@ -2774,7 +2771,7 @@ const Followup = () => {
                                                                             onChange={handleChange}
                                                                             onBlur={handleBlur}
                                                                             error={touched.reasonNotTakenToHealthFacility && !!errors.reasonNotTakenToHealthFacility}
-                                                                            helperText={touched.reasonNotTakenToHealthFacility && errors.reasonNotTakenToHealthFacility}
+                                                                            helperText={surveyText(touched.reasonNotTakenToHealthFacility && errors.reasonNotTakenToHealthFacility)}
                                                                         />
                                                                     </Grid>
                                                                 </>
@@ -2792,7 +2789,7 @@ const Followup = () => {
                                                                                 className={styles.requiredStar}>*</span>
                                                                         </label>
                                                                         <RadioGroup
-                                                                            aria-label="admittedToHealthFacility"
+                                                                            aria-label={surveyText("admittedToHealthFacility")}
                                                                             name="admittedToHealthFacility"
                                                                             value={values.admittedToHealthFacility}
                                                                             onChange={handleChange} onBlur={handleBlur}
@@ -2806,7 +2803,7 @@ const Followup = () => {
                                                                         </RadioGroup>
                                                                         {touched.admittedToHealthFacility && errors.admittedToHealthFacility &&
                                                                             <div
-                                                                                className={styles.error}>{errors.admittedToHealthFacility}</div>}
+                                                                                className={styles.error}>{surveyText(errors.admittedToHealthFacility)}</div>}
                                                                     </Grid>
                                                                 </>
                                                             )}
@@ -2821,7 +2818,7 @@ const Followup = () => {
                                                             {t('mn1_did_you_receive_any_medicines_from_the_ANM/MO?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="receivedMedicinesFromAnmOrMo"
+                                                        <RadioGroup aria-label={surveyText("receivedMedicinesFromAnmOrMo")}
                                                                     name="receivedMedicinesFromAnmOrMo"
                                                                     value={values.receivedMedicinesFromAnmOrMo}
                                                                     onChange={handleChange} onBlur={handleBlur}
@@ -2833,7 +2830,7 @@ const Followup = () => {
                                                         </RadioGroup>
                                                         {touched.receivedMedicinesFromAnmOrMo && errors.receivedMedicinesFromAnmOrMo &&
                                                             <div
-                                                                className={styles.error}>{errors.receivedMedicinesFromAnmOrMo}</div>}
+                                                                className={styles.error}>{surveyText(errors.receivedMedicinesFromAnmOrMo)}</div>}
                                                     </Grid>
                                                     <Grid item xs={12} className={{
                                                         [styles.invalid]: touched.consumedAntibiotics && !!errors.consumedAntibiotics,
@@ -2844,7 +2841,7 @@ const Followup = () => {
                                                                 className={styles.requiredStar}>*</span>
                                                         </label>
                                                         <em>{t('mn2_hint')}</em>
-                                                        <RadioGroup aria-label="consumedAntibiotics"
+                                                        <RadioGroup aria-label={surveyText("consumedAntibiotics")}
                                                                     name="consumedAntibiotics"
                                                                     value={values.consumedAntibiotics}
                                                                     onChange={handleChange} onBlur={handleBlur}
@@ -2861,7 +2858,7 @@ const Followup = () => {
                                                         </RadioGroup>
                                                         {touched.consumedAntibiotics && errors.consumedAntibiotics &&
                                                             <div
-                                                                className={styles.error}>{errors.consumedAntibiotics}</div>}
+                                                                className={styles.error}>{surveyText(errors.consumedAntibiotics)}</div>}
                                                     </Grid>
                                                     <Grid item xs={12} className={{
                                                         [styles.invalid]: touched.consumedDewormingMedicine && !!errors.consumedDewormingMedicine,
@@ -2871,7 +2868,7 @@ const Followup = () => {
                                                             {t('mn3_did_the_child_consume_any_MEDICINE_TO_GET_RID_OF_INTENSTINAL_WORMS_in_the_past_12/16_weeks?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="consumedDewormingMedicine"
+                                                        <RadioGroup aria-label={surveyText("consumedDewormingMedicine")}
                                                                     name="consumedDewormingMedicine"
                                                                     value={values.consumedDewormingMedicine}
                                                                     onChange={handleChange} onBlur={handleBlur}
@@ -2888,7 +2885,7 @@ const Followup = () => {
                                                         </RadioGroup>
                                                         {touched.consumedDewormingMedicine && errors.consumedDewormingMedicine &&
                                                             <div
-                                                                className={styles.error}>{errors.consumedDewormingMedicine}</div>}
+                                                                className={styles.error}>{surveyText(errors.consumedDewormingMedicine)}</div>}
                                                     </Grid>
 
                                                     <Grid item xs={12} className={{
@@ -2900,7 +2897,7 @@ const Followup = () => {
                                                                 className={styles.requiredStar}>*</span>
                                                         </label>
                                                         <em>{t('m4_hint')}</em>
-                                                        <RadioGroup aria-label="consumedIronSyrup"
+                                                        <RadioGroup aria-label={surveyText("consumedIronSyrup")}
                                                                     name="consumedIronSyrup"
                                                                     value={values.consumedIronSyrup}
                                                                     onChange={handleChange} onBlur={handleBlur}
@@ -2917,7 +2914,7 @@ const Followup = () => {
                                                         </RadioGroup>
                                                         {touched.consumedIronSyrup && errors.consumedIronSyrup &&
                                                             <div
-                                                                className={styles.error}>{errors.consumedIronSyrup}</div>}
+                                                                className={styles.error}>{surveyText(errors.consumedIronSyrup)}</div>}
                                                     </Grid>
                                                     {values.consumedIronSyrup === '1' && (
                                                         <Grid item xs={12} className={{
@@ -2928,7 +2925,7 @@ const Followup = () => {
                                                                 {t('mn5_how_many_times_was_the_iron_syrup_consumed_during_the_period?')}
                                                                 <span className={styles.requiredStar}>*</span>
                                                             </label>
-                                                            <RadioGroup aria-label="timesIronSyrupConsumed"
+                                                            <RadioGroup aria-label={surveyText("timesIronSyrupConsumed")}
                                                                         name="timesIronSyrupConsumed"
                                                                         value={values.timesIronSyrupConsumed}
                                                                         onChange={handleChange} onBlur={handleBlur}
@@ -2971,7 +2968,7 @@ const Followup = () => {
                                                             )}
                                                             {touched.timesIronSyrupConsumed && errors.timesIronSyrupConsumed &&
                                                                 <div
-                                                                    className={styles.error}>{errors.timesIronSyrupConsumed}</div>}
+                                                                    className={styles.error}>{surveyText(errors.timesIronSyrupConsumed)}</div>}
                                                         </Grid>
 
                                                     )}
@@ -2985,7 +2982,7 @@ const Followup = () => {
                                                                 <span
                                                                     className={styles.requiredStar}>*</span>
                                                             </label>
-                                                            <RadioGroup aria-label="reasonLessIronSyrupConsumed"
+                                                            <RadioGroup aria-label={surveyText("reasonLessIronSyrupConsumed")}
                                                                         name="reasonLessIronSyrupConsumed"
                                                                         value={values.reasonLessIronSyrupConsumed}
                                                                         onChange={handleChange} onBlur={handleBlur}
@@ -3005,7 +3002,7 @@ const Followup = () => {
                                                             </RadioGroup>
                                                             {touched.reasonLessIronSyrupConsumed && errors.reasonLessIronSyrupConsumed &&
                                                                 <div
-                                                                    className={styles.error}>{errors.reasonLessIronSyrupConsumed}</div>}
+                                                                    className={styles.error}>{surveyText(errors.reasonLessIronSyrupConsumed)}</div>}
                                                         </Grid>
                                                     )}
                                                     <Grid item xs={12} className={{
@@ -3015,7 +3012,7 @@ const Followup = () => {
                                                             {t('mn7_did_the_child_consume_any_multivitamin_supplement_in_the_past_12/16_weeks?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="consumedMultivitamin"
+                                                        <RadioGroup aria-label={surveyText("consumedMultivitamin")}
                                                                     name="consumedMultivitamin"
                                                                     value={values.consumedMultivitamin}
                                                                     onChange={handleChange} onBlur={handleBlur}
@@ -3032,7 +3029,7 @@ const Followup = () => {
                                                         </RadioGroup>
                                                         {touched.consumedMultivitamin && errors.consumedMultivitamin &&
                                                             <div
-                                                                className={styles.error}>{errors.consumedMultivitamin}</div>}
+                                                                className={styles.error}>{surveyText(errors.consumedMultivitamin)}</div>}
                                                     </Grid>
                                                     {(values.consumedMultivitamin === '1') && (
                                                         <>
@@ -3044,7 +3041,7 @@ const Followup = () => {
                                                                     {t('mn8_how_many_times_was_the_multivitamins_consumed_during_the_period?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <RadioGroup aria-label="timesMultivitaminConsumed"
+                                                                <RadioGroup aria-label={surveyText("timesMultivitaminConsumed")}
                                                                             name="timesMultivitaminConsumed"
                                                                             value={values.timesMultivitaminConsumed}
                                                                             onChange={handleChange} onBlur={handleBlur}
@@ -3087,7 +3084,7 @@ const Followup = () => {
                                                                 )}
                                                                 {touched.timesMultivitaminConsumed && errors.timesMultivitaminConsumed &&
                                                                     <div
-                                                                        className={styles.error}>{errors.timesMultivitaminConsumed}</div>}
+                                                                        className={styles.error}>{surveyText(errors.timesMultivitaminConsumed)}</div>}
                                                             </Grid>
                                                             {(values.timesMultivitaminConsumed === "During last one month" ||
                                                                 values.timesMultivitaminConsumed === "During last one week") && (
@@ -3100,7 +3097,7 @@ const Followup = () => {
                                                                         <span className={styles.requiredStar}>*</span>
                                                                     </label>
                                                                     <RadioGroup
-                                                                        aria-label="reasonLessMultivitaminConsumed"
+                                                                        aria-label={surveyText("reasonLessMultivitaminConsumed")}
                                                                         name="reasonLessMultivitaminConsumed"
                                                                         value={values.reasonLessMultivitaminConsumed}
                                                                         onChange={handleChange} onBlur={handleBlur}
@@ -3132,12 +3129,12 @@ const Followup = () => {
                                                                             onChange={handleChange}
                                                                             onBlur={handleBlur}
                                                                             error={touched.reasonLessMultivitaminConsumedSpecify && !!errors.reasonLessMultivitaminConsumedSpecify}
-                                                                            helperText={touched.reasonLessMultivitaminConsumedSpecify && errors.reasonLessMultivitaminConsumedSpecify}
+                                                                            helperText={surveyText(touched.reasonLessMultivitaminConsumedSpecify && errors.reasonLessMultivitaminConsumedSpecify)}
                                                                         />
                                                                     )}
                                                                     {touched.reasonLessMultivitaminConsumed && errors.reasonLessMultivitaminConsumed &&
                                                                         <div
-                                                                            className={styles.error}>{errors.reasonLessMultivitaminConsumed}</div>}
+                                                                            className={styles.error}>{surveyText(errors.reasonLessMultivitaminConsumed)}</div>}
                                                                 </Grid>
                                                             )}
                                                         </>
@@ -3167,7 +3164,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown}
                                                             error={touched.awwHomeVisitsCount && !!errors.awwHomeVisitsCount}
-                                                            helperText={touched.awwHomeVisitsCount && errors.awwHomeVisitsCount}
+                                                            helperText={surveyText(touched.awwHomeVisitsCount && errors.awwHomeVisitsCount)}
                                                         />
                                                     </Grid>
                                                     {(values.awwHomeVisitsCount !== 0) && (
@@ -3180,7 +3177,7 @@ const Followup = () => {
                                                                     {t('mn11_were_any_of_your_family_members_present_during_the_home_visit?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <RadioGroup aria-label="familyPresentDuringAwwVisit"
+                                                                <RadioGroup aria-label={surveyText("familyPresentDuringAwwVisit")}
                                                                             name="familyPresentDuringAwwVisit"
                                                                             value={values.familyPresentDuringAwwVisit}
                                                                             onChange={handleChange} onBlur={handleBlur}
@@ -3192,7 +3189,7 @@ const Followup = () => {
                                                                 </RadioGroup>
                                                                 {touched.familyPresentDuringAwwVisit && errors.familyPresentDuringAwwVisit &&
                                                                     <div
-                                                                        className={styles.error}>{errors.familyPresentDuringAwwVisit}</div>}
+                                                                        className={styles.error}>{surveyText(errors.familyPresentDuringAwwVisit)}</div>}
                                                             </Grid>
                                                             {values.familyPresentDuringAwwVisit === 'yes' && (
                                                                 <Grid item xs={12} className={{
@@ -3205,9 +3202,9 @@ const Followup = () => {
                                                                     </label>
                                                                     <FormGroup id="familyMembersPresentDuringAwwVisit">
                                                                         {[
-                                                                            { value: 'mother In Law', label: 'mother_in_law' },
-                                                                            { value: 'husband', label: 'husband' },
-                                                                            { value: 'other Family Member', label: 'other_family_member' }
+                                                                            { value: 'mother In Law', label: "mother_in_law" },
+                                                                            { value: 'husband', label: "husband" },
+                                                                            { value: 'other Family Member', label: "other_family_member" }
                                                                         ].map((option) => {
                                                                             const selectedValues = typeof values.familyMembersPresentDuringAwwVisit === 'string'
                                                                                 ? values.familyMembersPresentDuringAwwVisit.split(', ').filter(Boolean)
@@ -3239,7 +3236,7 @@ const Followup = () => {
                                                                     </FormGroup>
                                                                     {touched.familyMembersPresentDuringAwwVisit && errors.familyMembersPresentDuringAwwVisit &&
                                                                         <div
-                                                                            className={styles.error}>{errors.familyMembersPresentDuringAwwVisit}</div>}
+                                                                            className={styles.error}>{surveyText(errors.familyMembersPresentDuringAwwVisit)}</div>}
                                                                 </Grid>
                                                             )}
 
@@ -3255,103 +3252,103 @@ const Followup = () => {
                                                                 <FormGroup id="awwInformationDiscussed">
                                                                     {[
                                                                         {
-                                                                            text: 'Importance of giving colostrum to newborn',
+                                                                            text: "Importance of giving colostrum to newborn",
                                                                             value: 'importance_of_giving_colostrum_to_newborn'
                                                                         },
                                                                         {
-                                                                            text: 'Exclusive Breastfeeding importance',
+                                                                            text: "Exclusive Breastfeeding importance",
                                                                             value: 'exclusive_breastfeeding_importance'
                                                                         },
                                                                         {
-                                                                            text: 'Breastfeeding frequency',
+                                                                            text: "Breastfeeding frequency",
                                                                             value: 'breastfeeding_frequency'
                                                                         },
                                                                         {
-                                                                            text: 'Breastfeeding - correct position and attachment',
+                                                                            text: "Breastfeeding - correct position and attachment",
                                                                             value: 'breastfeeding_correct_position_and_attachment'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – when to start',
+                                                                            text: "Complementary feeding – when to start",
                                                                             value: 'complementary_feeding_when_to_start'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – frequency',
+                                                                            text: "Complementary feeding – frequency",
                                                                             value: 'complementary_feeding_frequency'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – consistency',
+                                                                            text: "Complementary feeding – consistency",
                                                                             value: 'complementary_feeding_consistency'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – age-appropriate quantity',
+                                                                            text: "Complementary feeding – age-appropriate quantity",
                                                                             value: 'complementary_feeding_age_appropriate_quantity'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – dietary diversity',
+                                                                            text: "Complementary feeding – dietary diversity",
                                                                             value: 'complementary_feeding_dietary_diversity'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – feeding during illness',
+                                                                            text: "Complementary feeding – feeding during illness",
                                                                             value: 'complementary_feeding_feeding_during_illness'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – responsive feeding',
+                                                                            text: "Complementary feeding – responsive feeding",
                                                                             value: 'complementary_feeding_responsive_feeding'
                                                                         },
                                                                         {
-                                                                            text: 'Stimulation activities / role of play therapy',
+                                                                            text: "Stimulation activities / role of play therapy",
                                                                             value: 'stimulation_activities_role_of_play_therapy'
                                                                         },
                                                                         {
-                                                                            text: 'Use of Take-Home Ration – preparation tips',
+                                                                            text: "Use of Take-Home Ration – preparation tips",
                                                                             value: 'use_of_take_home_ration_preparation_tips'
                                                                         },
                                                                         {
-                                                                            text: 'Regular growth monitoring – importance',
+                                                                            text: "Regular growth monitoring – importance",
                                                                             value: 'regular_growth_monitoring_importance'
                                                                         },
                                                                         {
-                                                                            text: 'Nutrition status of children',
+                                                                            text: "Nutrition status of children",
                                                                             value: 'nutrition_status_of_children'
                                                                         },
                                                                         {
-                                                                            text: 'What is undernutrition / severe wasting/SAM',
+                                                                            text: "What is undernutrition / severe wasting/SAM",
                                                                             value: 'what_is_undernutrition_severe_wasting_sam'
                                                                         },
                                                                         {
-                                                                            text: 'Consequences of undernutrition for child',
+                                                                            text: "Consequences of undernutrition for child",
                                                                             value: 'consequences_of_undernutrition_for_child'
                                                                         },
                                                                         {
-                                                                            text: 'Importance of hand-wash and sanitation',
+                                                                            text: "Importance of hand-wash and sanitation",
                                                                             value: 'importance_of_hand_wash_and_sanitation'
                                                                         },
                                                                         {
-                                                                            text: 'IFA supplementation for children',
+                                                                            text: "IFA supplementation for children",
                                                                             value: 'ifa_supplementation_for_children'
                                                                         },
                                                                         {
-                                                                            text: 'Vitamin A supplementation for children',
+                                                                            text: "Vitamin A supplementation for children",
                                                                             value: 'vitamin_a_supplementation_for_children'
                                                                         },
                                                                         {
-                                                                            text: 'Deworming for children',
+                                                                            text: "Deworming for children",
                                                                             value: 'deworming_for_children'
                                                                         },
                                                                         {
-                                                                            text: 'Vaccination of child',
+                                                                            text: "Vaccination of child",
                                                                             value: 'vaccination_of_child'
                                                                         },
                                                                         {
-                                                                            text: 'Care of sick child (diarrhea, fever etc.)',
+                                                                            text: "Care of sick child (diarrhea, fever etc.)",
                                                                             value: 'care_of_sick_child_diarrhea_fever_etc'
                                                                         },
                                                                         {
-                                                                            text: 'Feeding demonstration',
+                                                                            text: "Feeding demonstration",
                                                                             value: 'feeding_demonstration'
                                                                         },
-                                                                        {text: 'Nothing', value: 'nothing'},
-                                                                        {text: 'Other', value: 'other'}
+                                                                        {text: "Nothing", value: 'nothing'},
+                                                                        {text: "Other", value: 'other'}
                                                                     ].map((option) => (
                                                                         <FormControlLabel
                                                                             key={option.text}
@@ -3385,7 +3382,7 @@ const Followup = () => {
 
                                                                 {touched.awwInformationDiscussed && errors.awwInformationDiscussed && (
                                                                     <div
-                                                                        className={styles.error}>{errors.awwInformationDiscussed}</div>
+                                                                        className={styles.error}>{surveyText(errors.awwInformationDiscussed)}</div>
                                                                 )}
                                                             </Grid>
                                                             {values.awwInformationDiscussed.includes('Other') && (
@@ -3406,7 +3403,7 @@ const Followup = () => {
                                                                         onChange={handleChange}
                                                                         onBlur={handleBlur}
                                                                         error={touched.awwInformationDiscussed_other && !!errors.awwInformationDiscussed_other}
-                                                                        helperText={touched.awwInformationDiscussed_other && errors.awwInformationDiscussed_other}
+                                                                        helperText={surveyText(touched.awwInformationDiscussed_other && errors.awwInformationDiscussed_other)}
                                                                     />
                                                                 </Grid>
                                                             )}
@@ -3423,25 +3420,25 @@ const Followup = () => {
                                                                     {t('mn14_what_did_AWW_use_to_inform/counsel_you?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <FormGroup aria-label="AWW Counseling Tools Used"
+                                                                <FormGroup aria-label={surveyText("AWW Counseling Tools Used")}
                                                                            id="awwCounselingToolsUsed">
                                                                     {[
-                                                                        {value: 'mcpCard', label: 'mcp_card'},
+                                                                        {value: 'mcpCard', label: "mcp_card"},
                                                                         {
                                                                             value: 'flipbook',
-                                                                            label: 'flipbook_flipchart'
+                                                                            label: "flipbook_flipchart"
                                                                         },
                                                                         {
                                                                             value: 'video',
-                                                                            label: 'video_on_mobile_device'
+                                                                            label: "video_on_mobile_device"
                                                                         },
                                                                         {
                                                                             value: 'counselingCard',
-                                                                            label: 'counselling_card'
+                                                                            label: "counselling_card"
                                                                         },
-                                                                        {value: 'poster', label: 'poster'},
-                                                                        {value: 'other', label: 'other'},
-                                                                        {value: 'nothing', label: 'nothing'},
+                                                                        {value: 'poster', label: "poster"},
+                                                                        {value: 'other', label: "other"},
+                                                                        {value: 'nothing', label: "nothing"},
                                                                     ].map((option) => {
                                                                         const selectedValues = typeof values.awwCounselingToolsUsed === 'string'
                                                                             ? values.awwCounselingToolsUsed.split(', ').filter(Boolean)
@@ -3497,7 +3494,7 @@ const Followup = () => {
                                                                             }}
                                                                             onBlur={handleBlur}
                                                                             error={touched.awwCounselingToolsUsed_other && !!errors.awwCounselingToolsUsed_other}
-                                                                            helperText={touched.awwCounselingToolsUsed_other && errors.awwCounselingToolsUsed_other}
+                                                                            helperText={surveyText(touched.awwCounselingToolsUsed_other && errors.awwCounselingToolsUsed_other)}
                                                                         />
                                                                     </Grid>
                                                                 )}
@@ -3505,7 +3502,7 @@ const Followup = () => {
                                                                 {/* Error handling */}
                                                                 {touched.awwCounselingToolsUsed && errors.awwCounselingToolsUsed && (
                                                                     <div
-                                                                        className={styles.error}>{errors.awwCounselingToolsUsed}</div>
+                                                                        className={styles.error}>{surveyText(errors.awwCounselingToolsUsed)}</div>
                                                                 )}
                                                             </Grid>
 
@@ -3537,7 +3534,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown}
                                                             error={touched.ashaHomeVisitsCount && !!errors.ashaHomeVisitsCount}
-                                                            helperText={touched.ashaHomeVisitsCount && errors.ashaHomeVisitsCount}
+                                                            helperText={surveyText(touched.ashaHomeVisitsCount && errors.ashaHomeVisitsCount)}
                                                         />
                                                     </Grid>
                                                     {(values.ashaHomeVisitsCount !== 0) && (
@@ -3551,7 +3548,7 @@ const Followup = () => {
                                                                     {t('mn16_were_any_of_your_family_members_present_during_the_home_visit?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <RadioGroup aria-label="familyPresentDuringAshaVisit"
+                                                                <RadioGroup aria-label={surveyText("familyPresentDuringAshaVisit")}
                                                                             name="familyPresentDuringAshaVisit"
                                                                             value={values.familyPresentDuringAshaVisit}
                                                                             onChange={handleChange} onBlur={handleBlur}
@@ -3563,7 +3560,7 @@ const Followup = () => {
                                                                 </RadioGroup>
                                                                 {touched.familyPresentDuringAshaVisit && errors.familyPresentDuringAshaVisit &&
                                                                     <div
-                                                                        className={styles.error}>{errors.familyPresentDuringAshaVisit}</div>}
+                                                                        className={styles.error}>{surveyText(errors.familyPresentDuringAshaVisit)}</div>}
                                                             </Grid>
                                                             {values.familyPresentDuringAshaVisit === '1' && (
                                                                 <Grid item xs={12} className={{
@@ -3577,9 +3574,9 @@ const Followup = () => {
                                                                     {/* MN17: multiple selections; codes kept as 1/2/3 and stored as "1, 3" */}
                                                                     <FormGroup id="familyMembersPresentDuringAshaVisit">
                                                                         {[
-                                                                            { value: '1', label: 'mother_in_law' },
-                                                                            { value: '2', label: 'husband' },
-                                                                            { value: '3', label: 'other_family_member' }
+                                                                            { value: '1', label: "mother_in_law" },
+                                                                            { value: '2', label: "husband" },
+                                                                            { value: '3', label: "other_family_member" }
                                                                         ].map((option) => {
                                                                             const selectedValues = typeof values.familyMembersPresentDuringAshaVisit === 'string'
                                                                                 ? values.familyMembersPresentDuringAshaVisit.split(', ').filter(Boolean)
@@ -3609,7 +3606,7 @@ const Followup = () => {
                                                                     </FormGroup>
                                                                     {touched.familyMembersPresentDuringAshaVisit && errors.familyMembersPresentDuringAshaVisit &&
                                                                         <div
-                                                                            className={styles.error}>{errors.familyMembersPresentDuringAshaVisit}</div>}
+                                                                            className={styles.error}>{surveyText(errors.familyMembersPresentDuringAshaVisit)}</div>}
                                                                 </Grid>
                                                             )}
 
@@ -3626,103 +3623,103 @@ const Followup = () => {
                                                                 <FormGroup id="ashaInformationDiscussed">
                                                                     {[
                                                                         {
-                                                                            text: 'Importance of giving colostrum to newborn',
+                                                                            text: "Importance of giving colostrum to newborn",
                                                                             value: 'importance_of_giving_colostrum_to_newborn'
                                                                         },
                                                                         {
-                                                                            text: 'Exclusive Breastfeeding importance',
+                                                                            text: "Exclusive Breastfeeding importance",
                                                                             value: 'exclusive_breastfeeding_importance'
                                                                         },
                                                                         {
-                                                                            text: 'Breastfeeding frequency',
+                                                                            text: "Breastfeeding frequency",
                                                                             value: 'breastfeeding_frequency'
                                                                         },
                                                                         {
-                                                                            text: 'Breastfeeding - correct position and attachment',
+                                                                            text: "Breastfeeding - correct position and attachment",
                                                                             value: 'breastfeeding_correct_position_and_attachment'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – when to start',
+                                                                            text: "Complementary feeding – when to start",
                                                                             value: 'complementary_feeding_when_to_start'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – frequency',
+                                                                            text: "Complementary feeding – frequency",
                                                                             value: 'complementary_feeding_frequency'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – consistency',
+                                                                            text: "Complementary feeding – consistency",
                                                                             value: 'complementary_feeding_consistency'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – age-appropriate quantity',
+                                                                            text: "Complementary feeding – age-appropriate quantity",
                                                                             value: 'complementary_feeding_age_appropriate_quantity'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – dietary diversity',
+                                                                            text: "Complementary feeding – dietary diversity",
                                                                             value: 'complementary_feeding_dietary_diversity'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – feeding during illness',
+                                                                            text: "Complementary feeding – feeding during illness",
                                                                             value: 'complementary_feeding_feeding_during_illness'
                                                                         },
                                                                         {
-                                                                            text: 'Complementary feeding – responsive feeding',
+                                                                            text: "Complementary feeding – responsive feeding",
                                                                             value: 'complementary_feeding_responsive_feeding'
                                                                         },
                                                                         {
-                                                                            text: 'Stimulation activities / role of play therapy',
+                                                                            text: "Stimulation activities / role of play therapy",
                                                                             value: 'stimulation_activities_role_of_play_therapy'
                                                                         },
                                                                         {
-                                                                            text: 'Use of Take-Home Ration – preparation tips',
+                                                                            text: "Use of Take-Home Ration – preparation tips",
                                                                             value: 'use_of_take_home_ration_preparation_tips'
                                                                         },
                                                                         {
-                                                                            text: 'Regular growth monitoring – importance',
+                                                                            text: "Regular growth monitoring – importance",
                                                                             value: 'regular_growth_monitoring_importance'
                                                                         },
                                                                         {
-                                                                            text: 'Nutrition status of children',
+                                                                            text: "Nutrition status of children",
                                                                             value: 'nutrition_status_of_children'
                                                                         },
                                                                         {
-                                                                            text: 'What is undernutrition / severe wasting/SAM',
+                                                                            text: "What is undernutrition / severe wasting/SAM",
                                                                             value: 'what_is_undernutrition_severe_wasting_sam'
                                                                         },
                                                                         {
-                                                                            text: 'Consequences of undernutrition for child',
+                                                                            text: "Consequences of undernutrition for child",
                                                                             value: 'consequences_of_undernutrition_for_child'
                                                                         },
                                                                         {
-                                                                            text: 'Importance of hand-wash and sanitation',
+                                                                            text: "Importance of hand-wash and sanitation",
                                                                             value: 'importance_of_hand_wash_and_sanitation'
                                                                         },
                                                                         {
-                                                                            text: 'IFA supplementation for children',
+                                                                            text: "IFA supplementation for children",
                                                                             value: 'ifa_supplementation_for_children'
                                                                         },
                                                                         {
-                                                                            text: 'Vitamin A supplementation for children',
+                                                                            text: "Vitamin A supplementation for children",
                                                                             value: 'vitamin_a_supplementation_for_children'
                                                                         },
                                                                         {
-                                                                            text: 'Deworming for children',
+                                                                            text: "Deworming for children",
                                                                             value: 'deworming_for_children'
                                                                         },
                                                                         {
-                                                                            text: 'Vaccination of child',
+                                                                            text: "Vaccination of child",
                                                                             value: 'vaccination_of_child'
                                                                         },
                                                                         {
-                                                                            text: 'Care of sick child (diarrhea, fever etc.)',
+                                                                            text: "Care of sick child (diarrhea, fever etc.)",
                                                                             value: 'care_of_sick_child_diarrhea_fever_etc'
                                                                         },
                                                                         {
-                                                                            text: 'Feeding demonstration',
+                                                                            text: "Feeding demonstration",
                                                                             value: 'feeding_demonstration'
                                                                         },
-                                                                        {text: 'Nothing', value: 'nothing'},
-                                                                        {text: 'Other', value: 'other'}
+                                                                        {text: "Nothing", value: 'nothing'},
+                                                                        {text: "Other", value: 'other'}
                                                                     ].map((option) => (
                                                                         <FormControlLabel
                                                                             key={option.text}
@@ -3756,7 +3753,7 @@ const Followup = () => {
 
                                                                 {touched.ashaInformationDiscussed && errors.ashaInformationDiscussed && (
                                                                     <div
-                                                                        className={styles.error}>{errors.ashaInformationDiscussed}</div>
+                                                                        className={styles.error}>{surveyText(errors.ashaInformationDiscussed)}</div>
                                                                 )}
                                                             </Grid>
                                                             {values.ashaInformationDiscussed.includes('Other') && (
@@ -3777,7 +3774,7 @@ const Followup = () => {
                                                                         onChange={handleChange}
                                                                         onBlur={handleBlur}
                                                                         error={touched.ashaInformationDiscussed_other && !!errors.ashaInformationDiscussed_other}
-                                                                        helperText={touched.ashaInformationDiscussed_other && errors.ashaInformationDiscussed_other}
+                                                                        helperText={surveyText(touched.ashaInformationDiscussed_other && errors.ashaInformationDiscussed_other)}
                                                                     />
                                                                 </Grid>
                                                             )}
@@ -3789,25 +3786,25 @@ const Followup = () => {
                                                                     {t('MN19: What did ASHA use to inform / counsel you?')}
                                                                     <span className={styles.requiredStar}>*</span>
                                                                 </label>
-                                                                <FormGroup aria-label="ASHA Counseling Tools Used"
+                                                                <FormGroup aria-label={surveyText("ASHA Counseling Tools Used")}
                                                                            id="ashaCounselingToolsUsed">
                                                                     {[
-                                                                        {value: 'MCPcard', label: 'mcp_card'},
+                                                                        {value: 'MCPcard', label: "mcp_card"},
                                                                         {
                                                                             value: 'flipbookFlipchart',
-                                                                            label: 'flipbook_flipchart'
+                                                                            label: "flipbook_flipchart"
                                                                         },
                                                                         {
                                                                             value: 'videoMobile',
-                                                                            label: 'video_on_mobile_device'
+                                                                            label: "video_on_mobile_device"
                                                                         },
                                                                         {
                                                                             value: 'counselingCard',
-                                                                            label: 'counselling_card'
+                                                                            label: "counselling_card"
                                                                         },
-                                                                        {value: 'poster', label: 'poster'},
-                                                                        {value: 'other', label: 'other'},
-                                                                        {value: 'nothing', label: 'nothing'}
+                                                                        {value: 'poster', label: "poster"},
+                                                                        {value: 'other', label: "other"},
+                                                                        {value: 'nothing', label: "nothing"}
                                                                     ].map((option) => (
                                                                         <FormControlLabel
                                                                             key={option.value}
@@ -3859,7 +3856,7 @@ const Followup = () => {
                                                                             }}
                                                                             onBlur={handleBlur}
                                                                             error={touched.ashaCounselingToolsUsed_other && !!errors.ashaCounselingToolsUsed_other}
-                                                                            helperText={touched.ashaCounselingToolsUsed_other && errors.ashaCounselingToolsUsed_other}
+                                                                            helperText={surveyText(touched.ashaCounselingToolsUsed_other && errors.ashaCounselingToolsUsed_other)}
                                                                         />
                                                                     </Grid>
                                                                 )}
@@ -3867,7 +3864,7 @@ const Followup = () => {
                                                                 {/* Error handling (if needed) */}
                                                                 {touched.ashaCounselingToolsUsed && errors.ashaCounselingToolsUsed && (
                                                                     <div
-                                                                        className={styles.error}>{errors.ashaCounselingToolsUsed}</div>
+                                                                        className={styles.error}>{surveyText(errors.ashaCounselingToolsUsed)}</div>
                                                                 )}
                                                             </Grid>
 
@@ -3902,7 +3899,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.recordedWeightAtAdmission && !!errors.recordedWeightAtAdmission}
-                                                            helperText={touched.recordedWeightAtAdmission && errors.recordedWeightAtAdmission}
+                                                            helperText={surveyText(touched.recordedWeightAtAdmission && errors.recordedWeightAtAdmission)}
                                                         />
                                                     </Grid>
 
@@ -3934,7 +3931,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.recordedHeightLengthAtAdmission && !!errors.recordedHeightLengthAtAdmission}
-                                                            helperText={touched.recordedHeightLengthAtAdmission && errors.recordedHeightLengthAtAdmission}
+                                                            helperText={surveyText(touched.recordedHeightLengthAtAdmission && errors.recordedHeightLengthAtAdmission)}
                                                         />
                                                     </Grid>
 
@@ -3956,7 +3953,7 @@ const Followup = () => {
                                                             onChange={handleChange}
                                                             onBlur={handleBlur}
                                                             error={touched.admissionMeasurementDate && !!errors.admissionMeasurementDate}
-                                                            helperText={touched.admissionMeasurementDate && errors.admissionMeasurementDate}
+                                                            helperText={surveyText(touched.admissionMeasurementDate && errors.admissionMeasurementDate)}
                                                         />
                                                     </Grid>
 
@@ -3988,7 +3985,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.lastRecordedWeight && !!errors.lastRecordedWeight}
-                                                            helperText={touched.lastRecordedWeight && errors.lastRecordedWeight}
+                                                            helperText={surveyText(touched.lastRecordedWeight && errors.lastRecordedWeight)}
                                                         />
                                                     </Grid>
 
@@ -4020,7 +4017,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.lastRecordedHeightLength && !!errors.lastRecordedHeightLength}
-                                                            helperText={touched.lastRecordedHeightLength && errors.lastRecordedHeightLength}
+                                                            helperText={surveyText(touched.lastRecordedHeightLength && errors.lastRecordedHeightLength)}
                                                         />
                                                     </Grid>
 
@@ -4041,7 +4038,7 @@ const Followup = () => {
                                                             onChange={handleChange}
                                                             onBlur={handleBlur}
                                                             error={touched.lastMeasurementDate && !!errors.lastMeasurementDate}
-                                                            helperText={touched.lastMeasurementDate && errors.lastMeasurementDate}
+                                                            helperText={surveyText(touched.lastMeasurementDate && errors.lastMeasurementDate)}
                                                         />
                                                     </Grid>
 
@@ -4071,7 +4068,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.currentWeight && !!errors.currentWeight}
-                                                            helperText={touched.currentWeight && errors.currentWeight}
+                                                            helperText={surveyText(touched.currentWeight && errors.currentWeight)}
                                                         />
                                                     </Grid>
 
@@ -4101,7 +4098,7 @@ const Followup = () => {
                                                             onBlur={handleBlur}
                                                             onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                                             error={touched.currentHeightLength && !!errors.currentHeightLength}
-                                                            helperText={touched.currentHeightLength && errors.currentHeightLength}
+                                                            helperText={surveyText(touched.currentHeightLength && errors.currentHeightLength)}
                                                         />
                                                     </Grid>
 
@@ -4112,7 +4109,7 @@ const Followup = () => {
                                                             {t('anth9_measuring_lying_down_or_standing_up?')} <span
                                                             className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Measuring position"
+                                                        <RadioGroup aria-label={surveyText("Measuring position")}
                                                                     name="measurementMethod" size="small"
                                                                     id="measurementMethod"
                                                                     value={values.measurementMethod}
@@ -4136,7 +4133,7 @@ const Followup = () => {
                                                             {t('anth10_bilateral_pitting_oedema')} <span
                                                             className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Bilateral Pitting oedema"
+                                                        <RadioGroup aria-label={surveyText("Bilateral Pitting oedema")}
                                                                     name="bilateralPittingOedema" size="small"
                                                                     id="bilateralPittingOedema"
                                                                     value={values.bilateralPittingOedema}
@@ -4157,7 +4154,7 @@ const Followup = () => {
                                                             {t('anth11_if_any_of_the_above_measurement_was_not_done,_what_is_the_reason_for_not_measuring_the_child?')}
                                                             <span className={styles.requiredStar}>*</span>
                                                         </label>
-                                                        <RadioGroup aria-label="Measuring position"
+                                                        <RadioGroup aria-label={surveyText("Measuring position")}
                                                                     name="reasonNotMeasured" size="small"
                                                                     id="reasonNotMeasured"
                                                                     value={values.reasonNotMeasured}
@@ -4216,9 +4213,7 @@ const Followup = () => {
                                                         <Typography className={styles.sectionTitle}>
                                                             {t('any_other_information')}
                                                         </Typography>
-                                                        <Typography className={styles.sectionSubtitle}>
-                                                            Additional information and notes
-                                                        </Typography>
+                                                        <Typography className={styles.sectionSubtitle}>{surveyText("Additional information and notes")} </Typography>
                                                     </Box>
                                                 </Box>
                                                 <Grid container rowSpacing={2} sx={{
@@ -4244,7 +4239,7 @@ const Followup = () => {
                                                         />
                                                         {touched.relevantInfo && !!errors.relevantInfo ? (
                                                             <div
-                                                                className={styles.error}>{errors.relevantInfo}</div>
+                                                                className={styles.error}>{surveyText(errors.relevantInfo)}</div>
                                                         ) : null}
                                                     </Grid>
 
@@ -4268,7 +4263,7 @@ const Followup = () => {
                                                             endIcon={<Check/>}
                                                         >
                                                             {loadingStatus ? 
-                                                                (isRetrying ? `Retrying (${retryCount}/3)...` : 'Submitting...') : 
+                                                                (isRetrying ? surveyText("Retrying ({{part1}}/3)...", { part1: retryCount }) : surveyText('Submitting...')) :
                                                                 (isOnline ? t('submit') : t('save'))
                                                             }
                                                         </Button>
@@ -4280,9 +4275,7 @@ const Followup = () => {
                                                                 onClick={() => handleSaveOfflineClick(values)}
                                                                 disabled={loadingStatus}
                                                                 sx={{ ml: 2 }}
-                                                            >
-                                                                Save Offline
-                                                            </Button>
+                                                            >{surveyText("Save Offline")} </Button>
                                                         )}
                                                     </Grid>
                                                 </Grid>

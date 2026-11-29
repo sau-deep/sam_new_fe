@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React from 'react';
 import { useNavigate } from "react-router-dom";
 import styles from "./survey.module.css";
@@ -89,7 +90,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.9 Any porridge or gruel (kheer, dal-rice, soft khichadi)')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="porridgeGruel"
+                                        aria-label={surveyText("porridgeGruel")}
                                         name="porridgeGruel"
                                         size="small"
                                         id="porridgeGruel"
@@ -101,7 +102,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.fortifiedBabyFood && !!errors.fortifiedBabyFood }}>
@@ -109,7 +110,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.10 Any commercially fortified baby food')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="fortifiedBabyFood"
+                                        aria-label={surveyText("fortifiedBabyFood")}
                                         name="fortifiedBabyFood"
                                         size="small"
                                         id="fortifiedBabyFood"
@@ -121,7 +122,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.breadGrains && !!errors.breadGrains }}>
@@ -129,7 +130,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.11 Any bread, roti, chapati, rice, noodles, idli, upma, halwa or any other foods made from grains')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="breadGrains"
+                                        aria-label={surveyText("breadGrains")}
                                         name="breadGrains"
                                         size="small"
                                         id="breadGrains"
@@ -141,7 +142,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.pumpkinCarrots && !!errors.pumpkinCarrots }}>
@@ -149,7 +150,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.12 Any pumpkin, carrots, or sweet potatoes that are yellow or orange inside')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="pumpkinCarrots"
+                                        aria-label={surveyText("pumpkinCarrots")}
                                         name="pumpkinCarrots"
                                         size="small"
                                         id="pumpkinCarrots"
@@ -161,7 +162,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.whitePotatoes && !!errors.whitePotatoes }}>
@@ -169,7 +170,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.13 Any white potatoes, or any other foods made from roots')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="whitePotatoes"
+                                        aria-label={surveyText("whitePotatoes")}
                                         name="whitePotatoes"
                                         size="small"
                                         id="whitePotatoes"
@@ -181,7 +182,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.darkGreenLeafy && !!errors.darkGreenLeafy }}>
@@ -189,7 +190,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.14 Any dark green leafy vegetables, or any other foods made from roots')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="darkGreenLeafy"
+                                        aria-label={surveyText("darkGreenLeafy")}
                                         name="darkGreenLeafy"
                                         size="small"
                                         id="darkGreenLeafy"
@@ -201,7 +202,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.ripeMangoes && !!errors.ripeMangoes }}>
@@ -209,7 +210,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.15 Any ripe mangoes, papayas, muskmelon, watermelon, or jackfruit')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="ripeMangoes"
+                                        aria-label={surveyText("ripeMangoes")}
                                         name="ripeMangoes"
                                         size="small"
                                         id="ripeMangoes"
@@ -221,7 +222,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.otherFruitsVegetables && !!errors.otherFruitsVegetables }}>
@@ -229,7 +230,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.16 Any other fruits or vegetables')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="otherFruitsVegetables"
+                                        aria-label={surveyText("otherFruitsVegetables")}
                                         name="otherFruitsVegetables"
                                         size="small"
                                         id="otherFruitsVegetables"
@@ -241,7 +242,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.dryFruits && !!errors.dryFruits }}>
@@ -249,7 +250,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.17 Any dry fruits')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="dryFruits"
+                                        aria-label={surveyText("dryFruits")}
                                         name="dryFruits"
                                         size="small"
                                         id="dryFruits"
@@ -261,7 +262,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.organMeats && !!errors.organMeats }}>
@@ -269,7 +270,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.18 Any organ meats')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="organMeats"
+                                        aria-label={surveyText("organMeats")}
                                         name="organMeats"
                                         size="small"
                                         id="organMeats"
@@ -281,7 +282,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.chickenMeat && !!errors.chickenMeat }}>
@@ -289,7 +290,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.19 Any chicken meat')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="chickenMeat"
+                                        aria-label={surveyText("chickenMeat")}
                                         name="chickenMeat"
                                         size="small"
                                         id="chickenMeat"
@@ -301,7 +302,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.eggs && !!errors.eggs }}>
@@ -309,7 +310,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.20 Any eggs')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="eggs"
+                                        aria-label={surveyText("eggs")}
                                         name="eggs"
                                         size="small"
                                         id="eggs"
@@ -321,7 +322,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.fishShellfish && !!errors.fishShellfish }}>
@@ -329,7 +330,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.21 Any fish or shellfish')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="fishShellfish"
+                                        aria-label={surveyText("fishShellfish")}
                                         name="fishShellfish"
                                         size="small"
                                         id="fishShellfish"
@@ -341,7 +342,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.beansLentils && !!errors.beansLentils }}>
@@ -349,7 +350,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.22 Any beans or lentils')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="beansLentils"
+                                        aria-label={surveyText("beansLentils")}
                                         name="beansLentils"
                                         size="small"
                                         id="beansLentils"
@@ -361,7 +362,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.nuts && !!errors.nuts }}>
@@ -369,7 +370,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.23 Any nuts')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="nuts"
+                                        aria-label={surveyText("nuts")}
                                         name="nuts"
                                         size="small"
                                         id="nuts"
@@ -381,7 +382,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.milkProducts && !!errors.milkProducts }}>
@@ -389,7 +390,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.24 Any milk products')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="milkProducts"
+                                        aria-label={surveyText("milkProducts")}
                                         name="milkProducts"
                                         size="small"
                                         id="milkProducts"
@@ -401,7 +402,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.oilsFats && !!errors.oilsFats }}>
@@ -409,7 +410,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.25 Any oils or fats')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="oilsFats"
+                                        aria-label={surveyText("oilsFats")}
                                         name="oilsFats"
                                         size="small"
                                         id="oilsFats"
@@ -421,7 +422,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.sugaryFoods && !!errors.sugaryFoods }}>
@@ -429,7 +430,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.26 Any sugary foods')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="sugaryFoods"
+                                        aria-label={surveyText("sugaryFoods")}
                                         name="sugaryFoods"
                                         size="small"
                                         id="sugaryFoods"
@@ -441,7 +442,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.beverages && !!errors.beverages }}>
@@ -449,7 +450,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.27 Any beverages')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="beverages"
+                                        aria-label={surveyText("beverages")}
                                         name="beverages"
                                         size="small"
                                         id="beverages"
@@ -461,7 +462,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.sweetenedBeverages && !!errors.sweetenedBeverages }}>
@@ -469,7 +470,7 @@ const ChildFeedingLast24Hours = () => {
                                         {t('10.28 Any sweetened beverages')}
                                     </label>
                                     <RadioGroup
-                                        aria-label="sweetenedBeverages"
+                                        aria-label={surveyText("sweetenedBeverages")}
                                         name="sweetenedBeverages"
                                         size="small"
                                         id="sweetenedBeverages"
@@ -481,7 +482,7 @@ const ChildFeedingLast24Hours = () => {
                                         <FormControlLabel value="1" control={<Radio />} label="1" />
                                         <FormControlLabel value="2" control={<Radio />} label="2" />
                                         <FormControlLabel value="3" control={<Radio />} label="3" />
-                                        <FormControlLabel value="moreThan3" control={<Radio />} label="More than 3" />
+                                        <FormControlLabel value="moreThan3" control={<Radio />} label={surveyText("More than 3")} />
                                     </RadioGroup>
                                 </Grid>
                                 <Grid item xs={12} className={{ [styles.invalid]: touched.otherFoodItem && !!errors.otherFoodItem }}>
@@ -504,7 +505,7 @@ const ChildFeedingLast24Hours = () => {
                                     </label>
                                     <em>{t('Ask and observe if possible, how thick is the texture of food')}</em>
                                     <RadioGroup
-                                        aria-label="foodConsistency"
+                                        aria-label={surveyText("foodConsistency")}
                                         name="foodConsistency"
                                         size="small"
                                         id="foodConsistency"
@@ -512,8 +513,8 @@ const ChildFeedingLast24Hours = () => {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                     >
-                                        <FormControlLabel value="yes" control={<Radio />} label="Yes" />
-                                        <FormControlLabel value="no" control={<Radio />} label="No" />
+                                        <FormControlLabel value="yes" control={<Radio />} label={surveyText("Yes")} />
+                                        <FormControlLabel value="no" control={<Radio />} label={surveyText("No")} />
                                     </RadioGroup>
                                 </Grid>
                             </Grid>

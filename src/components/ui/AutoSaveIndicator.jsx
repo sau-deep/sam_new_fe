@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React from 'react';
 import { 
   Box, 
@@ -30,9 +31,9 @@ const AutoSaveIndicator = ({
     const now = new Date();
     const diff = Math.floor((now - date) / 1000); // seconds
     
-    if (diff < 60) return 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 60) return surveyText("just now");
+    if (diff < 3600) return surveyText("{{part1}} minutes ago", { part1: Math.floor(diff / 60) });
+    if (diff < 86400) return surveyText("{{part1}} hours ago", { part1: Math.floor(diff / 3600) });
     return date.toLocaleDateString();
   };
 
@@ -43,7 +44,7 @@ const AutoSaveIndicator = ({
         {isSaving ? (
           <Chip
             icon={<CircularProgress size={16} />}
-            label="Saving..."
+            label={surveyText("Saving...")}
             color="primary"
             variant="outlined"
             size="small"
@@ -51,7 +52,7 @@ const AutoSaveIndicator = ({
         ) : lastSaved ? (
           <Chip
             icon={<SaveIcon />}
-            label={`Auto-saved ${formatLastSaved(lastSaved)}`}
+            label={surveyText("Auto-saved {{part1}}", { part1: formatLastSaved(lastSaved) })}
             color="success"
             variant="outlined"
             size="small"
@@ -71,14 +72,10 @@ const AutoSaveIndicator = ({
                 size="small"
                 onClick={onClearDraft}
                 startIcon={<SaveAltIcon />}
-              >
-                Clear Draft
-              </Button>
+              >{surveyText("Clear Draft")} </Button>
             }
           >
-            <AlertTitle>Draft Restored</AlertTitle>
-            Your previously saved progress has been restored. You can continue where you left off or clear the draft to start fresh.
-          </Alert>
+            <AlertTitle>{surveyText("Draft Restored")}</AlertTitle>{surveyText("Your previously saved progress has been restored. You can continue where you left off or clear the draft to start fresh.")} </Alert>
         </Fade>
       )}
     </Box>

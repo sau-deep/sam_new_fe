@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 // Shared text-limit and "Other" encoding helpers (audit F05, F06, F07, W2).
 //
 // Lengths are counted in Unicode code points, which is how MySQL utf8mb4
@@ -29,7 +30,7 @@ export function detailLimit(columnLength, prefix = '') {
 export function lengthError(value, max, label = 'This answer') {
   const len = textLength(value);
   if (len <= max) return null;
-  return `${label} can be at most ${max} characters (currently ${len}).`;
+  return surveyText("{{part1}} can be at most {{part2}} characters (currently {{part3}}).", { part1: surveyText(label), part2: max, part3: len });
 }
 
 /** Yup test helper: `.test('max-chars', msg, fitsIn(80))` counts code points, not UTF-16 units. */

@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState, useEffect, forwardRef } from 'react'
 import { useNavigate } from "react-router-dom";
 import styles from "./survey.module.css";
@@ -268,18 +269,18 @@ const SkillAssessment = forwardRef((props, ref) => {
 
 
     const generateMonthOptions = () => [
-        { value: '01', label: 'January' },
-        { value: '02', label: 'February' },
-        { value: '03', label: 'March' },
-        { value: '04', label: 'April' },
-        { value: '05', label: 'May' },
-        { value: '06', label: 'June' },
-        { value: '07', label: 'July' },
-        { value: '08', label: 'August' },
-        { value: '09', label: 'September' },
-        { value: '10', label: 'October' },
-        { value: '11', label: 'November' },
-        { value: '12', label: 'December' },
+        { value: '01', label: surveyText("January") },
+        { value: '02', label: surveyText("February") },
+        { value: '03', label: surveyText("March") },
+        { value: '04', label: surveyText("April") },
+        { value: '05', label: surveyText("May") },
+        { value: '06', label: surveyText("June") },
+        { value: '07', label: surveyText("July") },
+        { value: '08', label: surveyText("August") },
+        { value: '09', label: surveyText("September") },
+        { value: '10', label: surveyText("October") },
+        { value: '11', label: surveyText("November") },
+        { value: '12', label: surveyText("December") },
     ];
     const generateYearOptions = () => {
         const currentYear = new Date().getFullYear();
@@ -415,7 +416,7 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {t('section41CMAMTraining')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="cmamTraining"
+                            aria-label={surveyText("cmamTraining")}
                             name="cmamTraining"
                             value={formValues.cmamTraining}
                             onChange={(e) => {
@@ -537,7 +538,7 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {t('section45ChildSex')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="childSex"
+                            aria-label={surveyText("childSex")}
                             name="childSex"
                             value={formValues.childSex}
                             onChange={(e) => {
@@ -744,7 +745,7 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {t('section49WeighingInstrument')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="instrumentAww"
+                            aria-label={surveyText("instrumentAww")}
                             name="instrumentAww"
                             value={formValues.instrumentAww}
                             onChange={(e) => {
@@ -1157,7 +1158,7 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {t('section413HeightInstrument')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="childHeightInstrument"
+                            aria-label={surveyText("childHeightInstrument")}
                             name="childHeightInstrument"
                             value={formValues.childHeightInstrument}
                             onChange={(e) => {
@@ -1535,7 +1536,7 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {t('section417ClassifyWastingAWW')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="classifyWastingAww"
+                            aria-label={surveyText("classifyWastingAww")}
                             name="classifyWastingAww"
                             value={formValues.classifyWastingAww}
                             onChange={(e) => {
@@ -1575,12 +1576,8 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {calculatedWHZ !== null && (
                                 whzOutOfRange ? (
                                     <Box sx={{ mb: 1.5, p: 1.5, backgroundColor: '#fdecea', borderRadius: 1, border: '1px solid #e57373' }}>
-                                        <Typography variant="body2" sx={{ color: '#c62828', fontWeight: 600 }}>
-                                            ⚠ WHZ: {calculatedWHZ.toFixed(2)} — out of valid range (−6 to +6)
-                                        </Typography>
-                                        <Typography variant="caption" sx={{ color: '#c62828', display: 'block', mt: 0.25 }}>
-                                            Data is incorrect. Please enter the correct weight and height values.
-                                        </Typography>
+                                        <Typography variant="body2" sx={{ color: '#c62828', fontWeight: 600 }}>{surveyText("⚠ WHZ:")} {calculatedWHZ.toFixed(2)} {surveyText("— out of valid range (−6 to +6)")} </Typography>
+                                        <Typography variant="caption" sx={{ color: '#c62828', display: 'block', mt: 0.25 }}>{surveyText("Data is incorrect. Please enter the correct weight and height values.")} </Typography>
                                     </Box>
                                 ) : (
                                     <Box sx={{
@@ -1589,31 +1586,28 @@ const SkillAssessment = forwardRef((props, ref) => {
                                         backgroundColor: calculatedWHZ < -3 ? '#fdecea' : calculatedWHZ < -2 ? '#fff8e1' : '#e8f5e9',
                                         border: '1px solid', borderColor: calculatedWHZ < -3 ? '#e57373' : calculatedWHZ < -2 ? '#ffb300' : '#66bb6a',
                                     }}>
-                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                            WHZ: {calculatedWHZ.toFixed(2)} ({classifyWHZ(calculatedWHZ)})
+                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{surveyText("WHZ:")} {calculatedWHZ.toFixed(2)} ({classifyWHZ(calculatedWHZ)})
                                         </Typography>
-                                        <Typography variant="caption" sx={{ color: '#555', fontStyle: 'italic' }}>
-                                            — auto-selected
-                                        </Typography>
+                                        <Typography variant="caption" sx={{ color: '#555', fontStyle: 'italic' }}>{surveyText("— auto-selected")} </Typography>
                                     </Box>
                                 )
                             )}
 
                             <RadioGroup
-                                aria-label="nutritionalStatusXScorecard"
+                                aria-label={surveyText("nutritionalStatusXScorecard")}
                                 name="nutritionalStatusXScorecard"
                                 value={formValues.nutritionalStatusXScorecard}
                                 onChange={() => {}}
                                 sx={{ pointerEvents: calculatedWHZ !== null && !whzOutOfRange ? 'none' : 'auto' }}
                             >
                                 <FormControlLabel value="SAM" control={<Radio />} label={
-                                    <Typography variant="body2">{t('SAM')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>(WHZ &lt; -3)</Typography></Typography>
+                                    <Typography variant="body2">{t('SAM')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(WHZ < -3)")}</Typography></Typography>
                                 } />
                                 <FormControlLabel value="MAM" control={<Radio />} label={
-                                    <Typography variant="body2">{t('MAM')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>(-3 ≤ WHZ &lt; -2)</Typography></Typography>
+                                    <Typography variant="body2">{t('MAM')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(-3 ≤ WHZ < -2)")}</Typography></Typography>
                                 } />
                                 <FormControlLabel value="Normal" control={<Radio />} label={
-                                    <Typography variant="body2">{t('normal')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>(WHZ ≥ -2)</Typography></Typography>
+                                    <Typography variant="body2">{t('normal')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(WHZ ≥ -2)")}</Typography></Typography>
                                 } />
                             </RadioGroup>
                             {shouldShowError('nutritionalStatusXScorecard') && (
@@ -1636,7 +1630,7 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {t('section419ScreeningSamChildren')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="screeningSamChildren"
+                            aria-label={surveyText("screeningSamChildren")}
                             name="screeningSamChildren"
                             value={formValues.screeningSamChildren}
                             onChange={(e) => {
@@ -1931,7 +1925,7 @@ const SkillAssessment = forwardRef((props, ref) => {
                             {t('section423HowFrequentlyShouldTheChildBeFollowedUpWhileHeSheIsStillEnrolledInTheCMAMProgramUnderTreatmentPhase')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="childFollowupCmam"
+                            aria-label={surveyText("childFollowupCmam")}
                             name="childFollowupCmam"
                             value={formValues.childFollowupCmam}
                             onChange={(e) => {

@@ -8,7 +8,7 @@ import { formTranslations } from 'assets/i18n';
  */
 export const useFormTranslation = (formName) => {
   const { i18n, t: globalT } = useTranslation();
-  const currentLanguage = i18n?.language || 'en';
+  const currentLanguage = i18n?.resolvedLanguage || i18n?.language?.split('-')[0] || 'en';
   
   // Get form-specific translations for current language
   const formTranslation = formTranslations[formName]?.[currentLanguage] || formTranslations[formName]?.['en'] || {};

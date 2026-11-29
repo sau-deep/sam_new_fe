@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import { useEffect, useState } from "react";
 import { Button, Avatar, Dropdown, Badge, Tag, Select, Space, Tooltip, message } from "antd";
 import {
@@ -100,7 +101,7 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
         }}>
           <img src={IEGLogo} alt="IEG" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
         </div>
-        <span style={{ color: "white", fontWeight: 700, fontSize: 13 }}>CMAM Programme</span>
+        <span style={{ color: "white", fontWeight: 700, fontSize: 13 }}>{surveyText("CMAM Programme")}</span>
       </div>
 
       {/* Online / Offline toggle pill */}
@@ -128,7 +129,7 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
             ? <WifiOutlined style={{ color: pillColor, fontSize: 15 }} />
             : <DisconnectOutlined style={{ color: pillColor, fontSize: 15 }} />}
           <span style={{ fontSize: 12, fontWeight: 700, color: pillColor, letterSpacing: 0.3 }}>
-            {isOnline ? "Online" : "Offline"}
+            {isOnline ? surveyText("Online") : surveyText("Offline")}
           </span>
         </div>
       </Tooltip>
@@ -146,7 +147,7 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
       </Tooltip>
 
       {/* User avatar with dropdown */}
-      <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={["click"]}>
+      <Dropdown menu={{ items: userMenuItems, triggerSubMenuAction: "click" }} placement="bottomRight" trigger={["click"]}>
         <Avatar
           size={32}
           style={{
@@ -182,28 +183,38 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
     {
       key: "profile",
       icon: <UserOutlined />,
-      label: "Profile",
+      label: surveyText("Profile"),
       onClick: () => navigate("/profile"),
+    },
+    {
+      key: "language",
+      icon: <GlobalOutlined />,
+      label: i18n.t("language"),
+      children: LANGUAGES.map(({ code, label }) => ({
+        key: `language-${code}`,
+        label: code === i18n.resolvedLanguage ? `✓ ${label}` : label,
+        onClick: () => i18n.changeLanguage(code),
+      })),
     },
     ...(role === ROLES.SURVEYOR
       ? [{
           key: "my-issues",
           icon: <BellOutlined />,
-          label: "My Reported Issues",
+          label: surveyText("My Reported Issues"),
           onClick: () => navigate("/notifications/my-issues"),
         }]
       : []),
     {
       key: "privacy",
       icon: <SafetyCertificateOutlined />,
-      label: "Privacy Policy",
+      label: surveyText("Privacy Policy"),
       onClick: () => navigate("/privacy-policy"),
     },
     { type: "divider" },
     {
       key: "logout",
       icon: <LogoutOutlined />,
-      label: "Sign Out",
+      label: surveyText("Sign Out"),
       danger: true,
       onClick: () => { logout(); navigate("/auth/login"); },
     },
@@ -256,7 +267,7 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
               ? <WifiOutlined style={{ color: "#4A8C1C", fontSize: 13 }} />
               : <DisconnectOutlined style={{ color: "#D45800", fontSize: 13 }} />}
             <span style={{ fontSize: 11, fontWeight: 600, color: isOnline ? "#4A8C1C" : "#D45800" }}>
-              {isOnline ? "Online" : "Offline"}
+              {isOnline ? surveyText("Online") : surveyText("Offline")}
             </span>
           </div>
         </Tooltip>
@@ -297,7 +308,7 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
         </Tag>
 
         {/* User avatar + dropdown */}
-        <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={["click"]}>
+        <Dropdown menu={{ items: userMenuItems, triggerSubMenuAction: "click" }} placement="bottomRight" trigger={["click"]}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
             <Avatar
               style={{ background: "linear-gradient(135deg, #1CABE2, #374EA2)", cursor: "pointer" }}

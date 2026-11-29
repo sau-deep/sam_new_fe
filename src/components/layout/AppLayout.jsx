@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText } from "utils/surveyText";
 import { useState, useEffect } from "react";
 import { Layout } from "antd";
 import { Outlet, useNavigate } from "react-router-dom";
@@ -16,6 +18,7 @@ const { Content } = Layout;
 
 // Role-aware offline banner shown below the header when network is lost
 function OfflineBanner({ isSurveyor }) {
+  useTranslation();
   return (
     <div style={{
       background: isSurveyor ? "#7C2D12" : "#1C1917",
@@ -33,14 +36,14 @@ function OfflineBanner({ isSurveyor }) {
         <>
           <SaveOutlined style={{ fontSize: 13, color: "#FF7A3D" }} />
           <span>
-            <strong>Offline mode</strong> — forms will be saved to your device and uploaded automatically when connection returns.
+            <strong>{surveyText("Offline mode")}</strong> — {surveyText("forms will be saved to your device and uploaded automatically when connection returns.")}
           </span>
         </>
       ) : (
         <>
           <EyeOutlined style={{ fontSize: 13, color: "#A8A29E" }} />
           <span>
-            <strong>Read-only mode</strong> — you are offline. Data cannot be submitted or modified until connection is restored.
+            <strong>{surveyText("Read-only mode")}</strong> — {surveyText("you are offline. Data cannot be submitted or modified until connection is restored.")}
           </span>
         </>
       )}

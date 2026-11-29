@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState } from 'react';
 import {
   Dialog,
@@ -150,14 +151,14 @@ const SOPViewer = ({ open, onClose, sopFilePath, title = "Standard Operating Pro
         <Box display="flex" alignItems="center" gap={1}>
           <DescriptionIcon />
           <Typography variant="h6" component="div" sx={{ fontWeight: 600 }}>
-            {title}
+            {surveyText(title)}
           </Typography>
         </Box>
         <IconButton
           onClick={onClose}
           size="small"
           sx={{ color: 'primary.contrastText' }}
-          aria-label="close"
+          aria-label={surveyText("close")}
         >
           <CloseIcon />
         </IconButton>
@@ -170,10 +171,7 @@ const SOPViewer = ({ open, onClose, sopFilePath, title = "Standard Operating Pro
           </Alert>
         )}
         <Alert severity="info" icon={<InfoIcon />} sx={{ mb: 3 }}>
-          <Typography variant="body2">
-            This document contains the Standard Operating Procedures (SOP) for Routine Monitoring activities. 
-            You can view it online or download it to your device for offline access.
-          </Typography>
+          <Typography variant="body2">{surveyText("This document contains the Standard Operating Procedures (SOP) for Routine Monitoring activities. You can view it online or download it to your device for offline access.")} </Typography>
         </Alert>
 
         {/* Action Cards */}
@@ -209,12 +207,12 @@ const SOPViewer = ({ open, onClose, sopFilePath, title = "Standard Operating Pro
                 </Box>
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-                    {native ? 'Open SOP Document' : 'Download SOP Document'}
+                    {native ? surveyText('Open SOP Document') : surveyText('Download SOP Document')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {native
-                      ? 'Open the PowerPoint file in an app on this device'
-                      : 'Download the PowerPoint file to view on your device'}
+                      ? surveyText('Open the PowerPoint file in an app on this device')
+                      : surveyText('Download the PowerPoint file to view on your device')}
                   </Typography>
                 </Box>
               </CardContent>
@@ -252,12 +250,8 @@ const SOPViewer = ({ open, onClose, sopFilePath, title = "Standard Operating Pro
                   <OpenInNewIcon />
                 </Box>
                 <Box sx={{ flex: 1 }}>
-                  <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-                    View Online
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Open the document in Office Online Viewer (view in browser)
-                  </Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>{surveyText("View Online")} </Typography>
+                  <Typography variant="body2" color="text.secondary">{surveyText("Open the document in Office Online Viewer (view in browser)")} </Typography>
                 </Box>
               </CardContent>
             </CardActionArea>
@@ -268,16 +262,14 @@ const SOPViewer = ({ open, onClose, sopFilePath, title = "Standard Operating Pro
         {/* Instructions for Mobile */}
         {isMobile && (
           <Alert severity="warning" sx={{ mt: 2 }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
-              Mobile Viewing Instructions:
-            </Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>{surveyText("Mobile Viewing Instructions:")} </Typography>
             <Typography variant="body2" component="div">
               <Box component="ul" sx={{ m: 0, pl: 2 }}>
                 {canPreviewOnline && (
-                  <li>Use "View Online" to open the document in Office Online Viewer directly in your browser</li>
+                  <li>{surveyText("Use \"View Online\" to open the document in Office Online Viewer directly in your browser")}</li>
                 )}
-                <li>Download the file to view it offline with Microsoft PowerPoint, Google Slides, or any compatible app</li>
-                <li>For best offline experience, download the file and view it in a presentation app</li>
+                <li>{surveyText("Download the file to view it offline with Microsoft PowerPoint, Google Slides, or any compatible app")}</li>
+                <li>{surveyText("For best offline experience, download the file and view it in a presentation app")}</li>
               </Box>
             </Typography>
           </Alert>
@@ -290,9 +282,7 @@ const SOPViewer = ({ open, onClose, sopFilePath, title = "Standard Operating Pro
           variant="contained"
           color="primary"
           sx={{ minWidth: 120 }}
-        >
-          Close
-        </Button>
+        >{surveyText("Close")} </Button>
       </DialogActions>
     </Dialog>
   );

@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 // Shared pieces of the survey submission path (audit W1 / F10 / C1 / C8).
 //
 // Every survey page builds ONE request from its Formik values, validates that
@@ -171,5 +172,5 @@ export function errorSummary(fieldErrors, fallback = 'Please correct the highlig
   const messages = Object.values(fieldErrors || {});
   if (messages.length === 0) return fallback;
   const count = messages.length;
-  return `${count} field(s) need attention. ${messages[0]}`;
+  return surveyText("{{part1}} field(s) need attention. {{part2}}", { part1: count, part2: surveyText(messages[0]) });
 }

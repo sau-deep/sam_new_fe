@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState } from 'react'
 import styles from "./survey.module.css";
 import {
@@ -695,7 +696,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section102SexOfChild')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="sexOfChild68"
+                            aria-label={surveyText("sexOfChild68")}
                             name="sexOfChild68"
                             value={formValues.sexOfChild68}
                             onChange={(e) => updateFormValue('sexOfChild68', e.target.value)}
@@ -744,7 +745,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                     setAgeError('');
                                 }
                             }}
-                            placeholder="enter number between 6-8 only"
+                            placeholder={surveyText("enter number between 6-8 only")}
                             inputProps={{ min: 6, max: 8 }}
                             error={!!ageError}
                             helperText={ageError}
@@ -778,7 +779,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section104StartedTakingFoodOtherThanBreastmilk')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="startedTakingFoodOtherThanBreastmilk"
+                            aria-label={surveyText("startedTakingFoodOtherThanBreastmilk")}
                             name="startedTakingFoodOtherThanBreastmilk"
                             value={startedTakingFoodOtherThanBreastmilk}
                             onChange={(e) => {
@@ -809,7 +810,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section105AnnaprashanConductedAtAwc')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="annaprashanConductedAtAwc"
+                            aria-label={surveyText("annaprashanConductedAtAwc")}
                             name="annaprashanConductedAtAwc"
                             value={annaprashanConductedAtAwc}
                             onChange={(e) => {
@@ -841,7 +842,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                 {t('section106FamilyAttendedAnnaprashan')} <span className={styles.requiredStar}>*</span>
                             </label>
                             <RadioGroup
-                                aria-label="familyAttendedAnnaprashan"
+                                aria-label={surveyText("familyAttendedAnnaprashan")}
                                 name="familyAttendedAnnaprashan"
                                 value={familyAttendedAnnaprashan}
                                 onChange={(e) => {
@@ -1079,7 +1080,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                         </label>
                         <em>{t('askObserveHowThickTextureFood')}</em>
                         <RadioGroup
-                            aria-label="foodConsistencyCorrect"
+                            aria-label={surveyText("foodConsistencyCorrect")}
                             name="foodConsistencyCorrect"
                             value={formValues.foodConsistencyCorrect}
                             onChange={(e) => updateFormValue('foodConsistencyCorrect', e.target.value)}
@@ -1107,7 +1108,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section1011THRReceivedPastMonth')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="thrReceivedPastMonth"
+                            aria-label={surveyText("thrReceivedPastMonth")}
                             name="thrReceivedPastMonth"
                             value={thrReceivedPastMonth}
                             onChange={(e) => {
@@ -1139,7 +1140,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                 {t('section1012THRNotReceivedReason')} <span className={styles.requiredStar}>*</span>
                             </label>
                             <RadioGroup
-                                aria-label="thrNotReceivedReason"
+                                aria-label={surveyText("thrNotReceivedReason")}
                                 name="thrNotReceivedReason"
                                 value={formValues.thrNotReceivedReason}
                                 onChange={(e) => updateFormValue('thrNotReceivedReason', e.target.value)}
@@ -1190,7 +1191,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                     {t('section1013RecordAvailableVerification')} <span className={styles.requiredStar}>*</span>
                                 </label>
                                 <RadioGroup
-                                    aria-label="thrReceivedDays"
+                                    aria-label={surveyText("thrReceivedDays")}
                                     name="thrReceivedDays"
                                     value={formValues.thrReceivedDays}
                                     onChange={(e) => updateFormValue('thrReceivedDays', e.target.value)}
@@ -1227,7 +1228,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                     {t('section1015ChildConsumeTHR')} <span className={styles.requiredStar}>*</span>
                                 </label>
                                 <RadioGroup
-                                    aria-label="thrConsumed"
+                                    aria-label={surveyText("thrConsumed")}
                                     name="thrConsumed"
                                     value={formValues.thrConsumed}
                                     onChange={(e) => updateFormValue('thrConsumed', e.target.value)}
@@ -1320,7 +1321,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                             {t('section1017WhoConsumeTHR')} <span className={styles.requiredStar}>*</span>
                                         </label>
                                         <RadioGroup
-                                            aria-label="thrConsumedBy"
+                                            aria-label={surveyText("thrConsumedBy")}
                                             name="thrConsumedBy"
                                             value={formValues.thrConsumedBy}
                                             onChange={(e) => updateFormValue('thrConsumedBy', e.target.value)}
@@ -1359,7 +1360,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                         </label>
                                         <em>{t('standardSizeKatori250ml')}</em>
                                         <RadioGroup
-                                            aria-label="qtyPrepareFood"
+                                            aria-label={surveyText("qtyPrepareFood")}
                                             name="qtyPrepareFood"
                                             value={formValues.qtyPrepareFood}
                                             onChange={(e) => updateFormValue('qtyPrepareFood', e.target.value)}
@@ -1409,7 +1410,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                             {t('section1020StoreTHRPacket')} <span className={styles.requiredStar}>*</span>
                                         </label>
                                         <RadioGroup
-                                            aria-label="thrStore"
+                                            aria-label={surveyText("thrStore")}
                                             name="thrStore"
                                             value={formValues.thrStore}
                                             onChange={(e) => updateFormValue('thrStore', e.target.value)}
@@ -1560,7 +1561,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section1024ReceivedFeedingAdvice')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="receivedFeedingAdvice"
+                            aria-label={surveyText("receivedFeedingAdvice")}
                             name="receivedFeedingAdvice"
                             value={receivedFeedingAdvice}
                             onChange={(e) => {
@@ -1677,7 +1678,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                         </label>
                         <em>{t('showTheBottle')}</em>
                         <RadioGroup
-                            aria-label="ifaSyrupReceivedLastWeek"
+                            aria-label={surveyText("ifaSyrupReceivedLastWeek")}
                             name="ifaSyrupReceivedLastWeek"
                             value={formValues.ifaSyrupReceivedLastWeek}
                             onChange={(e) => updateFormValue('ifaSyrupReceivedLastWeek', e.target.value)}
@@ -1705,7 +1706,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section1027ChildWeighedAWC')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="childWeighedAtAwc"
+                            aria-label={surveyText("childWeighedAtAwc")}
                             name="childWeighedAtAwc"
                             value={formValues.childWeighedAtAwc}
                             onChange={(e) => updateFormValue('childWeighedAtAwc', e.target.value)}
@@ -1733,7 +1734,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section1028AwareWeightChild')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="awareWeightChild"
+                            aria-label={surveyText("awareWeightChild")}
                             name="awareWeightChild"
                             value={awareWeightChild}
                             onChange={(e) => {
@@ -1772,7 +1773,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                                 name="weightChild"
                                 value={formValues.weightChild}
                                 onChange={(e) => updateFormValue('weightChild', e.target.value)}
-                                placeholder="Enter weight in kg (e.g., 1.45)"
+                                placeholder={surveyText("Enter weight in kg (e.g., 1.45)")}
                                 onInput={(e) => {
                                     let value = e.target.value;
                                     
@@ -1813,7 +1814,7 @@ const Child6To8MonthsSection = React.forwardRef((props, ref) => {
                             {t('section1029ChildGrowingWell')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="isChildGrowingWell"
+                            aria-label={surveyText("isChildGrowingWell")}
                             name="isChildGrowingWell"
                             value={formValues.isChildGrowingWell}
                             onChange={(e) => updateFormValue('isChildGrowingWell', e.target.value)}

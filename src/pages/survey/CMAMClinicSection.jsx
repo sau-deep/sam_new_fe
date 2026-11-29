@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState } from 'react'
 import styles from "./survey.module.css";
 
@@ -829,15 +830,15 @@ const CMAMClinicSection = React.forwardRef((props, ref) => {
                             </Grid>
 
                             {[
-                                { field: 'vhsndAmoxycillin', label: 'section61001AmoxycillinSyrup' },
-                                { field: 'vhsndFolicAcidTablet', label: 'section61002FolicAcidTablet' },
-                                { field: 'vhsndAlbendazole', label: 'section61003AlbendazoleTablet' },
-                                { field: 'vhsndIfaSyrup', label: 'section61004IFASyrup' },
-                                { field: 'vhsndVitA', label: 'section61005VitaminA' },
-                                { field: 'vhsndMultivitaminSyrup', label: 'section61006MultivitaminSyrup' },
-                                { field: 'vhsndZinc', label: 'section61007Zinc' },
-                                { field: 'vhsndOrs', label: 'section61008ORS' },
-                                { field: 'vhsndPcm', label: 'section61009Paracetamol' }
+                                { field: 'vhsndAmoxycillin', label: surveyText("section61001AmoxycillinSyrup") },
+                                { field: 'vhsndFolicAcidTablet', label: surveyText("section61002FolicAcidTablet") },
+                                { field: 'vhsndAlbendazole', label: surveyText("section61003AlbendazoleTablet") },
+                                { field: 'vhsndIfaSyrup', label: surveyText("section61004IFASyrup") },
+                                { field: 'vhsndVitA', label: surveyText("section61005VitaminA") },
+                                { field: 'vhsndMultivitaminSyrup', label: surveyText("section61006MultivitaminSyrup") },
+                                { field: 'vhsndZinc', label: surveyText("section61007Zinc") },
+                                { field: 'vhsndOrs', label: surveyText("section61008ORS") },
+                                { field: 'vhsndPcm', label: surveyText("section61009Paracetamol") }
                             ].map(({ field, label }) => (
                                 <Grid item xs={12} sm={6} key={field}>
                                     <label className={styles.label} htmlFor={field}>
@@ -880,9 +881,9 @@ const CMAMClinicSection = React.forwardRef((props, ref) => {
                             </Grid>
 
                             {[
-                                { field: 'firstDoseAmoxicillin', label: 'section611FirstDoseAmoxicillin' },
-                                { field: 'motherAmoxicillin', label: 'section612MotherProvidedAmoxicillin' },
-                                { field: 'motherAmoxicillinCounselled', label: 'section613MotherCounselledAmoxicillin' }
+                                { field: 'firstDoseAmoxicillin', label: surveyText("section611FirstDoseAmoxicillin") },
+                                { field: 'motherAmoxicillin', label: surveyText("section612MotherProvidedAmoxicillin") },
+                                { field: 'motherAmoxicillinCounselled', label: surveyText("section613MotherCounselledAmoxicillin") }
                             ].map(({ field, label }) => (
                                 <Grid item xs={12} key={field}>
                                     <label className={styles.label} htmlFor={field}>
@@ -914,11 +915,11 @@ const CMAMClinicSection = React.forwardRef((props, ref) => {
 
                             {/* Questions 6.14-6.18 with "Not applicable as per the state protocol" option */}
                             {[
-                                { field: 'childFolic', label: 'section614ChildGivenFolicAcid' },
-                                { field: 'albendazoleGuidelines', label: 'section615ChildGivenAlbendazole' },
-                                { field: 'vitAEnrolement', label: 'section616ChildGivenVitaminA' },
-                                { field: 'firstDoseMultivit', label: 'section617ChildGivenFirstDoseMultivitamin' },
-                                { field: 'motherMultivitamin', label: 'section618MotherGivenMultivitamin' }
+                                { field: 'childFolic', label: surveyText("section614ChildGivenFolicAcid") },
+                                { field: 'albendazoleGuidelines', label: surveyText("section615ChildGivenAlbendazole") },
+                                { field: 'vitAEnrolement', label: surveyText("section616ChildGivenVitaminA") },
+                                { field: 'firstDoseMultivit', label: surveyText("section617ChildGivenFirstDoseMultivitamin") },
+                                { field: 'motherMultivitamin', label: surveyText("section618MotherGivenMultivitamin") }
                             ].map(({ field, label }) => (
                                 <Grid item xs={12} key={field}>
                                     <label className={styles.label} htmlFor={field}>
@@ -951,7 +952,7 @@ const CMAMClinicSection = React.forwardRef((props, ref) => {
 
                             {/* Remaining questions with Yes/No options */}
                             {[
-                                { field: 'motherCounsel', label: 'section619MotherCounselledMultivitamin' }
+                                { field: 'motherCounsel', label: surveyText("section619MotherCounselledMultivitamin") }
                             ].map(({ field, label }) => (
                                 <Grid item xs={12} key={field}>
                                     <label className={styles.label} htmlFor={field}>

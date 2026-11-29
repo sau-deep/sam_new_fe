@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -399,17 +400,17 @@ const MapComponent = ({ setCoordinates, setAddressDetails, showLocationStatus = 
         if (error.code === 1) { // PERMISSION_DENIED
             setLocationError({
                 ...error,
-                message: 'Location access denied'
+                message: surveyText("Location access denied")
             });
         } else if (error.code === 2) { // POSITION_UNAVAILABLE
             setLocationError({
                 ...error,
-                message: 'Unable to find location'
+                message: surveyText("Unable to find location")
             });
         } else if (error.code === 3) { // TIMEOUT
             setLocationError({
                 ...error,
-                message: 'Location request timed out'
+                message: surveyText("Location request timed out")
             });
         }
     };
@@ -426,7 +427,7 @@ const MapComponent = ({ setCoordinates, setAddressDetails, showLocationStatus = 
         } else if (navigator.userAgent.match(/iPhone|iPad|iPod/i)) {
             window.location.href = 'App-Prefs:root=Privacy&path=LOCATION';
         } else {
-            alert('Please enable location services in your device settings and refresh the page.');
+            alert(surveyText("Please enable location services in your device settings and refresh the page."));
         }
     };
 
@@ -443,12 +444,8 @@ const MapComponent = ({ setCoordinates, setAddressDetails, showLocationStatus = 
                 borderRadius: '4px'
             }}>
                 <Box textAlign="center">
-                    <Typography variant="body2" color="error" gutterBottom>
-                        Error loading map
-                    </Typography>
-                    <Button size="small" variant="outlined" onClick={() => window.location.reload()}>
-                        Refresh
-                    </Button>
+                    <Typography variant="body2" color="error" gutterBottom>{surveyText("Error loading map")} </Typography>
+                    <Button size="small" variant="outlined" onClick={() => window.location.reload()}>{surveyText("Refresh")} </Button>
                 </Box>
             </div>
         );
@@ -481,9 +478,7 @@ const MapComponent = ({ setCoordinates, setAddressDetails, showLocationStatus = 
                                 fontSize: isMobile ? '0.75rem' : '0.875rem',
                                 alignItems: 'center'
                             }}
-                        >
-                            📍 Capturing location...
-                        </Alert>
+                        >{surveyText("📍 Capturing location...")} </Alert>
                     )}
                     {locationStatus === 'error' && (
                         <Alert 
@@ -513,17 +508,13 @@ const MapComponent = ({ setCoordinates, setAddressDetails, showLocationStatus = 
                                         size="small" 
                                         variant="outlined"
                                         onClick={openLocationSettings}
-                                    >
-                                        Enable Location
-                                    </Button>
+                                    >{surveyText("Enable Location")} </Button>
                                     <Button 
                                         color="error"
                                         size="small"
                                         variant="outlined"
                                         onClick={retryLocation}
-                                    >
-                                        Retry
-                                    </Button>
+                                    >{surveyText("Retry")} </Button>
                                 </Box>
                             }
                         >
@@ -539,14 +530,12 @@ const MapComponent = ({ setCoordinates, setAddressDetails, showLocationStatus = 
                                         fontWeight: 'bold',
                                         color: 'error.main'
                                     }}
-                                >
-                                    Location Required
-                                </Typography>
+                                >{surveyText("Location Required")} </Typography>
                                 <Typography 
                                     component="div" 
                                     variant="caption"
                                 >
-                                    {locationError?.message || 'Unable to access location'}
+                                    {locationError?.message || surveyText('Unable to access location')}
                                 </Typography>
                                 {isMobile && (
                                     <Typography 
@@ -556,9 +545,7 @@ const MapComponent = ({ setCoordinates, setAddressDetails, showLocationStatus = 
                                             color: 'text.secondary',
                                             fontSize: '0.7rem'
                                         }}
-                                    >
-                                        Please enable location access in settings
-                                    </Typography>
+                                    >{surveyText("Please enable location access in settings")} </Typography>
                                 )}
                             </Box>
                         </Alert>

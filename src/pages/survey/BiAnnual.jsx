@@ -1,3 +1,5 @@
+import { surveyText } from "utils/surveyText";
+import FormLanguageSelect from "../../components/survey/FormLanguageSelect";
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import styles from "./survey.module.css";
@@ -982,9 +984,9 @@ const BiAnnual = () => {
         setHasValidCoordinates(!locationData.fallback);
         
         if (locationData.fallback) {
-          setLocationError('Location unavailable. Form can still be submitted with default coordinates.');
+          setLocationError(surveyText("Location unavailable. Form can still be submitted with default coordinates."));
         } else if (locationData.cached) {
-          setLocationError('Using cached location data');
+          setLocationError(surveyText("Using cached location data"));
         } else {
           setLocationError('');
         }
@@ -993,7 +995,7 @@ const BiAnnual = () => {
         setCoordinates({ lat: 0, lng: 0 });
         setHasValidCoordinates(false);
         setLocationStatus('error');
-        setLocationError(`Location error: ${error.message}. Form can still be submitted with default coordinates.`);
+        setLocationError(surveyText("Location error: {{part1}}. Form can still be submitted with default coordinates.", { part1: error.message }));
       }
     };
 
@@ -1022,9 +1024,9 @@ const BiAnnual = () => {
       setHasValidCoordinates(!locationData.fallback);
       
       if (locationData.fallback) {
-        setLocationError('Location unavailable. Using default coordinates.');
+        setLocationError(surveyText("Location unavailable. Using default coordinates."));
       } else if (locationData.cached) {
-        setLocationError('Using cached location data');
+        setLocationError(surveyText("Using cached location data"));
       } else {
         setLocationError('');
       }
@@ -1033,7 +1035,7 @@ const BiAnnual = () => {
       setCoordinates({ lat: 0, lng: 0 });
       setHasValidCoordinates(false);
       setLocationStatus('error');
-      setLocationError('Failed to capture location. Using default coordinates.');
+      setLocationError(surveyText("Failed to capture location. Using default coordinates."));
     }
   };
 
@@ -1306,7 +1308,7 @@ const BiAnnual = () => {
     const { fields, unmatched } = mapRequestErrors(validateBiannualRequest(request), biannualFieldForKey, values);
     const errors = { ...fields, ...yupErrors };
     if (Object.keys(errors).length > 0) {
-      showFormErrors(errors, `Please fill all required fields. ${errorSummary(errors)}`);
+      showFormErrors(errors, surveyText("Please fill all required fields. {{part1}}", { part1: errorSummary(errors) }));
       return null;
     }
     if (Object.keys(unmatched).length > 0) {
@@ -1344,7 +1346,7 @@ const BiAnnual = () => {
       setSubmitButtonDisabled(false);
       setShowSnackBar(true);
       setSnackBarMessage({
-        text: "Could not save the survey on this device. Your answers are still here - please try again.",
+        text: surveyText("Could not save the survey on this device. Your answers are still here - please try again."),
         type: "error",
       });
       return false;
@@ -1358,7 +1360,7 @@ const BiAnnual = () => {
     formikRef.current?.resetForm();
     setShowSnackBar(true);
     setSnackBarMessage({
-      text: "Form saved offline. It will sync when you're online.",
+      text: surveyText("Form saved offline. It will sync when you're online."),
       type: "warning",
     });
     setTimeout(() => {
@@ -1419,7 +1421,7 @@ const BiAnnual = () => {
       // C1: the server rejected the data. Show its message, mark the fields it
       // names, keep every answer. Retrying or queueing the same data would fail again.
       const { fields } = mapRequestErrors(result.fieldErrors, biannualFieldForKey, formikRef.current?.values || {});
-      showFormErrors(fields, `Submission failed: ${result.message}`);
+      showFormErrors(fields, surveyText("Submission failed: {{part1}}", { part1: result.message }));
       return;
     }
     // Network / server problem: offer Retry and Save Offline with the same request.
@@ -1537,7 +1539,7 @@ const BiAnnual = () => {
   return (
     <>
       <SnackBar
-        message={snackBarMessage.text}
+        message={surveyText(snackBarMessage.text)}
         open={showSnackBar}
         handleClose={handleCloseSnackBar}
         type={snackBarMessage.type}
@@ -1572,7 +1574,7 @@ const BiAnnual = () => {
                 <IconButton
                   onClick={handleGoBack}
                   sx={{ mr: 2 }}
-                  aria-label="Go back"
+                  aria-label={surveyText("Go back")}
                 >
                   <ArrowBack />
                 </IconButton>
@@ -1593,34 +1595,27 @@ const BiAnnual = () => {
             <Box mb={3}>
               {locationStatus === 'checking' && (
                 <Alert severity="info" sx={{ display: 'flex', alignItems: 'center' }}>
-                  <LocationOn sx={{ mr: 1 }} />
-                  Checking location access... (Form can be submitted regardless)
-                </Alert>
+                  <LocationOn sx={{ mr: 1 }} />{surveyText("Checking location access... (Form can be submitted regardless)")} </Alert>
               )}
               
               {locationStatus === 'denied' && (
                 <Alert severity="warning" sx={{ display: 'flex', alignItems: 'center' }}>
-                  <LocationOff sx={{ mr: 1 }} />
-                  Location access denied. Form will be submitted with {coordinates?.cached ? 'cached' : 'default'} coordinates.
-                  <Button size="small" onClick={retryLocationCapture} sx={{ ml: 2 }}>
-                    Try Again
-                  </Button>
+                  <LocationOff sx={{ mr: 1 }} />{surveyText("Location access denied. Form will be submitted with")} {coordinates?.cached ? surveyText('cached') : surveyText('default')} {surveyText("coordinates.")} <Button size="small" onClick={retryLocationCapture} sx={{ ml: 2 }}>{surveyText("Try Again")} </Button>
                 </Alert>
               )}
               
               {locationStatus === 'error' && !locationError.includes('cached') && (
                 <Alert severity="warning" sx={{ display: 'flex', alignItems: 'center' }}>
                   <LocationOff sx={{ mr: 1 }} />
-                  {locationError}
-                  <Button size="small" onClick={retryLocationCapture} sx={{ ml: 2 }}>
-                    Try Again
-                  </Button>
+                  {surveyText(locationError)}
+                  <Button size="small" onClick={retryLocationCapture} sx={{ ml: 2 }}>{surveyText("Try Again")} </Button>
                 </Alert>
               )}
               
 
             </Box>
 
+            <FormLanguageSelect />
             <Formik
               initialValues={initialValues}
               enableReinitialize={false}
@@ -1666,9 +1661,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('general_information')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Basic location and demographic information
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Basic location and demographic information")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{
@@ -1692,7 +1685,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               fullWidth={false}
                               error={touched.visitDate && !!errors.visitDate}
-                              helperText={touched.visitDate && errors.visitDate}
+                              helperText={surveyText(touched.visitDate && errors.visitDate)}
                               inputProps={{ max: today }}
                             />
                           </Grid>
@@ -1706,7 +1699,7 @@ const BiAnnual = () => {
                               size="small"
                               name="state"
                               id="state"
-                              placeholder="Select one"
+                              placeholder={surveyText("Select one")}
                               className={styles.formInput}
                               value={values.state}
                               onChange={(e) => {
@@ -1732,7 +1725,7 @@ const BiAnnual = () => {
                               ))}
                             </Select>
                             {touched.state && errors.state ? (
-                              <div className={styles.error}>{errors.state}</div>
+                              <div className={styles.error}>{surveyText(errors.state)}</div>
                             ) : null}
                           </Grid>
 
@@ -1747,7 +1740,7 @@ const BiAnnual = () => {
                               className={styles.formInput}
                               name="district"
                               id="district"
-                              placeholder="Select one"
+                              placeholder={surveyText("Select one")}
                               value={values.district}
                               onChange={(e) => {
                                 const { value } = e.target;
@@ -1775,7 +1768,7 @@ const BiAnnual = () => {
                               ))}
                             </Select>
                             {touched.district && errors.district ? (
-                              <div className={styles.error}>{errors.district}</div>
+                              <div className={styles.error}>{surveyText(errors.district)}</div>
                             ) : null}
                           </Grid>
 
@@ -1786,14 +1779,14 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="placeOfResidence">
                               {t('gi3a_place_of_residence')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Place of residence" name="placeOfResidence" size="small"
+                            <RadioGroup aria-label={surveyText("Place of residence")} name="placeOfResidence" size="small"
                               id="placeOfResidence" value={values.placeOfResidence}
                               onChange={handleChange} onBlur={handleBlur}>
                               <FormControlLabel value="Rural" control={<Radio />} label={t('rural')} />
                               <FormControlLabel value="Urban" control={<Radio />} label={t('urban')} />
                             </RadioGroup>
                             {touched.placeOfResidence && errors.placeOfResidence && (
-                              <div className={styles.error}>{errors.placeOfResidence}</div>
+                              <div className={styles.error}>{surveyText(errors.placeOfResidence)}</div>
                             )}
                           </Grid>
 
@@ -1808,7 +1801,7 @@ const BiAnnual = () => {
                               className={styles.formInput}
                               name="block"
                               id="block"
-                              placeholder="Select Block"
+                              placeholder={surveyText("Select Block")}
                               value={values.block}
                               onChange={(e) => {
                                 const { value } = e.target;
@@ -1828,13 +1821,13 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               error={touched.block && !!errors.block}
                             >
-                              <MenuItem value={null} disabled>Select Block</MenuItem>
+                              <MenuItem value={null} disabled>{surveyText("Select Block")}</MenuItem>
                               {values.state && values.district && address.district_code && getBlockOptions(address.state_code, address.district_code).map((block, i) => (
                                 <MenuItem key={i} value={block.text}>{block.text}</MenuItem>
                               ))}
                             </Select>
                             {touched.block && errors.block ? (
-                              <div className={styles.error}>{errors.block}</div>
+                              <div className={styles.error}>{surveyText(errors.block)}</div>
                             ) : null}
                           </Grid>
                           <Grid item xs={12} sm={7} className={{
@@ -1865,13 +1858,13 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               error={touched.village && !!errors.village}
                             >
-                              <MenuItem value={null} disabled>Select Village</MenuItem>
+                              <MenuItem value={null} disabled>{surveyText("Select Village")}</MenuItem>
                               {values.state && values.district && values.block && address.block_code && getVillageOptions(address.state_code, address.district_code, address.block_code).map((village, i) => (
                                 <MenuItem key={i} value={village.text}>{village.text}</MenuItem>
                               ))}
                             </Select>
                             {touched.village && errors.village ? (
-                              <div className={styles.error}>{errors.village}</div>
+                              <div className={styles.error}>{surveyText(errors.village)}</div>
                             ) : null}
                           </Grid>
 
@@ -1900,9 +1893,9 @@ const BiAnnual = () => {
                               InputProps={{
                                 readOnly: true,
                               }}
-                              placeholder="Select village to see code"
+                              placeholder={surveyText("Select village to see code")}
                               error={touched.villageCode && !!errors.villageCode}
-                              helperText={touched.villageCode && errors.villageCode}
+                              helperText={surveyText(touched.villageCode && errors.villageCode)}
                             />
                           )}
 
@@ -1930,7 +1923,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.clusterCode && !!errors.clusterCode}
-                              helperText={touched.clusterCode && errors.clusterCode}
+                              helperText={surveyText(touched.clusterCode && errors.clusterCode)}
 
                             />
                           </Grid>
@@ -1946,7 +1939,7 @@ const BiAnnual = () => {
                               size="small"
                               name="structureCode"
                               id="structureCode"
-                              placeholder="Select one"
+                              placeholder={surveyText("Select one")}
                               className={styles.formInput}
                               value={values.structureCode}
                               onChange={handleChange}
@@ -1957,7 +1950,7 @@ const BiAnnual = () => {
                               <MenuItem value='02'>02</MenuItem>
                             </Select>
                             {touched.structureCode && errors.structureCode ? (
-                              <div className={styles.error}>{errors.structureCode}</div>
+                              <div className={styles.error}>{surveyText(errors.structureCode)}</div>
                             ) : null}
                           </Grid>
 
@@ -1985,7 +1978,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.householdNumber && !!errors.householdNumber}
-                              helperText={touched.householdNumber && errors.householdNumber}
+                              helperText={surveyText(touched.householdNumber && errors.householdNumber)}
                               InputProps={{
                                 inputProps: { min: 0, max: 999 }, // Set min and max values here
                               }}
@@ -1999,7 +1992,7 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="hhHeadReligion">
                               {t('gi8a_religion_of_hh_head')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Religion of head of household" name="hhHeadReligion" size="small"
+                            <RadioGroup aria-label={surveyText("Religion of head of household")} name="hhHeadReligion" size="small"
                               id="hhHeadReligion" value={values.hhHeadReligion}
                               onChange={handleChange} onBlur={handleBlur}>
                               <FormControlLabel value="Hindu" control={<Radio />} label={t('hindu')} />
@@ -2008,7 +2001,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="Others" control={<Radio />} label={t('others')} />
                             </RadioGroup>
                             {touched.hhHeadReligion && errors.hhHeadReligion && (
-                              <div className={styles.error}>{errors.hhHeadReligion}</div>
+                              <div className={styles.error}>{surveyText(errors.hhHeadReligion)}</div>
                             )}
                           </Grid>
                           {values.hhHeadReligion === 'Others' && (
@@ -2028,7 +2021,7 @@ const BiAnnual = () => {
                                 onBlur={handleBlur}
                                 inputProps={{ maxLength: 100 }}
                                 error={touched.hhHeadReligionOther && !!errors.hhHeadReligionOther}
-                                helperText={touched.hhHeadReligionOther && errors.hhHeadReligionOther}
+                                helperText={surveyText(touched.hhHeadReligionOther && errors.hhHeadReligionOther)}
                               />
                             </Grid>
                           )}
@@ -2040,7 +2033,7 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="hhHeadCaste">
                               {t('gi8b_caste_of_hh_head')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Caste or tribe of head of household" name="hhHeadCaste" size="small"
+                            <RadioGroup aria-label={surveyText("Caste or tribe of head of household")} name="hhHeadCaste" size="small"
                               id="hhHeadCaste" value={values.hhHeadCaste}
                               onChange={handleChange} onBlur={handleBlur}>
                               <FormControlLabel value="SC" control={<Radio />} label={t('sc')} />
@@ -2049,7 +2042,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="Others" control={<Radio />} label={t('others')} />
                             </RadioGroup>
                             {touched.hhHeadCaste && errors.hhHeadCaste && (
-                              <div className={styles.error}>{errors.hhHeadCaste}</div>
+                              <div className={styles.error}>{surveyText(errors.hhHeadCaste)}</div>
                             )}
                           </Grid>
 
@@ -2065,7 +2058,7 @@ const BiAnnual = () => {
                               name="childId"
                               id="childId"
                               value={biannualChildId(values) || ''}
-                              placeholder="Filled in from the location and household codes"
+                              placeholder={surveyText("Filled in from the location and household codes")}
                               onChange={handleChange}
                               onBlur={handleBlur}
                               InputProps={{
@@ -2079,10 +2072,10 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="primaryCaregiver">
                               {t('primary_caregiver_of_child')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Beneficiary caste category" name="primaryCaregiver" size="small"
+                            <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="primaryCaregiver" size="small"
                               id="primaryCaregiver" value={values.primaryCaregiver}
                               onChange={handleChange}
-                              onBlur={handleBlur} error={touched.primaryCaregiver && errors.primaryCaregiver}>
+                              onBlur={handleBlur} error={surveyText(touched.primaryCaregiver && errors.primaryCaregiver)}>
                               <FormControlLabel value="Mother" control={<Radio />} label={t('mother')} />
                               <FormControlLabel value="Father" control={<Radio />} label={t('father')} />
                               <FormControlLabel value="N/A" control={<Radio />} label={t('refused_to_answer')} />
@@ -2105,7 +2098,7 @@ const BiAnnual = () => {
                                 onChange={handleChange}
                                 onBlur={handleBlur}
                                 error={touched.primaryCaregiver_other && !!errors.primaryCaregiver_other}
-                                helperText={touched.primaryCaregiver_other && errors.primaryCaregiver_other}
+                                helperText={surveyText(touched.primaryCaregiver_other && errors.primaryCaregiver_other)}
                               />
                             </Grid>
                           )}
@@ -2115,11 +2108,11 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="careGiverInterview">
                               {t('caregiver_available_for_interview')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Beneficiary caste category" name="careGiverInterview" size="small"
+                            <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="careGiverInterview" size="small"
                               id="careGiverInterview"
                               value={values.careGiverInterview}
                               onChange={handleChange}
-                              onBlur={handleBlur} error={touched.careGiverInterview && errors.careGiverInterview}>
+                              onBlur={handleBlur} error={surveyText(touched.careGiverInterview && errors.careGiverInterview)}>
                               <FormControlLabel value='Yes' control={<Radio />} label={t('yes')} />
                               <FormControlLabel value='No' control={<Radio />} label={t('no')} />
                             </RadioGroup>
@@ -2134,7 +2127,7 @@ const BiAnnual = () => {
                                   endIcon={<Check />}
                                   disabled={loadingStatus || submitButtonDisabled}
                                 >
-                                  {loadingStatus ? 'Submitting...' : (isOnline ? t('submit') : t('save'))}
+                                  {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
                                 {showSaveOfflineOption && isOnline && (
                                   <Button
@@ -2157,7 +2150,7 @@ const BiAnnual = () => {
                                   endIcon={<Check />}
                                   disabled={loadingStatus || submitButtonDisabled}
                                 >
-                                  {loadingStatus ? 'Submitting...' : (isOnline ? t('submit') : t('save'))}
+                                  {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
                                 {showSaveOfflineOption && isOnline && (
                                   <Button
@@ -2203,9 +2196,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('responses_from_caregiver')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Caregiver responses and assessments
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Caregiver responses and assessments")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{
@@ -2234,7 +2225,7 @@ const BiAnnual = () => {
                               }}
                               onBlur={handleBlur}
                               error={touched.caregiverName && !!errors.caregiverName}
-                              helperText={touched.caregiverName && errors.caregiverName}
+                              helperText={surveyText(touched.caregiverName && errors.caregiverName)}
 
                             />
                           </Grid>
@@ -2244,7 +2235,7 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="caregiversex">
                               {t('sex_of_caregiver')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Beneficiary caste category" name="caregiversex" size="small"
+                            <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="caregiversex" size="small"
                               id="caregiversex" value={values.caregiversex}
                               onChange={handleChange}
                               onBlur={handleBlur} error={touched.caregiversex && !!errors.caregiversex}>
@@ -2254,7 +2245,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                             </RadioGroup>
                             {touched.caregiversex && errors.caregiversex && (
-                              <div className={styles.error}>{errors.caregiversex}</div>
+                              <div className={styles.error}>{surveyText(errors.caregiversex)}</div>
                             )}
                           </Grid>
                           {values.caregiversex === 'Other' && (
@@ -2273,7 +2264,7 @@ const BiAnnual = () => {
                                 onChange={handleChange}
                                 onBlur={handleBlur}
                                 error={touched.caregiversex_other && !!errors.caregiversex_other}
-                                helperText={touched.caregiversex_other && errors.caregiversex_other}
+                                helperText={surveyText(touched.caregiversex_other && errors.caregiversex_other)}
                               />
                             </Grid>
                           )}
@@ -2294,7 +2285,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.caregiverAge && !!errors.caregiverAge}
-                              helperText={touched.caregiverAge && errors.caregiverAge}
+                              helperText={surveyText(touched.caregiverAge && errors.caregiverAge)}
 
                             />
                           </Grid>
@@ -2304,10 +2295,10 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="caregiverEducation">
                               {t('education_level_of_caregiver')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Beneficiary caste category" name="caregiverEducation" size="small"
+                            <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="caregiverEducation" size="small"
                               id="caregiverEducation" value={values.caregiverEducation}
                               onChange={handleChange}
-                              onBlur={handleBlur} error={touched.caregiverEducation && errors.caregiverEducation}>
+                              onBlur={handleBlur} error={surveyText(touched.caregiverEducation && errors.caregiverEducation)}>
                               <FormControlLabel value="No formal education" control={<Radio />} label={t('no_formal_education')} />
                               <FormControlLabel value="Primary (1-5 class)" control={<Radio />} label={t('primary_education')} />
                               <FormControlLabel value="Upper Primary (6-8 class)" control={<Radio />} label={t('upper_primary_education')} />
@@ -2316,7 +2307,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="N/A" control={<Radio />} label={t('refused_to_answer')} />
                             </RadioGroup>
                             {touched.caregiverEducation && errors.caregiverEducation && (
-                              <div className={styles.error}>{errors.caregiverEducation}</div>
+                              <div className={styles.error}>{surveyText(errors.caregiverEducation)}</div>
                             )}
                           </Grid>
                           <Grid item xs={12} className={{
@@ -2341,7 +2332,7 @@ const BiAnnual = () => {
                               }}
                               onBlur={handleBlur}
                               error={touched.childName && !!errors.childName}
-                              helperText={touched.childName && errors.childName}
+                              helperText={surveyText(touched.childName && errors.childName)}
                             />
                           </Grid>
                           <Grid item xs={12} className={{
@@ -2350,16 +2341,16 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="childSex">
                               {t('cq2_sex_of_child')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Beneficiary caste category" name="childSex" size="small"
+                            <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="childSex" size="small"
                               id="childSex" value={values.childSex}
                               onChange={handleChange}
-                              onBlur={handleBlur} error={touched.childSex && errors.childSex}>
+                              onBlur={handleBlur} error={surveyText(touched.childSex && errors.childSex)}>
                               <FormControlLabel value="Male" control={<Radio />} label={t('male')} />
                               <FormControlLabel value="Female" control={<Radio />} label={t('female')} />
                               <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                             </RadioGroup>
                             {touched.childSex && errors.childSex && (
-                              <div className={styles.error}>{errors.childSex}</div>
+                              <div className={styles.error}>{surveyText(errors.childSex)}</div>
                             )}
                           </Grid>
                           {values.childSex === 'Other' && (
@@ -2378,7 +2369,7 @@ const BiAnnual = () => {
                                 onChange={handleChange}
                                 onBlur={handleBlur}
                                 error={touched.childSex_other && !!errors.childSex_other}
-                                helperText={touched.childSex_other && errors.childSex_other}
+                                helperText={surveyText(touched.childSex_other && errors.childSex_other)}
                               />
                             </Grid>
                           )}
@@ -2403,8 +2394,8 @@ const BiAnnual = () => {
                               }}
                               onBlur={handleBlur}
                               fullWidth={false}
-                              error={touched.childDob && errors.childDob}
-                              helperText={touched.childDob && errors.childDob}
+                              error={surveyText(touched.childDob && errors.childDob)}
+                              helperText={surveyText(touched.childDob && errors.childDob)}
                               inputProps={{ max: today }}
                             />
                           </Grid>
@@ -2430,7 +2421,7 @@ const BiAnnual = () => {
                               onKeyDown={filterNumberKeyDown}
                               inputProps={{ inputMode: 'numeric', maxLength: 2 }}
                               error={touched.childBirthOrder && !!errors.childBirthOrder}
-                              helperText={touched.childBirthOrder && errors.childBirthOrder}
+                              helperText={surveyText(touched.childBirthOrder && errors.childBirthOrder)}
                             />
                           </Grid>
 
@@ -2442,14 +2433,14 @@ const BiAnnual = () => {
                               {t('cq4_registered_poshan_tracker')} <span className={styles.requiredStar}>*</span>
                             </label>
                             <em>{t('cq4_registered_poshan_tracker_note')}</em>
-                            <RadioGroup aria-label="Registered on Poshan Tracker" name="childRegisteredPoshanTracker" size="small"
+                            <RadioGroup aria-label={surveyText("Registered on Poshan Tracker")} name="childRegisteredPoshanTracker" size="small"
                               id="childRegisteredPoshanTracker" value={values.childRegisteredPoshanTracker}
                               onChange={handleChange} onBlur={handleBlur}>
                               <FormControlLabel value="Yes" control={<Radio />} label={t('yes')} />
                               <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                             </RadioGroup>
                             {touched.childRegisteredPoshanTracker && errors.childRegisteredPoshanTracker && (
-                              <div className={styles.error}>{errors.childRegisteredPoshanTracker}</div>
+                              <div className={styles.error}>{surveyText(errors.childRegisteredPoshanTracker)}</div>
                             )}
                           </Grid>
 
@@ -2461,7 +2452,7 @@ const BiAnnual = () => {
                               {t('cq5_age_appropriate_immunization')} <span className={styles.requiredStar}>*</span>
                             </label>
                             <em>{t('cq5_age_appropriate_immunization_note')}</em>
-                            <RadioGroup aria-label="Age-appropriate immunization" name="childAgeAppropriateImmunization" size="small"
+                            <RadioGroup aria-label={surveyText("Age-appropriate immunization")} name="childAgeAppropriateImmunization" size="small"
                               id="childAgeAppropriateImmunization" value={values.childAgeAppropriateImmunization}
                               onChange={handleChange} onBlur={handleBlur}>
                               <FormControlLabel value="Yes" control={<Radio />} label={t('yes')} />
@@ -2469,7 +2460,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="Record not available" control={<Radio />} label={t('record_not_available')} />
                             </RadioGroup>
                             {touched.childAgeAppropriateImmunization && errors.childAgeAppropriateImmunization && (
-                              <div className={styles.error}>{errors.childAgeAppropriateImmunization}</div>
+                              <div className={styles.error}>{surveyText(errors.childAgeAppropriateImmunization)}</div>
                             )}
                           </Grid>
 
@@ -2480,14 +2471,14 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="childIllnessPast2Weeks">
                               {t('cq6_illness_past_two_weeks')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Illness in past two weeks" name="childIllnessPast2Weeks" size="small"
+                            <RadioGroup aria-label={surveyText("Illness in past two weeks")} name="childIllnessPast2Weeks" size="small"
                               id="childIllnessPast2Weeks" value={values.childIllnessPast2Weeks}
                               onChange={handleChange} onBlur={handleBlur}>
                               <FormControlLabel value="Yes" control={<Radio />} label={t('yes')} />
                               <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                             </RadioGroup>
                             {touched.childIllnessPast2Weeks && errors.childIllnessPast2Weeks && (
-                              <div className={styles.error}>{errors.childIllnessPast2Weeks}</div>
+                              <div className={styles.error}>{surveyText(errors.childIllnessPast2Weeks)}</div>
                             )}
                           </Grid>
 
@@ -2529,7 +2520,7 @@ const BiAnnual = () => {
                                 })}
                               </FormGroup>
                               {touched.childIllnessType && errors.childIllnessType && (
-                                <div className={styles.error}>{errors.childIllnessType}</div>
+                                <div className={styles.error}>{surveyText(errors.childIllnessType)}</div>
                               )}
                             </Grid>
                           )}
@@ -2544,7 +2535,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="childBreastfeed">
                                   {t('BF1')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="Beneficiary caste category" name="childBreastfeed" size="small"
+                                <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="childBreastfeed" size="small"
                                   id="childBreastfeed" value={values.childBreastfeed}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.childBreastfeed && !!errors.childBreastfeed}>
@@ -2552,7 +2543,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                 </RadioGroup>
                                 {touched.childBreastfeed && errors.childBreastfeed && (
-                                  <div className={styles.error}>{errors.childBreastfeed}</div>
+                                  <div className={styles.error}>{surveyText(errors.childBreastfeed)}</div>
                                 )}
                               </Grid>
                               {values.childBreastfeed === 'Yes' && (
@@ -2564,7 +2555,7 @@ const BiAnnual = () => {
                                       {t('BF2')}<span className={styles.requiredStar}>*</span>
                                     </label>
                                     <em>{t('enter_zero_if_not_applicable')}</em>
-                                    <RadioGroup aria-label="Beneficiary caste category" name="childBreastfeedFirstTime" size="small"
+                                    <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="childBreastfeedFirstTime" size="small"
                                       id="childBreastfeedFirstTime" value={values.childBreastfeedFirstTime}
                                       onChange={handleChange}
                                       onBlur={handleBlur} error={touched.childBreastfeedFirstTime && !!errors.childBreastfeedFirstTime}>
@@ -2572,7 +2563,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="On second day after birth or later" control={<Radio />} label={t('on_second_day_after_birth_or_later')} />
                                     </RadioGroup>
                                     {touched.childBreastfeedFirstTime && errors.childBreastfeedFirstTime && (
-                                      <div className={styles.error}>{errors.childBreastfeedFirstTime}</div>
+                                      <div className={styles.error}>{surveyText(errors.childBreastfeedFirstTime)}</div>
                                     )}
                                   </Grid>
                                   {(values.childBreastfeedFirstTime === 'On second day after birth or later') && (
@@ -2592,7 +2583,7 @@ const BiAnnual = () => {
                                         onBlur={handleBlur}
                                         onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                         error={touched.noOfDays && !!errors.noOfDays}
-                                        helperText={touched.noOfDays && errors.noOfDays}
+                                        helperText={surveyText(touched.noOfDays && errors.noOfDays)}
                                       />
                                     </Grid>
                                   )}
@@ -2613,7 +2604,7 @@ const BiAnnual = () => {
                                         onBlur={handleBlur}
                                         onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                         error={touched.noOfHours && !!errors.noOfHours}
-                                        helperText={touched.noOfHours && errors.noOfHours}
+                                        helperText={surveyText(touched.noOfHours && errors.noOfHours)}
                                       />
                                     </Grid>
                                   )}
@@ -2634,7 +2625,7 @@ const BiAnnual = () => {
                                         onBlur={handleBlur}
                                         onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                         error={touched.noOfMins && !!errors.noOfMins}
-                                        helperText={touched.noOfMins && errors.noOfMins}
+                                        helperText={surveyText(touched.noOfMins && errors.noOfMins)}
                                       />
                                     </Grid>
                                   )}
@@ -2644,7 +2635,7 @@ const BiAnnual = () => {
                                     <label className={styles.label} htmlFor="firstMilk">
                                       {t('BF3')} <span className={styles.requiredStar}>*</span>
                                     </label>
-                                    <RadioGroup aria-label="Beneficiary caste category" name="firstMilk" size="small"
+                                    <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="firstMilk" size="small"
                                       id="firstMilk" value={values.firstMilk}
                                       onChange={handleChange}
                                       onBlur={handleBlur} error={touched.firstMilk && !!errors.firstMilk}>
@@ -2652,7 +2643,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                     </RadioGroup>
                                     {touched.firstMilk && errors.firstMilk && (
-                                      <div className={styles.error}>{errors.firstMilk}</div>
+                                      <div className={styles.error}>{surveyText(errors.firstMilk)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={{
@@ -2661,7 +2652,7 @@ const BiAnnual = () => {
                                     <label className={styles.label} htmlFor="otherThanMilk">
                                       {t('BF4')}<span className={styles.requiredStar}>*</span>
                                     </label>
-                                    <RadioGroup aria-label="Beneficiary caste category" name="otherThanMilk" size="small"
+                                    <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="otherThanMilk" size="small"
                                       id="otherThanMilk" value={values.otherThanMilk}
                                       onChange={handleChange}
                                       onBlur={handleBlur} error={touched.otherThanMilk && !!errors.otherThanMilk}>
@@ -2669,7 +2660,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                     </RadioGroup>
                                     {touched.otherThanMilk && errors.otherThanMilk && (
-                                      <div className={styles.error}>{errors.otherThanMilk}</div>
+                                      <div className={styles.error}>{surveyText(errors.otherThanMilk)}</div>
                                     )}
                                   </Grid>
                                   {values.otherThanMilk === 'Yes' && (
@@ -2682,7 +2673,7 @@ const BiAnnual = () => {
                                         </label>
                                         <em>{t('probe_responses_instruction_1')}</em>
 
-                                        <FormGroup aria-label="Beneficiary caste category" id="otherThanMilkGiven" >
+                                        <FormGroup aria-label={surveyText("Beneficiary caste category")} id="otherThanMilkGiven" >
                                           {[
                                             "Animal Milk",
                                             "Plain water",
@@ -2717,7 +2708,7 @@ const BiAnnual = () => {
                                         </FormGroup>
 
                                         {touched.otherThanMilkGiven && errors.otherThanMilkGiven && (
-                                          <div className={styles.error}>{errors.otherThanMilkGiven}</div>
+                                          <div className={styles.error}>{surveyText(errors.otherThanMilkGiven)}</div>
                                         )}
                                       </Grid>
 
@@ -2737,7 +2728,7 @@ const BiAnnual = () => {
                                             onChange={handleChange}
                                             onBlur={handleBlur}
                                             error={touched.otherThanMilkGiven_other && !!errors.otherThanMilkGiven_other}
-                                            helperText={touched.otherThanMilkGiven_other && errors.otherThanMilkGiven_other}
+                                            helperText={surveyText(touched.otherThanMilkGiven_other && errors.otherThanMilkGiven_other)}
                                           />
                                         </Grid>
                                       )}
@@ -2753,7 +2744,7 @@ const BiAnnual = () => {
                                   <label className={styles.label} htmlFor="otherThanMilkGivenPreviousDay">
                                     {t('BF6')}<span className={styles.requiredStar}>*</span>
                                   </label>
-                                  <RadioGroup aria-label="Beneficiary caste category" name="otherThanMilkGivenPreviousDay" size="small"
+                                  <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="otherThanMilkGivenPreviousDay" size="small"
                                     id="otherThanMilkGivenPreviousDay" value={values.otherThanMilkGivenPreviousDay}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.otherThanMilkGivenPreviousDay && !!errors.otherThanMilkGivenPreviousDay}>
@@ -2761,7 +2752,7 @@ const BiAnnual = () => {
                                     <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                   </RadioGroup>
                                   {touched.otherThanMilkGivenPreviousDay && errors.otherThanMilkGivenPreviousDay && (
-                                    <div className={styles.error}>{errors.otherThanMilkGivenPreviousDay}</div>
+                                    <div className={styles.error}>{surveyText(errors.otherThanMilkGivenPreviousDay)}</div>
                                   )}
                                 </Grid>
                               )}
@@ -2776,7 +2767,7 @@ const BiAnnual = () => {
                                       {t('BF7')}<span className={styles.requiredStar}>*</span>
                                     </label>
                                     <em>{t('probe_responses_instruction_2')}</em>
-                                    <FormGroup aria-label="Beneficiary caste category" id="otherThanMilkGivenReason">
+                                    <FormGroup aria-label={surveyText("Beneficiary caste category")} id="otherThanMilkGivenReason">
                                       {[
                                         "Mother sick / weak",
                                         "Child sick / weak",
@@ -2811,7 +2802,7 @@ const BiAnnual = () => {
                                     </FormGroup>
 
                                     {touched.otherThanMilkGivenReason && errors.otherThanMilkGivenReason && (
-                                      <div className={styles.error}>{errors.otherThanMilkGivenReason}</div>
+                                      <div className={styles.error}>{surveyText(errors.otherThanMilkGivenReason)}</div>
                                     )}
                                   </Grid>
 
@@ -2831,7 +2822,7 @@ const BiAnnual = () => {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                         error={touched.otherThanMilkGivenReason_other && !!errors.otherThanMilkGivenReason_other}
-                                        helperText={touched.otherThanMilkGivenReason_other && errors.otherThanMilkGivenReason_other}
+                                        helperText={surveyText(touched.otherThanMilkGivenReason_other && errors.otherThanMilkGivenReason_other)}
                                       />
                                     </Grid>
                                   )}
@@ -2845,7 +2836,7 @@ const BiAnnual = () => {
                                   <label className={styles.label} htmlFor="stillBreastfeeding">
                                     {t('BF8')}<span className={styles.requiredStar}>*</span>
                                   </label>
-                                  <RadioGroup aria-label="Beneficiary caste category" name="stillBreastfeeding" size="small"
+                                  <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="stillBreastfeeding" size="small"
                                     id="stillBreastfeeding" value={values.stillBreastfeeding}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.stillBreastfeeding && !!errors.stillBreastfeeding}>
@@ -2853,7 +2844,7 @@ const BiAnnual = () => {
                                     <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                   </RadioGroup>
                                   {touched.stillBreastfeeding && errors.stillBreastfeeding && (
-                                    <div className={styles.error}>{errors.stillBreastfeeding}</div>
+                                    <div className={styles.error}>{surveyText(errors.stillBreastfeeding)}</div>
                                   )}
                                 </Grid>
                               )}
@@ -2883,7 +2874,7 @@ const BiAnnual = () => {
                                     onBlur={handleBlur}
                                     onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                     error={touched.breastFeedMonth && !!errors.breastFeedMonth}
-                                    helperText={touched.breastFeedMonth && errors.breastFeedMonth}
+                                    helperText={surveyText(touched.breastFeedMonth && errors.breastFeedMonth)}
                                   />
                                 </Grid>
                               )}
@@ -2898,7 +2889,7 @@ const BiAnnual = () => {
                                       {t('BF10')} <span className={styles.requiredStar}>*</span>
                                     </label>
                                     <em>{t('probe_responses_instruction_2')}</em>
-                                    <FormGroup aria-label="Beneficiary caste category" id="reasonStoppedFeedingw">
+                                    <FormGroup aria-label={surveyText("Beneficiary caste category")} id="reasonStoppedFeedingw">
                                       {[
                                         "Mother sick / weak",
                                         "Child sick / weak",
@@ -2933,7 +2924,7 @@ const BiAnnual = () => {
                                     </FormGroup>
 
                                     {touched.reasonStoppedFeedingw && errors.reasonStoppedFeedingw && (
-                                      <div className={styles.error}>{errors.reasonStoppedFeedingw}</div>
+                                      <div className={styles.error}>{surveyText(errors.reasonStoppedFeedingw)}</div>
                                     )}
                                   </Grid>
 
@@ -2953,7 +2944,7 @@ const BiAnnual = () => {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                         error={touched.reasonStoppedFeedingw_other && !!errors.reasonStoppedFeedingw_other}
-                                        helperText={touched.reasonStoppedFeedingw_other && errors.reasonStoppedFeedingw_other}
+                                        helperText={surveyText(touched.reasonStoppedFeedingw_other && errors.reasonStoppedFeedingw_other)}
                                       />
                                     </Grid>
                                   )}
@@ -2967,7 +2958,7 @@ const BiAnnual = () => {
                                   <label className={styles.label} htmlFor="givingFluids">
                                     {t('CF1')}<span className={styles.requiredStar}>*</span>
                                   </label>
-                                  <RadioGroup aria-label="Beneficiary caste category" name="givingFluids" size="small"
+                                  <RadioGroup aria-label={surveyText("Beneficiary caste category")} name="givingFluids" size="small"
                                     id="givingFluids" value={values.givingFluids}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.givingFluids && !!errors.givingFluids}>
@@ -2975,7 +2966,7 @@ const BiAnnual = () => {
                                     <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                   </RadioGroup>
                                   {touched.givingFluids && errors.givingFluids && (
-                                    <div className={styles.error}>{errors.givingFluids}</div>
+                                    <div className={styles.error}>{surveyText(errors.givingFluids)}</div>
                                   )}
                                 </Grid>
                               )}
@@ -3000,7 +2991,7 @@ const BiAnnual = () => {
                                       onBlur={handleBlur}
                                       onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                       error={touched.ageGivingFluids && !!errors.ageGivingFluids}
-                                      helperText={touched.ageGivingFluids && errors.ageGivingFluids}
+                                      helperText={surveyText(touched.ageGivingFluids && errors.ageGivingFluids)}
                                     />
                                   </Grid>
                                   <Grid item xs={7} className={{
@@ -3021,7 +3012,7 @@ const BiAnnual = () => {
                                       onBlur={handleBlur}
                                       onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                       error={touched.ageGivingSemisolid && !!errors.ageGivingSemisolid}
-                                      helperText={touched.ageGivingSemisolid && errors.ageGivingSemisolid}
+                                      helperText={surveyText(touched.ageGivingSemisolid && errors.ageGivingSemisolid)}
                                     />
                                   </Grid>
                                   <Grid item xs={7} className={{
@@ -3042,7 +3033,7 @@ const BiAnnual = () => {
                                       onBlur={handleBlur}
                                       onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                                       error={touched.ageGivingSolid && !!errors.ageGivingSolid}
-                                      helperText={touched.ageGivingSolid && errors.ageGivingSolid}
+                                      helperText={surveyText(touched.ageGivingSolid && errors.ageGivingSolid)}
                                     />
                                   </Grid>
                                 </>
@@ -3080,7 +3071,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayBreastmilk && errors.foodYesterdayBreastmilk && (
-                                      <div className={styles.error}>{errors.foodYesterdayBreastmilk}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayBreastmilk)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayPorridge && errors.foodYesterdayPorridge ? styles.invalid : ''}`}>
@@ -3098,7 +3089,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayPorridge && errors.foodYesterdayPorridge && (
-                                      <div className={styles.error}>{errors.foodYesterdayPorridge}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayPorridge)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayFortifiedFood && errors.foodYesterdayFortifiedFood ? styles.invalid : ''}`}>
@@ -3116,7 +3107,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayFortifiedFood && errors.foodYesterdayFortifiedFood && (
-                                      <div className={styles.error}>{errors.foodYesterdayFortifiedFood}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayFortifiedFood)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayGrain && errors.foodYesterdayGrain ? styles.invalid : ''}`}>
@@ -3134,7 +3125,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayGrain && errors.foodYesterdayGrain && (
-                                      <div className={styles.error}>{errors.foodYesterdayGrain}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayGrain)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayYellow && errors.foodYesterdayYellow ? styles.invalid : ''}`}>
@@ -3152,7 +3143,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayYellow && errors.foodYesterdayYellow && (
-                                      <div className={styles.error}>{errors.foodYesterdayYellow}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayYellow)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayRoots && errors.foodYesterdayRoots ? styles.invalid : ''}`}>
@@ -3170,7 +3161,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayRoots && errors.foodYesterdayRoots && (
-                                      <div className={styles.error}>{errors.foodYesterdayRoots}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayRoots)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayLeafy && errors.foodYesterdayLeafy ? styles.invalid : ''}`}>
@@ -3188,7 +3179,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayLeafy && errors.foodYesterdayLeafy && (
-                                      <div className={styles.error}>{errors.foodYesterdayLeafy}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayLeafy)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayFruits && errors.foodYesterdayFruits ? styles.invalid : ''}`}>
@@ -3206,7 +3197,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayFruits && errors.foodYesterdayFruits && (
-                                      <div className={styles.error}>{errors.foodYesterdayFruits}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayFruits)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayOtherFruits && errors.foodYesterdayOtherFruits ? styles.invalid : ''}`}>
@@ -3224,7 +3215,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayOtherFruits && errors.foodYesterdayOtherFruits && (
-                                      <div className={styles.error}>{errors.foodYesterdayOtherFruits}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayOtherFruits)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayDryFruits && errors.foodYesterdayDryFruits ? styles.invalid : ''}`}>
@@ -3242,7 +3233,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayDryFruits && errors.foodYesterdayDryFruits && (
-                                      <div className={styles.error}>{errors.foodYesterdayDryFruits}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayDryFruits)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayOrganMeat && errors.foodYesterdayOrganMeat ? styles.invalid : ''}`}>
@@ -3260,7 +3251,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayOrganMeat && errors.foodYesterdayOrganMeat && (
-                                      <div className={styles.error}>{errors.foodYesterdayOrganMeat}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayOrganMeat)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayChicken && errors.foodYesterdayChicken ? styles.invalid : ''}`}>
@@ -3278,7 +3269,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayChicken && errors.foodYesterdayChicken && (
-                                      <div className={styles.error}>{errors.foodYesterdayChicken}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayChicken)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayEggs && errors.foodYesterdayEggs ? styles.invalid : ''}`}>
@@ -3296,7 +3287,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayEggs && errors.foodYesterdayEggs && (
-                                      <div className={styles.error}>{errors.foodYesterdayEggs}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayEggs)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayFish && errors.foodYesterdayFish ? styles.invalid : ''}`}>
@@ -3314,7 +3305,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayFish && errors.foodYesterdayFish && (
-                                      <div className={styles.error}>{errors.foodYesterdayFish}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayFish)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayBeans && errors.foodYesterdayBeans ? styles.invalid : ''}`}>
@@ -3332,7 +3323,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayBeans && errors.foodYesterdayBeans && (
-                                      <div className={styles.error}>{errors.foodYesterdayBeans}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayBeans)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayNuts && errors.foodYesterdayNuts ? styles.invalid : ''}`}>
@@ -3350,7 +3341,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayNuts && errors.foodYesterdayNuts && (
-                                      <div className={styles.error}>{errors.foodYesterdayNuts}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayNuts)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayCheese && errors.foodYesterdayCheese ? styles.invalid : ''}`}>
@@ -3368,7 +3359,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayCheese && errors.foodYesterdayCheese && (
-                                      <div className={styles.error}>{errors.foodYesterdayCheese}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayCheese)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayOil && errors.foodYesterdayOil ? styles.invalid : ''}`}>
@@ -3386,7 +3377,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayOil && errors.foodYesterdayOil && (
-                                      <div className={styles.error}>{errors.foodYesterdayOil}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayOil)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdaySugar && errors.foodYesterdaySugar ? styles.invalid : ''}`}>
@@ -3404,7 +3395,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdaySugar && errors.foodYesterdaySugar && (
-                                      <div className={styles.error}>{errors.foodYesterdaySugar}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdaySugar)}</div>
                                     )}
                                   </Grid>
                                   <Grid item xs={12} className={`${styles.multiRaio} ${touched.foodYesterdayOtherSweetened && errors.foodYesterdayOtherSweetened ? styles.invalid : ''}`}>
@@ -3422,7 +3413,7 @@ const BiAnnual = () => {
                                       <FormControlLabel value="More then 3" control={<Radio />} />
                                     </RadioGroup>
                                     {touched.foodYesterdayOtherSweetened && errors.foodYesterdayOtherSweetened && (
-                                      <div className={styles.error}>{errors.foodYesterdayOtherSweetened}</div>
+                                      <div className={styles.error}>{surveyText(errors.foodYesterdayOtherSweetened)}</div>
                                     )}
                                   </Grid>
                                 </>
@@ -3444,9 +3435,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('thr_questions')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Take-Home Ration related questions
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Take-Home Ration related questions")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{ margin: '0', width: '100%' }}>
@@ -3457,7 +3446,7 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="receivedThr">
                               {t('thr1')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="THR received" name="receivedThr" size="small"
+                            <RadioGroup aria-label={surveyText("THR received")} name="receivedThr" size="small"
                               id="receivedThr" value={values.receivedThr}
                               onChange={handleChange}
                               onBlur={handleBlur} error={touched.receivedThr && !!errors.receivedThr}>
@@ -3467,7 +3456,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="Child is above 3 years" control={<Radio />} label={t('child_is_above_3_years')} />
                             </RadioGroup>
                             {touched.receivedThr && errors.receivedThr && (
-                              <div className={styles.error}>{errors.receivedThr}</div>
+                              <div className={styles.error}>{surveyText(errors.receivedThr)}</div>
                             )}
                           </Grid>
 
@@ -3498,7 +3487,7 @@ const BiAnnual = () => {
                                   onBlur={handleBlur}
                                   onKeyDown={filterNumberKeyDown}
                                   error={touched.receivedThrDays && !!errors.receivedThrDays}
-                                  helperText={touched.receivedThrDays && errors.receivedThrDays}
+                                  helperText={surveyText(touched.receivedThrDays && errors.receivedThrDays)}
                                 />
                               </Grid>
 
@@ -3526,7 +3515,7 @@ const BiAnnual = () => {
                                   onBlur={handleBlur}
                                   onKeyDown={filterNumberKeyDown}
                                   error={touched.consumeThrDays && !!errors.consumeThrDays}
-                                  helperText={touched.consumeThrDays && errors.consumeThrDays}
+                                  helperText={surveyText(touched.consumeThrDays && errors.consumeThrDays)}
                                 />
                               </Grid>
 
@@ -3537,7 +3526,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="likeConsumeThr">
                                   {t('thr4')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="Like consume THR" name="likeConsumeThr" size="small"
+                                <RadioGroup aria-label={surveyText("Like consume THR")} name="likeConsumeThr" size="small"
                                   id="likeConsumeThr" value={values.likeConsumeThr}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.likeConsumeThr && !!errors.likeConsumeThr}>
@@ -3545,7 +3534,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                 </RadioGroup>
                                 {touched.likeConsumeThr && errors.likeConsumeThr && (
-                                  <div className={styles.error}>{errors.likeConsumeThr}</div>
+                                  <div className={styles.error}>{surveyText(errors.likeConsumeThr)}</div>
                                 )}
                               </Grid>
 
@@ -3556,7 +3545,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="hhProvidedThr">
                                   {t('thr5')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="HH provided THR" name="hhProvidedThr" size="small"
+                                <RadioGroup aria-label={surveyText("HH provided THR")} name="hhProvidedThr" size="small"
                                   id="hhProvidedThr" value={values.hhProvidedThr}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.hhProvidedThr && !!errors.hhProvidedThr}>
@@ -3564,7 +3553,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                 </RadioGroup>
                                 {touched.hhProvidedThr && errors.hhProvidedThr && (
-                                  <div className={styles.error}>{errors.hhProvidedThr}</div>
+                                  <div className={styles.error}>{surveyText(errors.hhProvidedThr)}</div>
                                 )}
                               </Grid>
                             </>
@@ -3584,9 +3573,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('growth_monitoring_and_treatment')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Growth monitoring and treatment information
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Growth monitoring and treatment information")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{ margin: '0', width: '100%' }}>
@@ -3597,7 +3584,7 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="weightLastMonthAww">
                               {t('gmt1')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Weight measured" name="weightLastMonthAww" size="small"
+                            <RadioGroup aria-label={surveyText("Weight measured")} name="weightLastMonthAww" size="small"
                               id="weightLastMonthAww" value={values.weightLastMonthAww}
                               onChange={handleChange}
                               onBlur={handleBlur} error={touched.weightLastMonthAww && !!errors.weightLastMonthAww}>
@@ -3605,7 +3592,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                             </RadioGroup>
                             {touched.weightLastMonthAww && errors.weightLastMonthAww && (
-                              <div className={styles.error}>{errors.weightLastMonthAww}</div>
+                              <div className={styles.error}>{surveyText(errors.weightLastMonthAww)}</div>
                             )}
                           </Grid>
 
@@ -3618,7 +3605,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="weightNotMeasuredReason">
                                   {t('gmt1_1')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="Weight not measured reason" name="weightNotMeasuredReason" size="small"
+                                <RadioGroup aria-label={surveyText("Weight not measured reason")} name="weightNotMeasuredReason" size="small"
                                   id="weightNotMeasuredReason" value={values.weightNotMeasuredReason}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.weightNotMeasuredReason && !!errors.weightNotMeasuredReason}>
@@ -3628,7 +3615,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                                 </RadioGroup>
                                 {touched.weightNotMeasuredReason && errors.weightNotMeasuredReason && (
-                                  <div className={styles.error}>{errors.weightNotMeasuredReason}</div>
+                                  <div className={styles.error}>{surveyText(errors.weightNotMeasuredReason)}</div>
                                 )}
                               </Grid>
 
@@ -3648,7 +3635,7 @@ const BiAnnual = () => {
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     error={touched.weightNotMeasuredReason_other && !!errors.weightNotMeasuredReason_other}
-                                    helperText={touched.weightNotMeasuredReason_other && errors.weightNotMeasuredReason_other}
+                                    helperText={surveyText(touched.weightNotMeasuredReason_other && errors.weightNotMeasuredReason_other)}
                                   />
                                 </Grid>
                               )}
@@ -3662,7 +3649,7 @@ const BiAnnual = () => {
                             <label className={styles.label} htmlFor="heightLastMonthAww">
                               {t('gmt2')} <span className={styles.requiredStar}>*</span>
                             </label>
-                            <RadioGroup aria-label="Height measured" name="heightLastMonthAww" size="small"
+                            <RadioGroup aria-label={surveyText("Height measured")} name="heightLastMonthAww" size="small"
                               id="heightLastMonthAww" value={values.heightLastMonthAww}
                               onChange={handleChange}
                               onBlur={handleBlur} error={touched.heightLastMonthAww && !!errors.heightLastMonthAww}>
@@ -3670,7 +3657,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                             </RadioGroup>
                             {touched.heightLastMonthAww && errors.heightLastMonthAww && (
-                              <div className={styles.error}>{errors.heightLastMonthAww}</div>
+                              <div className={styles.error}>{surveyText(errors.heightLastMonthAww)}</div>
                             )}
                           </Grid>
 
@@ -3683,7 +3670,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="heightNotMeasuredReason">
                                   {t('gmt2_1')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="Height not measured reason" name="heightNotMeasuredReason" size="small"
+                                <RadioGroup aria-label={surveyText("Height not measured reason")} name="heightNotMeasuredReason" size="small"
                                   id="heightNotMeasuredReason" value={values.heightNotMeasuredReason}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.heightNotMeasuredReason && !!errors.heightNotMeasuredReason}>
@@ -3693,7 +3680,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                                 </RadioGroup>
                                 {touched.heightNotMeasuredReason && errors.heightNotMeasuredReason && (
-                                  <div className={styles.error}>{errors.heightNotMeasuredReason}</div>
+                                  <div className={styles.error}>{surveyText(errors.heightNotMeasuredReason)}</div>
                                 )}
                               </Grid>
 
@@ -3713,7 +3700,7 @@ const BiAnnual = () => {
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     error={touched.heightNotMeasuredReason_other && !!errors.heightNotMeasuredReason_other}
-                                    helperText={touched.heightNotMeasuredReason_other && errors.heightNotMeasuredReason_other}
+                                    helperText={surveyText(touched.heightNotMeasuredReason_other && errors.heightNotMeasuredReason_other)}
                                   />
                                 </Grid>
                               )}
@@ -3735,9 +3722,7 @@ const BiAnnual = () => {
                               <Typography className={styles.sectionTitle}>
                                 {t('undernutrition_assessment')}
                               </Typography>
-                              <Typography className={styles.sectionSubtitle}>
-                                Undernutrition assessment and interventions
-                              </Typography>
+                              <Typography className={styles.sectionSubtitle}>{surveyText("Undernutrition assessment and interventions")} </Typography>
                             </Box>
                           </Box>
                           <Grid container rowSpacing={2} sx={{ margin: '0', width: '100%' }}>
@@ -3748,7 +3733,7 @@ const BiAnnual = () => {
                               <label className={styles.label} htmlFor="childUndernourished">
                                 {t('gmt3')} <span className={styles.requiredStar}>*</span>
                               </label>
-                              <RadioGroup aria-label="Child undernourished" name="childUndernourished" size="small"
+                              <RadioGroup aria-label={surveyText("Child undernourished")} name="childUndernourished" size="small"
                                 id="childUndernourished" value={values.childUndernourished}
                                 onChange={handleChange}
                                 onBlur={handleBlur} error={touched.childUndernourished && !!errors.childUndernourished}>
@@ -3756,7 +3741,7 @@ const BiAnnual = () => {
                                 <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                               </RadioGroup>
                               {touched.childUndernourished && errors.childUndernourished && (
-                                <div className={styles.error}>{errors.childUndernourished}</div>
+                                <div className={styles.error}>{surveyText(errors.childUndernourished)}</div>
                               )}
                             </Grid>
 
@@ -3770,7 +3755,7 @@ const BiAnnual = () => {
                                   <label className={styles.label} htmlFor="childUndernourishedType">
                                     {t('gmt4')} <span className={styles.requiredStar}>*</span>
                                   </label>
-                                  <RadioGroup aria-label="Undernutrition type" name="childUndernourishedType" size="small"
+                                  <RadioGroup aria-label={surveyText("Undernutrition type")} name="childUndernourishedType" size="small"
                                     id="childUndernourishedType" value={values.childUndernourishedType}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.childUndernourishedType && !!errors.childUndernourishedType}>
@@ -3783,7 +3768,7 @@ const BiAnnual = () => {
                                     <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                                   </RadioGroup>
                                   {touched.childUndernourishedType && errors.childUndernourishedType && (
-                                    <div className={styles.error}>{errors.childUndernourishedType}</div>
+                                    <div className={styles.error}>{surveyText(errors.childUndernourishedType)}</div>
                                   )}
                                 </Grid>
 
@@ -3803,7 +3788,7 @@ const BiAnnual = () => {
                                       onChange={handleChange}
                                       onBlur={handleBlur}
                                       error={touched.childUndernourishedType_other && !!errors.childUndernourishedType_other}
-                                      helperText={touched.childUndernourishedType_other && errors.childUndernourishedType_other}
+                                      helperText={surveyText(touched.childUndernourishedType_other && errors.childUndernourishedType_other)}
                                     />
                                   </Grid>
                                 )}
@@ -3815,7 +3800,7 @@ const BiAnnual = () => {
                                   <label className={styles.label} htmlFor="adviceChildHealthFacility">
                                     {t('gmt5')} <span className={styles.requiredStar}>*</span>
                                   </label>
-                                  <RadioGroup aria-label="Advice health facility" name="adviceChildHealthFacility" size="small"
+                                  <RadioGroup aria-label={surveyText("Advice health facility")} name="adviceChildHealthFacility" size="small"
                                     id="adviceChildHealthFacility" value={values.adviceChildHealthFacility}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.adviceChildHealthFacility && !!errors.adviceChildHealthFacility}>
@@ -3823,7 +3808,7 @@ const BiAnnual = () => {
                                     <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                   </RadioGroup>
                                   {touched.adviceChildHealthFacility && errors.adviceChildHealthFacility && (
-                                    <div className={styles.error}>{errors.adviceChildHealthFacility}</div>
+                                    <div className={styles.error}>{surveyText(errors.adviceChildHealthFacility)}</div>
                                   )}
                                 </Grid>
 
@@ -3836,7 +3821,7 @@ const BiAnnual = () => {
                                       <label className={styles.label} htmlFor="childVisitHealthFacility">
                                         {t('gmt6')} <span className={styles.requiredStar}>*</span>
                                       </label>
-                                      <RadioGroup aria-label="Child visit health facility" name="childVisitHealthFacility" size="small"
+                                      <RadioGroup aria-label={surveyText("Child visit health facility")} name="childVisitHealthFacility" size="small"
                                         id="childVisitHealthFacility" value={values.childVisitHealthFacility}
                                         onChange={handleChange}
                                         onBlur={handleBlur} error={touched.childVisitHealthFacility && !!errors.childVisitHealthFacility}>
@@ -3844,7 +3829,7 @@ const BiAnnual = () => {
                                         <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                       </RadioGroup>
                                       {touched.childVisitHealthFacility && errors.childVisitHealthFacility && (
-                                        <div className={styles.error}>{errors.childVisitHealthFacility}</div>
+                                        <div className={styles.error}>{surveyText(errors.childVisitHealthFacility)}</div>
                                       )}
                                     </Grid>
 
@@ -3864,7 +3849,7 @@ const BiAnnual = () => {
                                           onChange={handleChange}
                                           onBlur={handleBlur}
                                           error={touched.childVisitHealthFacility_reason && !!errors.childVisitHealthFacility_reason}
-                                          helperText={touched.childVisitHealthFacility_reason && errors.childVisitHealthFacility_reason}
+                                          helperText={surveyText(touched.childVisitHealthFacility_reason && errors.childVisitHealthFacility_reason)}
                                         />
                                       </Grid>
                                     )}
@@ -3878,7 +3863,7 @@ const BiAnnual = () => {
                                   <label className={styles.label} htmlFor="receivedTreatment">
                                     {t('gmt7')} <span className={styles.requiredStar}>*</span>
                                   </label>
-                                  <RadioGroup aria-label="Received treatment" name="receivedTreatment" size="small"
+                                  <RadioGroup aria-label={surveyText("Received treatment")} name="receivedTreatment" size="small"
                                     id="receivedTreatment" value={values.receivedTreatment}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.receivedTreatment && !!errors.receivedTreatment}>
@@ -3886,7 +3871,7 @@ const BiAnnual = () => {
                                     <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                                   </RadioGroup>
                                   {touched.receivedTreatment && errors.receivedTreatment && (
-                                    <div className={styles.error}>{errors.receivedTreatment}</div>
+                                    <div className={styles.error}>{surveyText(errors.receivedTreatment)}</div>
                                   )}
                                 </Grid>
 
@@ -3899,7 +3884,7 @@ const BiAnnual = () => {
                                       <label className={styles.label} htmlFor="medicineConsumed">
                                         {t('gmt8')} <span className={styles.requiredStar}>*</span>
                                       </label>
-                                      <FormGroup aria-label="Medicine consumed" id="medicineConsumed">
+                                      <FormGroup aria-label={surveyText("Medicine consumed")} id="medicineConsumed">
                                         {[
                                           "Amoxycillin tablet/syrup",
                                           "Folic acid tablet",
@@ -3932,7 +3917,7 @@ const BiAnnual = () => {
                                         ))}
                                       </FormGroup>
                                       {touched.medicineConsumed && errors.medicineConsumed && (
-                                        <div className={styles.error}>{errors.medicineConsumed}</div>
+                                        <div className={styles.error}>{surveyText(errors.medicineConsumed)}</div>
                                       )}
                                     </Grid>
 
@@ -3952,7 +3937,7 @@ const BiAnnual = () => {
                                           onChange={handleChange}
                                           onBlur={handleBlur}
                                           error={touched.medicineConsumed_other && !!errors.medicineConsumed_other}
-                                          helperText={touched.medicineConsumed_other && errors.medicineConsumed_other}
+                                          helperText={surveyText(touched.medicineConsumed_other && errors.medicineConsumed_other)}
                                         />
                                       </Grid>
                                     )}
@@ -3976,9 +3961,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('micronutrient_supplementation')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Micronutrient supplementation information
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Micronutrient supplementation information")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{ margin: '0', width: '100%' }}>
@@ -3995,7 +3978,7 @@ const BiAnnual = () => {
                                 {t('mn1')} <span className={styles.requiredStar}>*</span>
                               </label>
                               <em>{t('mn1_note')}</em>
-                              <RadioGroup aria-label="Vitamin A 6 months" name="vitA6Months" size="small"
+                              <RadioGroup aria-label={surveyText("Vitamin A 6 months")} name="vitA6Months" size="small"
                                 id="vitA6Months" value={values.vitA6Months}
                                 onChange={handleChange}
                                 onBlur={handleBlur} error={touched.vitA6Months && !!errors.vitA6Months}>
@@ -4004,7 +3987,7 @@ const BiAnnual = () => {
                                 <FormControlLabel value="Don't Know" control={<Radio />} label={t('dont_know')} />
                               </RadioGroup>
                               {touched.vitA6Months && errors.vitA6Months && (
-                                <div className={styles.error}>{errors.vitA6Months}</div>
+                                <div className={styles.error}>{surveyText(errors.vitA6Months)}</div>
                               )}
                             </Grid>
                           )}
@@ -4018,7 +4001,7 @@ const BiAnnual = () => {
                                 {t('mn2')} <span className={styles.requiredStar}>*</span>
                               </label>
                               <em>{t('mn2_note')}</em>
-                              <RadioGroup aria-label="Medicine worm" name="medicineWorm" size="small"
+                              <RadioGroup aria-label={surveyText("Medicine worm")} name="medicineWorm" size="small"
                                 id="medicineWorm" value={values.medicineWorm}
                                 onChange={handleChange}
                                 onBlur={handleBlur} error={touched.medicineWorm && !!errors.medicineWorm}>
@@ -4027,7 +4010,7 @@ const BiAnnual = () => {
                                 <FormControlLabel value="Don't Know" control={<Radio />} label={t('dont_know')} />
                               </RadioGroup>
                               {touched.medicineWorm && errors.medicineWorm && (
-                                <div className={styles.error}>{errors.medicineWorm}</div>
+                                <div className={styles.error}>{surveyText(errors.medicineWorm)}</div>
                               )}
                             </Grid>
                           )}
@@ -4041,7 +4024,7 @@ const BiAnnual = () => {
                                 {t('mn3')} <span className={styles.requiredStar}>*</span>
                               </label>
                               <em>{t('mn3_note')}</em>
-                              <RadioGroup aria-label="Iron 6 months" name="iron6Months" size="small"
+                              <RadioGroup aria-label={surveyText("Iron 6 months")} name="iron6Months" size="small"
                                 id="iron6Months" value={values.iron6Months}
                                 onChange={handleChange}
                                 onBlur={handleBlur} error={touched.iron6Months && !!errors.iron6Months}>
@@ -4050,7 +4033,7 @@ const BiAnnual = () => {
                                 <FormControlLabel value="Don't Know" control={<Radio />} label={t('dont_know')} />
                               </RadioGroup>
                               {touched.iron6Months && errors.iron6Months && (
-                                <div className={styles.error}>{errors.iron6Months}</div>
+                                <div className={styles.error}>{surveyText(errors.iron6Months)}</div>
                               )}
                             </Grid>
                           )}
@@ -4080,7 +4063,7 @@ const BiAnnual = () => {
                                 onBlur={handleBlur}
                                 onKeyDown={filterNumberKeyDown}
                                 error={touched.ironDoses && !!errors.ironDoses}
-                                helperText={touched.ironDoses && errors.ironDoses}
+                                helperText={surveyText(touched.ironDoses && errors.ironDoses)}
                               />
                             </Grid>
                           )}
@@ -4099,9 +4082,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('home_visits')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Home visit information and activities
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Home visit information and activities")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{ margin: '0', width: '100%' }}>
@@ -4130,7 +4111,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown}
                               error={touched.homeVisitAww && !!errors.homeVisitAww}
-                              helperText={touched.homeVisitAww && errors.homeVisitAww}
+                              helperText={surveyText(touched.homeVisitAww && errors.homeVisitAww)}
                             />
                           </Grid>
 
@@ -4145,7 +4126,7 @@ const BiAnnual = () => {
                                   {t('hv2')} <span className={styles.requiredStar}>*</span>
                                 </label>
                                 <em>{t('hv2_note')}</em>
-                                <FormGroup aria-label="AWW discussion" id="awwDiscussion">
+                                <FormGroup aria-label={surveyText("AWW discussion")} id="awwDiscussion">
                                   {[
                                     "section5igcv_colostrum",
                                     "section5igcv_exclusive_breastfeeding",
@@ -4206,7 +4187,7 @@ const BiAnnual = () => {
                                   ))}
                                 </FormGroup>
                                 {touched.awwDiscussion && errors.awwDiscussion && (
-                                  <div className={styles.error}>{errors.awwDiscussion}</div>
+                                  <div className={styles.error}>{surveyText(errors.awwDiscussion)}</div>
                                 )}
                               </Grid>
 
@@ -4226,7 +4207,7 @@ const BiAnnual = () => {
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     error={touched.awwDiscussion_other && !!errors.awwDiscussion_other}
-                                    helperText={touched.awwDiscussion_other && errors.awwDiscussion_other}
+                                    helperText={surveyText(touched.awwDiscussion_other && errors.awwDiscussion_other)}
                                   />
                                 </Grid>
                               )}
@@ -4239,7 +4220,7 @@ const BiAnnual = () => {
                                   {t('hv3')} <span className={styles.requiredStar}>*</span>
                                 </label>
                                 <em>{t('hv3_note')}</em>
-                                <FormGroup aria-label="AWW counsel" id="awwCounsel">
+                                <FormGroup aria-label={surveyText("AWW counsel")} id="awwCounsel">
                                   {[
                                     "mcp_card",
                                     "flipbook_flipchart",
@@ -4281,7 +4262,7 @@ const BiAnnual = () => {
                                   ))}
                                 </FormGroup>
                                 {touched.awwCounsel && errors.awwCounsel && (
-                                  <div className={styles.error}>{errors.awwCounsel}</div>
+                                  <div className={styles.error}>{surveyText(errors.awwCounsel)}</div>
                                 )}
                               </Grid>
 
@@ -4301,7 +4282,7 @@ const BiAnnual = () => {
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     error={touched.awwCounsel_other && !!errors.awwCounsel_other}
-                                    helperText={touched.awwCounsel_other && errors.awwCounsel_other}
+                                    helperText={surveyText(touched.awwCounsel_other && errors.awwCounsel_other)}
                                   />
                                 </Grid>
                               )}
@@ -4322,9 +4303,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('asha_home_visits')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              ASHA worker home visit information
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("ASHA worker home visit information")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{ margin: '0', width: '100%' }}>
@@ -4353,7 +4332,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown}
                               error={touched.homeVisitAsha && !!errors.homeVisitAsha}
-                              helperText={touched.homeVisitAsha && errors.homeVisitAsha}
+                              helperText={surveyText(touched.homeVisitAsha && errors.homeVisitAsha)}
                             />
                           </Grid>
 
@@ -4367,7 +4346,7 @@ const BiAnnual = () => {
                                   {t('hv5')} <span className={styles.requiredStar}>*</span>
                                 </label>
                                 <em>{t('hv5_note')}</em>
-                                <FormGroup aria-label="ASHA inform" id="ashaInform">
+                                <FormGroup aria-label={surveyText("ASHA inform")} id="ashaInform">
                                   {[
                                     "section5igcv_colostrum",
                                     "section5igcv_exclusive_breastfeeding",
@@ -4428,7 +4407,7 @@ const BiAnnual = () => {
                                   ))}
                                 </FormGroup>
                                 {touched.ashaInform && errors.ashaInform && (
-                                  <div className={styles.error}>{errors.ashaInform}</div>
+                                  <div className={styles.error}>{surveyText(errors.ashaInform)}</div>
                                 )}
                               </Grid>
 
@@ -4448,7 +4427,7 @@ const BiAnnual = () => {
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     error={touched.ashaInform_other && !!errors.ashaInform_other}
-                                    helperText={touched.ashaInform_other && errors.ashaInform_other}
+                                    helperText={surveyText(touched.ashaInform_other && errors.ashaInform_other)}
                                   />
                                 </Grid>
                               )}
@@ -4461,7 +4440,7 @@ const BiAnnual = () => {
                                   {t('hv6')} <span className={styles.requiredStar}>*</span>
                                 </label>
                                 <em>{t('hv6_note')}</em>
-                                <FormGroup aria-label="ASHA methods" id="ashaUsedtoInform">
+                                <FormGroup aria-label={surveyText("ASHA methods")} id="ashaUsedtoInform">
                                   {[
                                     "mcp_card",
                                     "flipbook_flipchart",
@@ -4503,7 +4482,7 @@ const BiAnnual = () => {
                                   ))}
                                 </FormGroup>
                                 {touched.ashaUsedtoInform && errors.ashaUsedtoInform && (
-                                  <div className={styles.error}>{errors.ashaUsedtoInform}</div>
+                                  <div className={styles.error}>{surveyText(errors.ashaUsedtoInform)}</div>
                                 )}
                               </Grid>
 
@@ -4523,7 +4502,7 @@ const BiAnnual = () => {
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     error={touched.ashaUsedtoInform_other && !!errors.ashaUsedtoInform_other}
-                                    helperText={touched.ashaUsedtoInform_other && errors.ashaUsedtoInform_other}
+                                    helperText={surveyText(touched.ashaUsedtoInform_other && errors.ashaUsedtoInform_other)}
                                   />
                                 </Grid>
                               )}
@@ -4544,9 +4523,7 @@ const BiAnnual = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('anthropometry')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Anthropometric measurements and assessments
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Anthropometric measurements and assessments")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{ margin: '0', width: '100%' }}>
@@ -4569,7 +4546,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               inputProps={{ maxLength: 5 }}
                               error={touched.current_wt && !!errors.current_wt}
-                              helperText={touched.current_wt && errors.current_wt}
+                              helperText={surveyText(touched.current_wt && errors.current_wt)}
                             />
                           </Grid>
                           {/* ANTH1.1: Reason for not measuring weight */}
@@ -4581,7 +4558,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="reasonWtNotMeasuring">
                                   {t('anth1_1')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="Reason weight not measured" name="reasonWtNotMeasuring" size="small"
+                                <RadioGroup aria-label={surveyText("Reason weight not measured")} name="reasonWtNotMeasuring" size="small"
                                   id="reasonWtNotMeasuring" value={values.reasonWtNotMeasuring}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.reasonWtNotMeasuring && !!errors.reasonWtNotMeasuring}>
@@ -4591,7 +4568,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                                 </RadioGroup>
                                 {touched.reasonWtNotMeasuring && errors.reasonWtNotMeasuring && (
-                                  <div className={styles.error}>{errors.reasonWtNotMeasuring}</div>
+                                  <div className={styles.error}>{surveyText(errors.reasonWtNotMeasuring)}</div>
                                 )}
                               </Grid>
                               {values.reasonWtNotMeasuring === 'Other' && (
@@ -4611,7 +4588,7 @@ const BiAnnual = () => {
                                     onBlur={handleBlur}
                                     inputProps={{ maxLength: 150 }}
                                     error={touched.reasonWtNotMeasuring_other && !!errors.reasonWtNotMeasuring_other}
-                                    helperText={touched.reasonWtNotMeasuring_other && errors.reasonWtNotMeasuring_other}
+                                    helperText={surveyText(touched.reasonWtNotMeasuring_other && errors.reasonWtNotMeasuring_other)}
                                   />
                                 </Grid>
                               )}
@@ -4637,7 +4614,7 @@ const BiAnnual = () => {
                               onBlur={handleBlur}
                               inputProps={{ maxLength: 6 }}
                               error={touched.currentHt && !!errors.currentHt}
-                              helperText={touched.currentHt && errors.currentHt}
+                              helperText={surveyText(touched.currentHt && errors.currentHt)}
                             />
                           </Grid>
                           {/* ANTH2.1: Reason for not measuring height */}
@@ -4649,7 +4626,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="reasonHtNotMeasuring">
                                   {t('anth2_1')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="Reason height not measured" name="reasonHtNotMeasuring" size="small"
+                                <RadioGroup aria-label={surveyText("Reason height not measured")} name="reasonHtNotMeasuring" size="small"
                                   id="reasonHtNotMeasuring" value={values.reasonHtNotMeasuring}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.reasonHtNotMeasuring && !!errors.reasonHtNotMeasuring}>
@@ -4659,7 +4636,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                                 </RadioGroup>
                                 {touched.reasonHtNotMeasuring && errors.reasonHtNotMeasuring && (
-                                  <div className={styles.error}>{errors.reasonHtNotMeasuring}</div>
+                                  <div className={styles.error}>{surveyText(errors.reasonHtNotMeasuring)}</div>
                                 )}
                               </Grid>
                               {values.reasonHtNotMeasuring === 'Other' && (
@@ -4679,7 +4656,7 @@ const BiAnnual = () => {
                                     onBlur={handleBlur}
                                     inputProps={{ maxLength: 150 }}
                                     error={touched.reasonHtNotMeasuring_other && !!errors.reasonHtNotMeasuring_other}
-                                    helperText={touched.reasonHtNotMeasuring_other && errors.reasonHtNotMeasuring_other}
+                                    helperText={surveyText(touched.reasonHtNotMeasuring_other && errors.reasonHtNotMeasuring_other)}
                                   />
                                 </Grid>
                               )}
@@ -4692,7 +4669,7 @@ const BiAnnual = () => {
                               <label className={styles.label} htmlFor="positionHtMeasured">
                                 {t('anth2_2')} <span className={styles.requiredStar}>*</span>
                               </label>
-                              <RadioGroup aria-label="Position height measured" name="positionHtMeasured" size="small"
+                              <RadioGroup aria-label={surveyText("Position height measured")} name="positionHtMeasured" size="small"
                                 id="positionHtMeasured" value={values.positionHtMeasured}
                                 onChange={handleChange}
                                 onBlur={handleBlur} error={touched.positionHtMeasured && !!errors.positionHtMeasured}>
@@ -4700,7 +4677,7 @@ const BiAnnual = () => {
                                 <FormControlLabel value="Lying down" control={<Radio />} label={t('lying_down')} />
                               </RadioGroup>
                               {touched.positionHtMeasured && errors.positionHtMeasured && (
-                                <div className={styles.error}>{errors.positionHtMeasured}</div>
+                                <div className={styles.error}>{surveyText(errors.positionHtMeasured)}</div>
                               )}
                             </Grid>
                           )}
@@ -4713,7 +4690,7 @@ const BiAnnual = () => {
                               {t('anth3')} <span className={styles.requiredStar}>*</span>
                             </label>
                             <em>{t('anth3_note')}</em>
-                            <RadioGroup aria-label="Presence of oedema" name="presentBilateralOedema" size="small"
+                            <RadioGroup aria-label={surveyText("Presence of oedema")} name="presentBilateralOedema" size="small"
                               id="presentBilateralOedema" value={values.presentBilateralOedema}
                               onChange={handleChange}
                               onBlur={handleBlur} error={touched.presentBilateralOedema && !!errors.presentBilateralOedema}>
@@ -4722,7 +4699,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="Not assessed" control={<Radio />} label={t('not_assessed')} />
                             </RadioGroup>
                             {touched.presentBilateralOedema && errors.presentBilateralOedema && (
-                              <div className={styles.error}>{errors.presentBilateralOedema}</div>
+                              <div className={styles.error}>{surveyText(errors.presentBilateralOedema)}</div>
                             )}
                           </Grid>
                           {/* ANTH3.1: Reason for not assessing oedema */}
@@ -4734,7 +4711,7 @@ const BiAnnual = () => {
                                 <label className={styles.label} htmlFor="reasonNotAssessing">
                                   {t('anth3_1')} <span className={styles.requiredStar}>*</span>
                                 </label>
-                                <RadioGroup aria-label="Reason not assessing oedema" name="reasonNotAssessing" size="small"
+                                <RadioGroup aria-label={surveyText("Reason not assessing oedema")} name="reasonNotAssessing" size="small"
                                   id="reasonNotAssessing" value={values.reasonNotAssessing}
                                   onChange={handleChange}
                                   onBlur={handleBlur} error={touched.reasonNotAssessing && !!errors.reasonNotAssessing}>
@@ -4744,7 +4721,7 @@ const BiAnnual = () => {
                                   <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                                 </RadioGroup>
                                 {touched.reasonNotAssessing && errors.reasonNotAssessing && (
-                                  <div className={styles.error}>{errors.reasonNotAssessing}</div>
+                                  <div className={styles.error}>{surveyText(errors.reasonNotAssessing)}</div>
                                 )}
                               </Grid>
                               {values.reasonNotAssessing === 'Other' && (
@@ -4764,7 +4741,7 @@ const BiAnnual = () => {
                                     onBlur={handleBlur}
                                     inputProps={{ maxLength: 150 }}
                                     error={touched.reasonNotAssessing_other && !!errors.reasonNotAssessing_other}
-                                    helperText={touched.reasonNotAssessing_other && errors.reasonNotAssessing_other}
+                                    helperText={surveyText(touched.reasonNotAssessing_other && errors.reasonNotAssessing_other)}
                                   />
                                 </Grid>
                               )}
@@ -4796,23 +4773,15 @@ const BiAnnual = () => {
                                   {!skip && !oedemaYes && whz === null &&
                                     parseFloat(values.current_wt) > 0 && parseFloat(values.currentHt) > 0 && (
                                     <Box sx={{ mb: 1.5, p: 1.5, backgroundColor: '#fff8e1', borderRadius: 1, border: '1px solid #ffb300' }}>
-                                      <Typography variant="body2" sx={{ color: '#e65100', fontWeight: 600 }}>
-                                        ⚠ WHZ score could not be calculated
-                                      </Typography>
-                                      <Typography variant="caption" sx={{ color: '#e65100', display: 'block', mt: 0.25 }}>
-                                        Please ensure the child's sex and date of birth are correctly entered (valid age: 0–60 months).
-                                      </Typography>
+                                      <Typography variant="body2" sx={{ color: '#e65100', fontWeight: 600 }}>{surveyText("⚠ WHZ score could not be calculated")} </Typography>
+                                      <Typography variant="caption" sx={{ color: '#e65100', display: 'block', mt: 0.25 }}>{surveyText("Please ensure the child's sex and date of birth are correctly entered (valid age: 0–60 months).")} </Typography>
                                     </Box>
                                   )}
                                   {/* Out-of-range error */}
                                   {outOfRange && (
                                     <Box sx={{ mb: 1.5, p: 1.5, backgroundColor: '#fdecea', borderRadius: 1, border: '1px solid #e57373' }}>
-                                      <Typography variant="body2" sx={{ color: '#c62828', fontWeight: 600 }}>
-                                        ⚠ WHZ: {whz.toFixed(2)} — out of valid range (−6 to +6)
-                                      </Typography>
-                                      <Typography variant="caption" sx={{ color: '#c62828', display: 'block', mt: 0.25 }}>
-                                        Data is incorrect. Please enter the correct weight and height values.
-                                      </Typography>
+                                      <Typography variant="body2" sx={{ color: '#c62828', fontWeight: 600 }}>{surveyText("⚠ WHZ:")} {whz.toFixed(2)} {surveyText("— out of valid range (−6 to +6)")} </Typography>
+                                      <Typography variant="caption" sx={{ color: '#c62828', display: 'block', mt: 0.25 }}>{surveyText("Data is incorrect. Please enter the correct weight and height values.")} </Typography>
                                     </Box>
                                   )}
                                   {/* Bilateral oedema badge — ANTH3=Yes forces SAM */}
@@ -4823,12 +4792,8 @@ const BiAnnual = () => {
                                       backgroundColor: '#fdecea',
                                       border: '1px solid #e57373',
                                     }}>
-                                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                        Bilateral oedema present — SAM
-                                      </Typography>
-                                      <Typography variant="caption" sx={{ color: '#555', fontStyle: 'italic' }}>
-                                        — auto-selected
-                                      </Typography>
+                                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{surveyText("Bilateral oedema present — SAM")} </Typography>
+                                      <Typography variant="caption" sx={{ color: '#555', fontStyle: 'italic' }}>{surveyText("— auto-selected")} </Typography>
                                     </Box>
                                   )}
                                   {/* WHZ badge */}
@@ -4840,27 +4805,24 @@ const BiAnnual = () => {
                                       border: '1px solid',
                                       borderColor: whz < -3 ? '#e57373' : whz < -2 ? '#ffb300' : '#66bb6a',
                                     }}>
-                                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                        WHZ: {whz.toFixed(2)} ({classifyWHZ(whz)})
+                                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{surveyText("WHZ:")} {whz.toFixed(2)} ({classifyWHZ(whz)})
                                       </Typography>
-                                      <Typography variant="caption" sx={{ color: '#555', fontStyle: 'italic' }}>
-                                        — auto-selected
-                                      </Typography>
+                                      <Typography variant="caption" sx={{ color: '#555', fontStyle: 'italic' }}>{surveyText("— auto-selected")} </Typography>
                                     </Box>
                                   )}
-                                  <RadioGroup aria-label="Nutritional category" name="nutritionalCategory" size="small"
+                                  <RadioGroup aria-label={surveyText("Nutritional category")} name="nutritionalCategory" size="small"
                                     id="nutritionalCategory" value={values.nutritionalCategory}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.nutritionalCategory && !!errors.nutritionalCategory}
                                     sx={{ pointerEvents: 'none' }}>
                                     <FormControlLabel value="SAM" control={<Radio />} label={
-                                      <Typography variant="body2">{t('sam')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>(WHZ &lt; -3)</Typography></Typography>
+                                      <Typography variant="body2">{t('sam')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(WHZ < -3)")}</Typography></Typography>
                                     } />
                                     <FormControlLabel value="MAM" control={<Radio />} label={
-                                      <Typography variant="body2">{t('mam')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>(-3 ≤ WHZ &lt; -2)</Typography></Typography>
+                                      <Typography variant="body2">{t('mam')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(-3 ≤ WHZ < -2)")}</Typography></Typography>
                                     } />
                                     <FormControlLabel value="Normal" control={<Radio />} label={
-                                      <Typography variant="body2">{t('normal')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>(WHZ ≥ -2)</Typography></Typography>
+                                      <Typography variant="body2">{t('normal')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(WHZ ≥ -2)")}</Typography></Typography>
                                     } />
                                   </RadioGroup>
                                 </>
@@ -4876,14 +4838,14 @@ const BiAnnual = () => {
                               <label className={styles.label} htmlFor="samIdentifiedByAww">
                                 {t('anth4_1_sam_identified_by_aww')} <span className={styles.requiredStar}>*</span>
                               </label>
-                              <RadioGroup aria-label="Identified as SAM by AWW" name="samIdentifiedByAww" size="small"
+                              <RadioGroup aria-label={surveyText("Identified as SAM by AWW")} name="samIdentifiedByAww" size="small"
                                 id="samIdentifiedByAww" value={values.samIdentifiedByAww}
                                 onChange={handleChange} onBlur={handleBlur}>
                                 <FormControlLabel value="Yes" control={<Radio />} label={t('yes')} />
                                 <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                               </RadioGroup>
                               {touched.samIdentifiedByAww && errors.samIdentifiedByAww && (
-                                <div className={styles.error}>{errors.samIdentifiedByAww}</div>
+                                <div className={styles.error}>{surveyText(errors.samIdentifiedByAww)}</div>
                               )}
                             </Grid>
                           )}
@@ -4896,14 +4858,14 @@ const BiAnnual = () => {
                               <label className={styles.label} htmlFor="mamIdentifiedByAww">
                                 {t('anth4_2_mam_identified_by_aww')} <span className={styles.requiredStar}>*</span>
                               </label>
-                              <RadioGroup aria-label="Identified as MAM by AWW" name="mamIdentifiedByAww" size="small"
+                              <RadioGroup aria-label={surveyText("Identified as MAM by AWW")} name="mamIdentifiedByAww" size="small"
                                 id="mamIdentifiedByAww" value={values.mamIdentifiedByAww}
                                 onChange={handleChange} onBlur={handleBlur}>
                                 <FormControlLabel value="Yes" control={<Radio />} label={t('yes')} />
                                 <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                               </RadioGroup>
                               {touched.mamIdentifiedByAww && errors.mamIdentifiedByAww && (
-                                <div className={styles.error}>{errors.mamIdentifiedByAww}</div>
+                                <div className={styles.error}>{surveyText(errors.mamIdentifiedByAww)}</div>
                               )}
                             </Grid>
                           )}
@@ -4917,7 +4879,7 @@ const BiAnnual = () => {
                                 {t('anth5_sam_cmam')} <span className={styles.requiredStar}>*</span>
                               </label>
                               <em>{t('anth5_note')}</em>
-                              <RadioGroup aria-label="Child enrolled CMAM" name="childEnrollCmam" size="small"
+                              <RadioGroup aria-label={surveyText("Child enrolled CMAM")} name="childEnrollCmam" size="small"
                                 id="childEnrollCmam" value={values.childEnrollCmam}
                                 onChange={handleChange}
                                 onBlur={handleBlur} error={touched.childEnrollCmam && !!errors.childEnrollCmam}>
@@ -4925,7 +4887,7 @@ const BiAnnual = () => {
                                 <FormControlLabel value="No" control={<Radio />} label={t('no')} />
                               </RadioGroup>
                               {touched.childEnrollCmam && errors.childEnrollCmam && (
-                                <div className={styles.error}>{errors.childEnrollCmam}</div>
+                                <div className={styles.error}>{surveyText(errors.childEnrollCmam)}</div>
                               )}
                             </Grid>
                           )}
@@ -4977,7 +4939,7 @@ const BiAnnual = () => {
                                   endIcon={<Check />}
                                   disabled={loadingStatus || submitButtonDisabled}
                                 >
-                                  {loadingStatus ? 'Submitting...' : (isOnline ? t('submit') : t('save'))}
+                                  {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
                                 {showSaveOfflineOption && isOnline && (
                                   <Button
@@ -5000,7 +4962,7 @@ const BiAnnual = () => {
                                   endIcon={<Check />}
                                   disabled={loadingStatus || submitButtonDisabled}
                                 >
-                                  {loadingStatus ? 'Submitting...' : (isOnline ? t('submit') : t('save'))}
+                                  {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
                                 {showSaveOfflineOption && isOnline && (
                                   <Button

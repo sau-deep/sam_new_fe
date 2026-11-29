@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState } from 'react';
 import {
   Dialog,
@@ -138,9 +139,7 @@ const ErrorReportingDialog = ({
         }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <ErrorIcon />
-            <Typography variant="h6" component="div">
-              Form Submission Failed
-            </Typography>
+            <Typography variant="h6" component="div">{surveyText("Form Submission Failed")} </Typography>
           </Box>
           <IconButton
             onClick={handleClose}
@@ -156,25 +155,22 @@ const ErrorReportingDialog = ({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
               <Chip
                 icon={<InfoIcon />}
-                label={getErrorType()}
+                label={surveyText(getErrorType())}
                 color={getErrorColor()}
                 variant="outlined"
                 size="small"
               />
               <Typography variant="body2" color="text.secondary">
-                {getErrorIcon()} {error?.status || 'Unknown'} status code
-              </Typography>
+                {getErrorIcon()} {error?.status || surveyText('Unknown')} {surveyText("status code")} </Typography>
             </Box>
 
             <Alert severity={getErrorColor()} sx={{ mb: 2 }}>
               <Typography variant="body1" sx={{ fontWeight: 'medium' }}>
-                {error?.message || error?.response?.data?.message || 'An error occurred while submitting the form.'}
+                {error?.message || error?.response?.data?.message || surveyText('An error occurred while submitting the form.')}
               </Typography>
             </Alert>
 
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Don't worry! Your form data is safe and you have options to resolve this issue.
-            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{surveyText("Don't worry! Your form data is safe and you have options to resolve this issue.")} </Typography>
           </Box>
 
           <Box sx={{ 
@@ -183,27 +179,22 @@ const ErrorReportingDialog = ({
             borderRadius: 1,
             border: `1px solid ${theme.palette.divider}`
           }}>
-            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>
-              Available Options:
-            </Typography>
+            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>{surveyText("Available Options:")} </Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <RefreshIcon color="primary" fontSize="small" />
                 <Typography variant="body2">
-                  <strong>Retry:</strong> Try submitting the form again
-                </Typography>
+                  <strong>{surveyText("Retry:")}</strong> {surveyText("Try submitting the form again")} </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <SaveIcon color="secondary" fontSize="small" />
                 <Typography variant="body2">
-                  <strong>Save Offline:</strong> Save the form locally and submit later
-                </Typography>
+                  <strong>{surveyText("Save Offline:")}</strong> {surveyText("Save the form locally and submit later")} </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <WhatsAppIcon color="success" fontSize="small" />
                 <Typography variant="body2">
-                  <strong>Report Issue:</strong> Send error details to support team
-                </Typography>
+                  <strong>{surveyText("Report Issue:")}</strong> {surveyText("Send error details to support team")} </Typography>
               </Box>
             </Box>
           </Box>
@@ -216,9 +207,7 @@ const ErrorReportingDialog = ({
             color="success"
             startIcon={<WhatsAppIcon />}
             size={isMobile ? "small" : "medium"}
-          >
-            Report Issue
-          </Button>
+          >{surveyText("Report Issue")} </Button>
           
           <Button
             onClick={handleSaveOffline}
@@ -226,9 +215,7 @@ const ErrorReportingDialog = ({
             color="secondary"
             startIcon={<SaveIcon />}
             size={isMobile ? "small" : "medium"}
-          >
-            Save Offline
-          </Button>
+          >{surveyText("Save Offline")} </Button>
           
           <Button
             onClick={handleRetry}
@@ -238,7 +225,7 @@ const ErrorReportingDialog = ({
             disabled={isRetrying}
             size={isMobile ? "small" : "medium"}
           >
-            {isRetrying ? 'Retrying...' : 'Retry'}
+            {isRetrying ? surveyText('Retrying...') : surveyText('Retry')}
           </Button>
         </DialogActions>
       </Dialog>

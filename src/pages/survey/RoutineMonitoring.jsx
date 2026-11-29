@@ -1,3 +1,5 @@
+import { surveyText } from "utils/surveyText";
+import FormLanguageSelect from "../../components/survey/FormLanguageSelect";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useNavigate, useLocation } from "react-router-dom";
 import styles from "./survey.module.css";
@@ -315,7 +317,7 @@ const RoutineMonitoring = () => {
                 if (confirmRestore) {
                     setDraftToRestore(draft);
                     setSnackBarMessage({
-                        text: `Draft restored from ${new Date(draft.lastModified).toLocaleString()}`,
+                        text: surveyText("Draft restored from {{part1}}", { part1: new Date(draft.lastModified).toLocaleString() }),
                         type: "success",
                     });
                     setShowSnackBar(true);
@@ -351,7 +353,7 @@ const RoutineMonitoring = () => {
             // Just went offline - force save current data and notify user
             autoSave.forceSave();
             setSnackBarMessage({
-                text: "Connection lost. Your progress has been saved and will be preserved.",
+                text: surveyText("Connection lost. Your progress has been saved and will be preserved."),
                 type: "warning",
             });
             setShowSnackBar(true);
@@ -359,7 +361,7 @@ const RoutineMonitoring = () => {
         } else if (isOnline && !previousOnlineStatus.current) {
             // Just came back online
             setSnackBarMessage({
-                text: "Connection restored. You can now submit your form.",
+                text: surveyText("Connection restored. You can now submit your form."),
                 type: "success",
             });
             setShowSnackBar(true);
@@ -690,7 +692,7 @@ const RoutineMonitoring = () => {
             setSubmitButtonDisabled(false);
             setShowSnackBar(true);
             setSnackBarMessage({
-                text: "Could not save the survey on this device. Your answers are still on screen — free some storage and try again.",
+                text: surveyText("Could not save the survey on this device. Your answers are still on screen — free some storage and try again."),
                 type: "error",
             });
             return false;
@@ -704,7 +706,7 @@ const RoutineMonitoring = () => {
         const backendMessage = apiErrorMessage(resOrError, "Some answers were not accepted. Please check them and submit again.");
         setShowSaveOfflineOption(false); // the same answers would be rejected again on upload
         setShowSnackBar(true);
-        setSnackBarMessage({ text: `Submission not accepted: ${backendMessage}`, type: "error" });
+        setSnackBarMessage({ text: surveyText("Submission not accepted: {{part1}}", { part1: backendMessage }), type: "error" });
         const fieldErrors = apiFieldErrors(resOrError);
         if (Object.keys(fieldErrors).length > 0) {
             showProblems(fieldErrors);
@@ -749,7 +751,7 @@ const RoutineMonitoring = () => {
                 const backendMessage = apiErrorMessage(res, "Form submission failed");
                 const errorStatusCode = res?.statusCode || 'Unknown';
                 setShowSnackBar(true);
-                setSnackBarMessage({ text: `Submission failed: ${backendMessage}`, type: "error" });
+                setSnackBarMessage({ text: surveyText("Submission failed: {{part1}}", { part1: backendMessage }), type: "error" });
                 setShowSaveOfflineOption(true);
                 setWhatsAppErrorMessage(`Backend Error (${errorStatusCode}): ${backendMessage}`);
                 setErrorPayload(request);
@@ -761,7 +763,7 @@ const RoutineMonitoring = () => {
 
             if (statusCode === 401 || statusCode === 403) {
                 setShowSnackBar(true);
-                setSnackBarMessage({ text: "Session expired. Please login again.", type: "error" });
+                setSnackBarMessage({ text: surveyText("Session expired. Please login again."), type: "error" });
                 setShowSaveOfflineOption(true);
                 return;
             }
@@ -773,7 +775,7 @@ const RoutineMonitoring = () => {
             const backendMessage = apiErrorMessage(error, 'Network error');
             setShowSaveOfflineOption(true);
             setShowSnackBar(true);
-            setSnackBarMessage({ text: `Error: ${backendMessage}`, type: "error" });
+            setSnackBarMessage({ text: surveyText("Error: {{part1}}", { part1: backendMessage }), type: "error" });
             const errorType = statusCode >= 500 ? 'Server Error' : 'Network/Connection Error';
             setWhatsAppErrorMessage(`${errorType} (${statusCode || 'Unknown'}): ${backendMessage}`);
             setErrorPayload(request);
@@ -1051,7 +1053,7 @@ const RoutineMonitoring = () => {
     return (
         <>
             <SnackBar
-                message={snackBarMessage.text}
+                message={surveyText(snackBarMessage.text)}
                 open={showSnackBar}
                 handleClose={handleCloseSnackBar}
                 type={snackBarMessage.type}
@@ -1081,7 +1083,7 @@ const RoutineMonitoring = () => {
                 open={showSOPDialog}
                 onClose={() => setShowSOPDialog(false)}
                 sopFilePath={RMC_SOP_PATH}
-                title="Routine Monitoring - Standard Operating Procedures"
+                title={surveyText("Routine Monitoring - Standard Operating Procedures")}
             />
             {loadingStatus && <Loader />}
             <div>
@@ -1100,7 +1102,7 @@ const RoutineMonitoring = () => {
                             <IconButton 
                                 onClick={handleGoBack}
                                 sx={{ mr: { xs: 1, sm: 2 } }}
-                                aria-label="Go back"
+                                aria-label={surveyText("Go back")}
                             >
                                 <ArrowBack />
                             </IconButton>
@@ -1155,18 +1157,14 @@ const RoutineMonitoring = () => {
                                             mb: 0.5,
                                             fontSize: { xs: '1rem', sm: '1.25rem' }
                                         }}
-                                    >
-                                        Standard Operating Procedures (SOP)
-                                    </Typography>
+                                    >{surveyText("Standard Operating Procedures (SOP)")} </Typography>
                                     <Typography 
                                         variant="body2" 
                                         sx={{ 
                                             color: '#7f8c8d',
                                             fontSize: { xs: '0.85rem', sm: '0.9rem' }
                                         }}
-                                    >
-                                        View the SOP document for Routine Monitoring activities
-                                    </Typography>
+                                    >{surveyText("View the SOP document for Routine Monitoring activities")} </Typography>
                                 </Box>
                                 <Box
                                     sx={{
@@ -1179,11 +1177,10 @@ const RoutineMonitoring = () => {
                                         fontSize: { xs: '0.85rem', sm: '0.9rem' },
                                         whiteSpace: 'nowrap'
                                     }}
-                                >
-                                    View SOP
-                                </Box>
+                                >{surveyText("View SOP")} </Box>
                             </Box>
                         </Box>
+                        <FormLanguageSelect />
                         <Formik
                             innerRef={formikRef}
                             initialValues={initialValues}
@@ -1221,9 +1218,7 @@ const RoutineMonitoring = () => {
                                                 <Typography className={styles.sectionTitle}>
                                                     {t('sectionGeneralInformation')}
                                                 </Typography>
-                                                <Typography className={styles.sectionSubtitle}>
-                                                    Location, demographic and household information
-                                                </Typography>
+                                                <Typography className={styles.sectionSubtitle}>{surveyText("Location, demographic and household information")} </Typography>
                                             </Box>
                                         </Box>
                                         <Grid container rowSpacing={3} columnSpacing={2} sx={{
@@ -1263,7 +1258,7 @@ const RoutineMonitoring = () => {
                                                     ))}
                                                 </Select>
                                                 {touched.state && errors.state ? (
-                                                    <div className={styles.error}>{errors.state}</div>
+                                                    <div className={styles.error}>{surveyText(errors.state)}</div>
                                                 ) : null}
                                             </Grid>
 
@@ -1298,7 +1293,7 @@ const RoutineMonitoring = () => {
                                                     ))}
                                                 </Select>
                                                 {touched.district && errors.district ? (
-                                                    <div className={styles.error}>{errors.district}</div>
+                                                    <div className={styles.error}>{surveyText(errors.district)}</div>
                                                 ) : null}
                                             </Grid>
 
@@ -1331,7 +1326,7 @@ const RoutineMonitoring = () => {
                                                     ))}
                                                 </Select>
                                                 {touched.block && errors.block ? (
-                                                    <div className={styles.error}>{errors.block}</div>
+                                                    <div className={styles.error}>{surveyText(errors.block)}</div>
                                                 ) : null}
                                             </Grid>
                                             <Grid item xs={12} sm={7} className={
@@ -1349,7 +1344,7 @@ const RoutineMonitoring = () => {
                                                     onChange={handleChange}
                                                     onBlur={handleBlur}
                                                     error={touched.icdsProject && !!errors.icdsProject}
-                                                    helperText={touched.icdsProject && errors.icdsProject}
+                                                    helperText={surveyText(touched.icdsProject && errors.icdsProject)}
                                                 />
                                             </Grid>
         <Grid item xs={12} sm={7} className={
@@ -1367,7 +1362,7 @@ const RoutineMonitoring = () => {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={touched.sector && !!errors.sector}
-                helperText={touched.sector && errors.sector}
+                helperText={surveyText(touched.sector && errors.sector)}
             />
         </Grid>
         <Grid item xs={12} sm={7} className={(touched.village && !!errors.village) ? styles.invalid : ''}>
@@ -1383,7 +1378,7 @@ const RoutineMonitoring = () => {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={touched.village && !!errors.village}
-                helperText={touched.village && errors.village}
+                helperText={surveyText(touched.village && errors.village)}
             />
         </Grid>
 
@@ -1402,7 +1397,7 @@ const RoutineMonitoring = () => {
                                                     onChange={handleChange}
                                                     onBlur={handleBlur}
                                                     error={touched.awc && !!errors.awc}
-                                                    helperText={touched.awc && errors.awc}
+                                                    helperText={surveyText(touched.awc && errors.awc)}
                                                 />
                                             </Grid>
                                             <Grid item xs={12} sm={7} className={
@@ -1426,7 +1421,7 @@ const RoutineMonitoring = () => {
                                                     }}
                                                     onBlur={handleBlur}
                                                     error={touched.fieldMonitorName && !!errors.fieldMonitorName}
-                                                    helperText={touched.fieldMonitorName && errors.fieldMonitorName}
+                                                    helperText={surveyText(touched.fieldMonitorName && errors.fieldMonitorName)}
                                                 />
                                             </Grid>
                                             <Grid item xs={12} sm={7} className={
@@ -1446,7 +1441,7 @@ const RoutineMonitoring = () => {
                                                     onBlur={handleBlur}
                                                     fullWidth={false}
                                                     error={touched.dateVisit && !!errors.dateVisit}
-                                                    helperText={touched.dateVisit && errors.dateVisit}
+                                                    helperText={surveyText(touched.dateVisit && errors.dateVisit)}
                                                 />
                                             </Grid>
 
@@ -1458,7 +1453,7 @@ const RoutineMonitoring = () => {
                                                         touched.location && !!errors.location ? styles.invalid : ''
                                                     }>
                                                     <label className={styles.label} htmlFor="location">
-                                                        {t('geoCoordinatesLocation')} <span style={{color: '#666', fontSize: '0.9em'}}>(Optional - will use coordinates if available)</span>
+                                                        {t('geoCoordinatesLocation')} <span style={{color: '#666', fontSize: '0.9em'}}>{surveyText("(Optional - will use coordinates if available)")}</span>
                                                     </label>
                                                     <TextField
                                                         size="small"
@@ -1470,7 +1465,7 @@ const RoutineMonitoring = () => {
                                                         onChange={handleChange}
                                                         onBlur={handleBlur}
                                                         error={touched.location && !!errors.location}
-                                                        helperText={touched.location && errors.location}
+                                                        helperText={surveyText(touched.location && errors.location)}
                                                         InputProps={{
                                                             readOnly: true,
                                                         }}
@@ -1481,7 +1476,7 @@ const RoutineMonitoring = () => {
                                             {isOnline && (
                                                 <Grid item xs={12}>
                                                     <label className={styles.label} htmlFor="mapLocation">
-                                                        {t('selectLocation') || 'Auto Location Capture'} <span style={{color: '#666', fontSize: '0.9em'}}>(Optional - fallback coordinates will be used if unavailable)</span>
+                                                        {t('selectLocation') || 'Auto Location Capture'} <span style={{color: '#666', fontSize: '0.9em'}}>{surveyText("(Optional - fallback coordinates will be used if unavailable)")}</span>
                                                     </label>
                                                     <MapComponent
                                                         surveyPosition={coordinates}
@@ -1507,18 +1502,16 @@ const RoutineMonitoring = () => {
                                         boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
                                     }}>
                                         <Typography variant="body2" sx={{ fontWeight: 'bold', color: coordinates.lat !== 0 && coordinates.lng !== 0 ? '#2e7d32' : '#f57c00', mb: 1 }}>
-                                            {coordinates.lat !== 0 && coordinates.lng !== 0 ? '✅ Location Captured Successfully' : '📍 Using Fallback Coordinates'}
+                                            {coordinates.lat !== 0 && coordinates.lng !== 0 ? surveyText('✅ Location Captured Successfully') : surveyText('📍 Using Fallback Coordinates')}
                                         </Typography>
                                         <Typography variant="body2" sx={{ color: coordinates.lat !== 0 && coordinates.lng !== 0 ? '#2e7d32' : '#f57c00' }}>
-                                            <strong>Latitude:</strong> {coordinates.lat}
+                                            <strong>{surveyText("Latitude:")}</strong> {coordinates.lat}
                                         </Typography>
                                         <Typography variant="body2" sx={{ color: coordinates.lat !== 0 && coordinates.lng !== 0 ? '#2e7d32' : '#f57c00' }}>
-                                            <strong>Longitude:</strong> {coordinates.lng}
+                                            <strong>{surveyText("Longitude:")}</strong> {coordinates.lng}
                                         </Typography>
                                         {coordinates.lat === 0 && coordinates.lng === 0 && (
-                                            <Typography variant="body2" sx={{ color: '#f57c00', mt: 1, fontSize: '0.85em' }}>
-                                                Location services unavailable. Form can still be submitted with fallback coordinates.
-                                            </Typography>
+                                            <Typography variant="body2" sx={{ color: '#f57c00', mt: 1, fontSize: '0.85em' }}>{surveyText("Location services unavailable. Form can still be submitted with fallback coordinates.")} </Typography>
                                         )}
                                     </Box>
                                 )}
@@ -1574,9 +1567,7 @@ const RoutineMonitoring = () => {
                                                             />
                                                             {activity.key === 'Household/caregiver interaction' && values.activityToObserve === activity.key && (
                                                                 <Box sx={{ ml: 4, mt: 1, mb: 2, p: 2, backgroundColor: '#f5f5f5', borderRadius: 1 }}>
-                                                                    <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>
-                                                                        Select one section to fill:
-                                                                    </Typography>
+                                                                    <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>{surveyText("Select one section to fill:")} </Typography>
                                                                     <RadioGroup
                                                                         name="householdSection"
                                                                         value={values.householdSection || ''}
@@ -1594,10 +1585,10 @@ const RoutineMonitoring = () => {
                                                                         }}
                                                                     >
                                                                         {[
-                                                                            { key: 'section8', label: 'Section 8: CMAM Child Services' },
-                                                                            { key: 'section9', label: 'Section 9: Infant 0-6 Months' },
-                                                                            { key: 'section10', label: 'Section 10: Child 6-8 Months' },
-                                                                            { key: 'section11', label: 'Section 11: Child 9-23 Months' }
+                                                                            { key: 'section8', label: surveyText("Section 8: CMAM Child Services") },
+                                                                            { key: 'section9', label: surveyText("Section 9: Infant 0-6 Months") },
+                                                                            { key: 'section10', label: surveyText("Section 10: Child 6-8 Months") },
+                                                                            { key: 'section11', label: surveyText("Section 11: Child 9-23 Months") }
                                                                         ].map((section) => (
                                                                             <FormControlLabel
                                                                                 key={section.key}
@@ -1618,7 +1609,7 @@ const RoutineMonitoring = () => {
                                                     ))}
                                                 </RadioGroup>
                                                 {touched.activityToObserve && errors.activityToObserve ? (
-                                                    <div className={styles.error}>{errors.activityToObserve}</div>
+                                                    <div className={styles.error}>{surveyText(errors.activityToObserve)}</div>
                                                 ) : null}
                                             </Grid>
                                             {/* Location field*/}
@@ -1704,7 +1695,7 @@ const RoutineMonitoring = () => {
                                                 sx={{ minWidth: '200px', py: 1.5 }}
                                             >
                                                 {loadingStatus ? 
-                                                    (isRetrying ? `Retrying (${retryCount}/3)...` : 'Submitting...') : 
+                                                    (isRetrying ? surveyText("Retrying ({{part1}}/3)...", { part1: retryCount }) : surveyText('Submitting...')) :
                                                     t('submitForm')
                                                 }
                                             </Button>
@@ -1719,9 +1710,7 @@ const RoutineMonitoring = () => {
                                                     disabled={loadingStatus || submitted}
                                                     size="large"
                                                     sx={{ minWidth: '200px', py: 1.5 }}
-                                                >
-                                                    Retry
-                                                </Button>
+                                                >{surveyText("Retry")} </Button>
                                             )}
                                             {showSaveOfflineOption && (
                                                 <Button
@@ -1733,16 +1722,12 @@ const RoutineMonitoring = () => {
                                                     disabled={loadingStatus || submitted}
                                                     size="large"
                                                     sx={{ minWidth: '200px', py: 1.5 }}
-                                                >
-                                                    Save Offline
-                                                </Button>
+                                                >{surveyText("Save Offline")} </Button>
                                             )}
                                             </Box>
                                             {submitProblems.length > 0 && (
                                                 <Alert severity="error" sx={{ width: '100%', maxWidth: 720 }}>
-                                                    <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                                                        Please correct these answers (your other answers are kept):
-                                                    </Typography>
+                                                    <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>{surveyText("Please correct these answers (your other answers are kept):")} </Typography>
                                                     <Box component="ul" sx={{ m: 0, pl: 2 }}>
                                                         {submitProblems.map((p, i) => (
                                                             <li key={`${p.path}-${i}`}>

@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React from 'react';
 import {
   TextField,
@@ -184,7 +185,7 @@ const SectionFieldRenderer = ({
             onChange={(e) => onChange(e.target.value)}
             disabled={!isEditMode}
             error={!!error}
-            helperText={error || 'Invalid field configuration'}
+            helperText={surveyText(error) || surveyText('Invalid field configuration')}
           />
         );
       }
@@ -238,7 +239,7 @@ const SectionFieldRenderer = ({
                     disabled={!isEditMode}
                   />
                 }
-                label={`${token} (saved answer)`}
+                label={surveyText("{{part1}} (saved answer)", { part1: token })}
               />
             ))}
           </FormGroup>
@@ -252,7 +253,7 @@ const SectionFieldRenderer = ({
               value={parsed.otherText}
               onChange={(e) => write({ otherSelected: true, otherText: e.target.value })}
               error={!!otherLengthError}
-              helperText={otherLengthError || (otherMax != null ? `${textLength(parsed.otherText.trim())}/${otherMax}` : undefined)}
+              helperText={surveyText(otherLengthError) || (otherMax != null ? `${textLength(parsed.otherText.trim())}/${otherMax}` : undefined)}
               sx={{ mt: 1 }}
             />
           )}
@@ -263,7 +264,7 @@ const SectionFieldRenderer = ({
           )}
           {error && (
             <Typography variant="caption" color="error" sx={{ mt: 0.5, display: 'block' }}>
-              {error}
+              {surveyText(error)}
             </Typography>
           )}
         </Box>
@@ -370,7 +371,7 @@ const SectionFieldRenderer = ({
                 key={option.value}
                 value={option.value}
                 control={<Radio disabled={!isEditMode} />}
-                label={option.label}
+                label={surveyText(option.label)}
               />
             ))}
           </RadioGroup>
@@ -383,7 +384,7 @@ const SectionFieldRenderer = ({
               value={single.otherText}
               onChange={(e) => onChange(serializeSingleChoice(otherOption, e.target.value, otherOption))}
               error={!!otherLengthError}
-              helperText={otherLengthError || (otherMax != null ? `${textLength(single.otherText.trim())}/${otherMax}` : undefined)}
+              helperText={surveyText(otherLengthError) || (otherMax != null ? `${textLength(single.otherText.trim())}/${otherMax}` : undefined)}
               sx={{ mt: 1 }}
             />
           )}
@@ -394,7 +395,7 @@ const SectionFieldRenderer = ({
           )}
           {error && (
             <Typography variant="caption" color="error" sx={{ mt: 0.5, display: 'block' }}>
-              {error}
+              {surveyText(error)}
             </Typography>
           )}
         </Box>
@@ -415,13 +416,13 @@ const SectionFieldRenderer = ({
             <MenuItem value="">{t('selectOption') || 'Select Option'}</MenuItem>
             {equipmentOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
-                {option.label}
+                {surveyText(option.label)}
               </MenuItem>
             ))}
           </Select>
           {error && (
             <Typography variant="caption" color="error" sx={{ mt: 0.5 }}>
-              {error}
+              {surveyText(error)}
             </Typography>
           )}
         </FormControl>
@@ -459,13 +460,13 @@ const SectionFieldRenderer = ({
             <MenuItem value="">{t('selectOption') || 'Select Option'}</MenuItem>
             {medicineOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
-                {option.label}
+                {surveyText(option.label)}
               </MenuItem>
             ))}
           </Select>
           {error && (
             <Typography variant="caption" color="error" sx={{ mt: 0.5 }}>
-              {error}
+              {surveyText(error)}
             </Typography>
           )}
         </FormControl>
@@ -489,7 +490,7 @@ const SectionFieldRenderer = ({
               key={option.value}
               value={option.value}
               control={<Radio disabled={!isEditMode} />}
-              label={option.label}
+              label={surveyText(option.label)}
             />
           ))}
         </RadioGroup>
@@ -508,7 +509,7 @@ const SectionFieldRenderer = ({
         multiline={typeof value === 'string' && value.length > 100}
         rows={typeof value === 'string' && value.length > 100 ? 3 : 1}
         error={!!error || !!limitError}
-        helperText={error || limitError}
+        helperText={surveyText(error) || limitError}
       />
     );
   };

@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React from 'react';
 import {
   Alert,
@@ -82,21 +83,16 @@ const WhatsAppContact = ({
               bgcolor: 'rgba(255,255,255,0.2)',
               '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }
             }}
-          >
-            Contact Support
-          </Button>
+          >{surveyText("Contact Support")} </Button>
         }
       >
         <Box>
           <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
             {errorMessage}
           </Typography>
-          <Typography variant="body2" sx={{ mt: 1 }}>
-            Need help? Contact us on WhatsApp: {formattedNumber}
+          <Typography variant="body2" sx={{ mt: 1 }}>{surveyText("Need help? Contact us on WhatsApp:")} {formattedNumber}
           </Typography>
-          <Typography variant="body2" sx={{ mt: 0.5, fontSize: '0.875rem', opacity: 0.8 }}>
-            (Click Contact Support to send pre-formatted error report)
-          </Typography>
+          <Typography variant="body2" sx={{ mt: 0.5, fontSize: '0.875rem', opacity: 0.8 }}>{surveyText("(Click Contact Support to send pre-formatted error report)")} </Typography>
         </Box>
       </Alert>
     );
@@ -122,9 +118,7 @@ const WhatsAppContact = ({
         justifyContent: 'space-between',
         alignItems: 'center'
       }}>
-        <Typography variant="h6" component="div">
-          ❌ Submission Failed
-        </Typography>
+        <Typography variant="h6" component="div">{surveyText("❌ Submission Failed")} </Typography>
         <IconButton 
           onClick={onClose}
           size="small"
@@ -142,9 +136,7 @@ const WhatsAppContact = ({
         </Alert>
 
         <Box sx={{ textAlign: 'center', mb: 3 }}>
-          <Typography variant="h6" sx={{ mb: 2, color: 'primary.main' }}>
-            Need Help? Contact Support
-          </Typography>
+          <Typography variant="h6" sx={{ mb: 2, color: 'primary.main' }}>{surveyText("Need Help? Contact Support")} </Typography>
           
           <Box sx={{ 
             display: 'flex', 
@@ -165,9 +157,7 @@ const WhatsAppContact = ({
                 px: 3,
                 py: 1.5
               }}
-            >
-              Open WhatsApp
-            </Button>
+            >{surveyText("Open WhatsApp")} </Button>
             
             <Box sx={{ 
               display: 'flex', 
@@ -185,7 +175,7 @@ const WhatsAppContact = ({
               <IconButton 
                 size="small" 
                 onClick={handleCopyNumber}
-                title="Copy number"
+                title={surveyText("Copy number")}
                 sx={{ color: 'primary.main' }}
               >
                 <ContentCopy fontSize="small" />
@@ -196,24 +186,16 @@ const WhatsAppContact = ({
 
         <Alert severity="info" sx={{ mb: 2 }}>
           <Typography variant="body2">
-            📱 <strong>To report this issue:</strong>
+            📱 <strong>{surveyText("To report this issue:")}</strong>
           </Typography>
-          <Typography variant="body2" sx={{ mt: 1 }}>
-            1. Click "Open WhatsApp" above to send a pre-formatted error report
-          </Typography>
-          <Typography variant="body2">
-            2. The message will include error details and form data automatically
-          </Typography>
-          <Typography variant="body2">
-            3. You can add any additional context before sending
-          </Typography>
+          <Typography variant="body2" sx={{ mt: 1 }}>{surveyText("1. Click \"Open WhatsApp\" above to send a pre-formatted error report")} </Typography>
+          <Typography variant="body2">{surveyText("2. The message will include error details and form data automatically")} </Typography>
+          <Typography variant="body2">{surveyText("3. You can add any additional context before sending")} </Typography>
         </Alert>
       </DialogContent>
       
       <DialogActions sx={{ bgcolor: 'background.paper', pt: 2 }}>
-        <Button onClick={onClose} color="primary" variant="outlined">
-          Close
-        </Button>
+        <Button onClick={onClose} color="primary" variant="outlined">{surveyText("Close")} </Button>
         <Button 
           onClick={handleWhatsAppClick} 
           color="success" 
@@ -223,9 +205,7 @@ const WhatsAppContact = ({
             bgcolor: '#25D366',
             '&:hover': { bgcolor: '#128C7E' }
           }}
-        >
-          Contact Support
-        </Button>
+        >{surveyText("Contact Support")} </Button>
       </DialogActions>
     </Dialog>
   );

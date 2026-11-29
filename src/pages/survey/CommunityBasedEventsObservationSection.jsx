@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React from 'react'
 import styles from "./survey.module.css";
 import {
@@ -190,7 +191,7 @@ const CommunityBasedEventsObservationSection = React.forwardRef((props, ref) => 
                             {t('section51CBETheme')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="themeOfCbe"
+                            aria-label={surveyText("themeOfCbe")}
                             name="themeOfCbe"
                             value={themeOfCbe}
                             onChange={(e) => setThemeOfCbe(e.target.value)}
@@ -338,7 +339,7 @@ const CommunityBasedEventsObservationSection = React.forwardRef((props, ref) => 
                             {t('section54GroupCounselling')} <span className={styles.requiredStar}>*</span>
                         </label>
                         <RadioGroup
-                            aria-label="groupCounsellingConducted"
+                            aria-label={surveyText("groupCounsellingConducted")}
                             name="groupCounsellingConducted"
                             value={groupCounsellingConducted}
                             onChange={(e) => setGroupCounsellingConducted(e.target.value)}

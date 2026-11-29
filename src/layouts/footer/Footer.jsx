@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Modal, Button } from "antd";
 import { Link } from "react-router-dom";
@@ -58,6 +59,7 @@ const TEAM_MEMBERS = [
 ];
 
 export default function Footer() {
+  const { t } = useTranslation("surveyUI");
   const [teamOpen, setTeamOpen] = useState(false);
 
   return (
@@ -104,7 +106,7 @@ export default function Footer() {
             textDecoration: "none",
           }}
         >
-          <span style={{ fontWeight: 600, fontSize: 13 }}>Powered by</span>
+          <span style={{ fontWeight: 600, fontSize: 13 }}>{t("Powered by", { defaultValue: "Powered by" })}</span>
           <img
             src={divaLogo}
             alt="DIVA"
@@ -123,7 +125,7 @@ export default function Footer() {
               textDecoration: "none",
             }}
           >
-            Privacy Policy
+            {t("Privacy Policy", { defaultValue: "Privacy Policy" })}
           </Link>
           <Button
             type="text"
@@ -138,7 +140,7 @@ export default function Footer() {
               height: "auto",
             }}
           >
-            Team
+            {t("Team", { defaultValue: "Team" })}
           </Button>
           <ServerHealthIndicator />
         </div>

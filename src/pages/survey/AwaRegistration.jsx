@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from "react-router-dom";
 import styles from "./survey.module.css";
@@ -303,7 +304,7 @@ const AwaRegistration = React.forwardRef((props, ref) => {
 
                     <Grid item xs={12} sm={4}>
                         <label className={styles.label} htmlFor="samChildrenTotal" style={{ opacity: 0.7 }}>
-                            {t('totalChildren')} <span style={{ color: '#888', fontWeight: 'normal', fontSize: '0.95em' }}>(auto-calculated)</span>
+                            {t('totalChildren')} <span style={{ color: '#888', fontWeight: 'normal', fontSize: '0.95em' }}>{surveyText("(auto-calculated)")}</span>
                         </label>
                         <TextField
                             size="small"
@@ -380,7 +381,7 @@ const AwaRegistration = React.forwardRef((props, ref) => {
 
                     <Grid item xs={12} sm={4}>
                         <label className={styles.label} htmlFor="cmamChildrenTotal" style={{ opacity: 0.7 }}>
-                            {t('totalChildren')} <span style={{ color: '#888', fontWeight: 'normal', fontSize: '0.95em' }}>(auto-calculated)</span>
+                            {t('totalChildren')} <span style={{ color: '#888', fontWeight: 'normal', fontSize: '0.95em' }}>{surveyText("(auto-calculated)")}</span>
                         </label>
                         <TextField
                             size="small"

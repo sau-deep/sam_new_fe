@@ -1,3 +1,5 @@
+import { surveyText } from "utils/surveyText";
+import FormLanguageSelect from "../../components/survey/FormLanguageSelect";
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./survey.module.css";
@@ -178,7 +180,7 @@ const HouseHold = () => {
       console.log("📡 Connection lost");
       setShowSnackBar(true);
       setSnackBarMessage({
-        text: "Connection lost. Form data will be preserved locally.",
+        text: surveyText("Connection lost. Form data will be preserved locally."),
         type: "warning",
       });
       lastNotificationTime.current = now;
@@ -187,7 +189,7 @@ const HouseHold = () => {
       console.log("📡 Connection restored");
       setShowSnackBar(true);
       setSnackBarMessage({
-        text: "Connection restored. You can now submit your form.",
+        text: surveyText("Connection restored. You can now submit your form."),
         type: "success",
       });
       lastNotificationTime.current = now;
@@ -216,6 +218,7 @@ const HouseHold = () => {
       // Map language codes to speech synthesis language codes
       const langMap = {
         'en': 'en-US',
+        'bn': 'bn-IN',
         'hi': 'hi-IN',
         'odi': 'or-IN',
         'tel': 'te-IN'
@@ -295,7 +298,7 @@ const HouseHold = () => {
     if (step === 2 && !villagesAvailable) {
       setShowSnackBar(true);
       setSnackBarMessage({
-        text: "No villages available for the selected block. Please select another block.",
+        text: surveyText("No villages available for the selected block. Please select another block."),
         type: "error",
       });
       return; // Prevent proceeding to next step
@@ -353,15 +356,15 @@ const HouseHold = () => {
         setHasValidCoordinates(!locationData.fallback);
         
         if (locationData.fallback) {
-          setLocationError('Location unavailable. Enable device location and retry.');
+          setLocationError(surveyText("Location unavailable. Enable device location and retry."));
         } else if (locationData.cached) {
-          setLocationError('Using cached location data');
+          setLocationError(surveyText("Using cached location data"));
         } else {
           setLocationError('');
         }
       } catch (error) {
         setLocationStatus('error');
-        setLocationError('Error getting location');
+        setLocationError(surveyText("Error getting location"));
         setCoordinates({ lat: 0, lng: 0 });
         setHasValidCoordinates(false);
       }
@@ -396,15 +399,15 @@ const HouseHold = () => {
       setHasValidCoordinates(!locationData.fallback);
       
       if (locationData.fallback) {
-        setLocationError('Location unavailable. Enable device location and retry.');
+        setLocationError(surveyText("Location unavailable. Enable device location and retry."));
       } else if (locationData.cached) {
-        setLocationError('Using cached location data');
+        setLocationError(surveyText("Using cached location data"));
       } else {
         setLocationError('');
       }
     } catch (error) {
       setLocationStatus('error');
-      setLocationError('Error getting location');
+      setLocationError(surveyText("Error getting location"));
       setCoordinates({ lat: 0, lng: 0 });
       setHasValidCoordinates(false);
     }
@@ -424,15 +427,15 @@ const HouseHold = () => {
       setHasValidCoordinates(!locationData.fallback);
       
       if (locationData.fallback) {
-        setLocationError('Location unavailable. Enable device location and retry.');
+        setLocationError(surveyText("Location unavailable. Enable device location and retry."));
       } else if (locationData.cached) {
-        setLocationError('Using cached location data');
+        setLocationError(surveyText("Using cached location data"));
       } else {
         setLocationError('');
       }
     } catch (error) {
       setLocationStatus('error');
-      setLocationError('Error getting location');
+      setLocationError(surveyText("Error getting location"));
       setCoordinates({ lat: 0, lng: 0 });
       setHasValidCoordinates(false);
     } finally {
@@ -481,17 +484,15 @@ const HouseHold = () => {
         icon={getStatusIcon()}
         action={
           (locationStatus === 'denied' || locationStatus === 'error') && (
-            <Button color="inherit" size="small" onClick={retryLocationCapture}>
-              Retry
-            </Button>
+            <Button color="inherit" size="small" onClick={retryLocationCapture}>{surveyText("Retry")} </Button>
           )
         }
         sx={{ mb: 2 }}
       >
         <Typography variant="body2">
-          {getStatusMessage()}
+          {surveyText(getStatusMessage())}
           {locationError && (
-            <><br /><strong>Error:</strong> {locationError}</>
+            <><br /><strong>{surveyText("Error:")}</strong> {surveyText(locationError)}</>
           )}
         </Typography>
       </Alert>
@@ -542,7 +543,7 @@ const HouseHold = () => {
     const { fields, unmatched } = mapRequestErrors(validateHouseholdRequest(request), householdFieldForKey, values);
     const errors = { ...fields, ...yupErrors };
     if (Object.keys(errors).length > 0) {
-      showFormErrors(errors, `Please correct the highlighted fields. ${errorSummary(errors)}`);
+      showFormErrors(errors, surveyText("Please correct the highlighted fields. {{part1}}", { part1: errorSummary(errors) }));
       return null;
     }
     if (Object.keys(unmatched).length > 0) {
@@ -579,7 +580,7 @@ const HouseHold = () => {
       setLoadingStatus(false);
       setSubmitButtonDisabled(false);
       setShowSnackBar(true);
-      setSnackBarMessage({ text: "Could not save the survey on this device. Your answers are still here - please try again.", type: "error" });
+      setSnackBarMessage({ text: surveyText("Could not save the survey on this device. Your answers are still here - please try again."), type: "error" });
       return false;
     }
     setLoadingStatus(false);
@@ -590,7 +591,7 @@ const HouseHold = () => {
     formikRef.current?.resetForm();
     setShowSnackBar(true);
     setSnackBarMessage({
-      text: "Form saved offline successfully with location coordinates.",
+      text: surveyText("Form saved offline successfully with location coordinates."),
       type: "warning",
     });
     setTimeout(() => {
@@ -626,7 +627,7 @@ const HouseHold = () => {
       preparedRef.current = null;
       setShowSnackBar(true);
       setSnackBarMessage({
-        text: "Form submitted successfully!",
+        text: surveyText("Form submitted successfully!"),
         type: "success",
       });
       setHasUnsavedChanges(false);
@@ -647,7 +648,7 @@ const HouseHold = () => {
     if (result.status === 'invalid') {
       // C1: show the server's message, mark the fields it names, keep every answer.
       const { fields } = mapRequestErrors(result.fieldErrors, householdFieldForKey, formikRef.current?.values || {});
-      showFormErrors(fields, `Submission failed: ${result.message}`);
+      showFormErrors(fields, surveyText("Submission failed: {{part1}}", { part1: result.message }));
       return;
     }
     // Network / server problem: offer Retry and Save Offline with the same request.
@@ -779,9 +780,9 @@ const HouseHold = () => {
         sx={{ mb: 2 }}
       >
         <Typography variant="body2">
-          {getStatusMessage()}
+          {surveyText(getStatusMessage())}
           {locationError && (
-            <><br /><strong>Error:</strong> {locationError}</>
+            <><br /><strong>{surveyText("Error:")}</strong> {surveyText(locationError)}</>
           )}
         </Typography>
       </Alert>
@@ -791,7 +792,7 @@ const HouseHold = () => {
   return (
     <>
       <SnackBar
-        message={snackBarMessage.text}
+        message={surveyText(snackBarMessage.text)}
         open={showSnackBar}
         handleClose={handleCloseSnackBar}
         type={snackBarMessage.type}
@@ -867,7 +868,7 @@ const HouseHold = () => {
                     background: 'rgba(30, 60, 114, 0.2)'
                   }
                 }}
-                aria-label="Go back"
+                aria-label={surveyText("Go back")}
               >
                 <ArrowBack sx={{ color: '#1e3c72' }} />
               </IconButton>
@@ -878,11 +879,9 @@ const HouseHold = () => {
               </Box>
               <Box>
                 <Typography variant="h3" className={styles.heading}>
-                  Household Survey
+                  {t('household')}
                 </Typography>
-                <Typography className={styles.sectionSubtitle}>
-                  Comprehensive household data collection form
-                </Typography>
+                <Typography className={styles.sectionSubtitle}>{surveyText("Comprehensive household data collection form")} </Typography>
               </Box>
             </Box>
 
@@ -897,13 +896,14 @@ const HouseHold = () => {
             >
               <Box className={`${styles.progressStep} ${step >= 1 ? 'active' : 'pending'}`}>
                 <Typography variant="body2">1</Typography>
-                <Typography variant="body2">Consent</Typography>
+                <Typography variant="body2">{surveyText("Consent")}</Typography>
               </Box>
               <Box className={`${styles.progressStep} ${step >= 2 ? 'active' : 'pending'}`}>
                 <Typography variant="body2">2</Typography>
-                <Typography variant="body2">Household Details</Typography>
+                <Typography variant="body2">{surveyText("Household Details")}</Typography>
               </Box>
             </Box>
+            <FormLanguageSelect />
             <Formik
               initialValues={initialValues}
               validationSchema={step === 1 ? step1ValidationSchema : step2ValidationSchema}
@@ -930,9 +930,7 @@ const HouseHold = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('consentSheetInvestigatorCopy')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Participant consent and basic information
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Participant consent and basic information")} </Typography>
                           </Box>
                         </Box>
                         <Grid container rowSpacing={2} sx={{
@@ -961,12 +959,12 @@ const HouseHold = () => {
                               }}
                               onBlur={handleBlur}
                               error={touched.nameParticipant && !!errors.nameParticipant}
-                              helperText={touched.nameParticipant && errors.nameParticipant}
+                              helperText={surveyText(touched.nameParticipant && errors.nameParticipant)}
                             />
                             {touched.nameParticipant && errors.nameParticipant && (
                               <Box className={styles.errorMessage}>
                                 <Typography variant="body2" className={styles.errorIcon}>⚠️</Typography>
-                                <Typography variant="body2">{errors.nameParticipant}</Typography>
+                                <Typography variant="body2">{surveyText(errors.nameParticipant)}</Typography>
                               </Box>
                             )}
                           </Grid>
@@ -1005,7 +1003,7 @@ const HouseHold = () => {
                             {touched.verbalConsent && errors.verbalConsent && (
                               <Box className={styles.errorMessage}>
                                 <Typography variant="body2" className={styles.errorIcon}>⚠️</Typography>
-                                <Typography variant="body2">{errors.verbalConsent}</Typography>
+                                <Typography variant="body2">{surveyText(errors.verbalConsent)}</Typography>
                               </Box>
                             )}
                           </Grid>
@@ -1025,13 +1023,13 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                               fullWidth={false}
                               error={touched.date && !!errors.date}
-                              helperText={touched.date && errors.date}
+                              helperText={surveyText(touched.date && errors.date)}
                               inputProps={{ max: today }}
                             />
                             {touched.date && errors.date && (
                               <Box className={styles.errorMessage}>
                                 <Typography variant="body2" className={styles.errorIcon}>⚠️</Typography>
-                                <Typography variant="body2">{errors.date}</Typography>
+                                <Typography variant="body2">{surveyText(errors.date)}</Typography>
                               </Box>
                             )}
                           </Grid>
@@ -1049,12 +1047,12 @@ const HouseHold = () => {
                               onChange={handleChange}
                               onBlur={handleBlur}
                               error={touched.time && !!errors.time}
-                              helperText={touched.time && errors.time}
+                              helperText={surveyText(touched.time && errors.time)}
                             />
                             {touched.time && errors.time && (
                               <Box className={styles.errorMessage}>
                                 <Typography variant="body2" className={styles.errorIcon}>⚠️</Typography>
-                                <Typography variant="body2">{errors.time}</Typography>
+                                <Typography variant="body2">{surveyText(errors.time)}</Typography>
                               </Box>
                             )}
                           </Grid>
@@ -1068,9 +1066,7 @@ const HouseHold = () => {
                                 >
                                   {speakSound ? <StopCircleIcon /> : <VolumeUpIcon />}
                                 </IconButton>
-                                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                  यह नोट प्रतिभागी को पढ़कर सुनायें (This note can be read out loud)
-                                </Typography>
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>{surveyText("यह नोट प्रतिभागी को पढ़कर सुनायें (This note can be read out loud)")} </Typography>
                               </Box>
                               <Typography className={styles.formNoteText}>
                                 {t('formNote')}
@@ -1108,9 +1104,7 @@ const HouseHold = () => {
                             <Typography className={styles.sectionTitle}>
                               {t('houseListingChecklist')}
                             </Typography>
-                            <Typography className={styles.sectionSubtitle}>
-                              Household details and location information
-                            </Typography>
+                            <Typography className={styles.sectionSubtitle}>{surveyText("Household details and location information")} </Typography>
                           </Box>
                         </Box>
                         
@@ -1123,9 +1117,7 @@ const HouseHold = () => {
                             mb: 2
                           }}>
                             <LocationOnIcon sx={{ mr: 1 }} />
-                            <Typography variant="body2">
-                              Automatically capturing your location...
-                            </Typography>
+                            <Typography variant="body2">{surveyText("Automatically capturing your location...")} </Typography>
                           </Box>
                         )}
                         
@@ -1138,9 +1130,7 @@ const HouseHold = () => {
                             mb: 2
                           }}>
                             <LocationOffIcon sx={{ mr: 1 }} />
-                            <Typography variant="body2">
-                              Location capture failed. Enable device location and retry.
-                            </Typography>
+                            <Typography variant="body2">{surveyText("Location capture failed. Enable device location and retry.")} </Typography>
                           </Box>
                         )}
                         
@@ -1153,8 +1143,7 @@ const HouseHold = () => {
                             mb: 2
                           }}>
                             <LocationOnIcon sx={{ mr: 1 }} />
-                            <Typography variant="body2">
-                              Location captured successfully: {coordinates.lat}, {coordinates.lng}
+                            <Typography variant="body2">{surveyText("Location captured successfully:")} {coordinates.lat}, {coordinates.lng}
                             </Typography>
                           </Box>
                         )}
@@ -1192,7 +1181,7 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                               error={touched.state && !!errors.state}
                             >
-                              <MenuItem value={null} disabled>Select State</MenuItem>
+                              <MenuItem value={null} disabled>{surveyText("Select State")}</MenuItem>
                               {getStateOptions().map((state, i) => (
                                 <MenuItem key={i} value={state.text}>{state.text}</MenuItem>
                               ))}
@@ -1200,7 +1189,7 @@ const HouseHold = () => {
                             {touched.state && errors.state && (
                               <Box className={styles.errorMessage}>
                                 <Typography variant="body2" className={styles.errorIcon}>⚠️</Typography>
-                                <Typography variant="body2">{errors.state}</Typography>
+                                <Typography variant="body2">{surveyText(errors.state)}</Typography>
                               </Box>
                             )}
                           </Grid>
@@ -1213,7 +1202,7 @@ const HouseHold = () => {
                               className={styles.formInput}
                               name="district"
                               id="district"
-                              placeholder="Select one"
+                              placeholder={surveyText("Select one")}
                               value={values.district}
                               onChange={(e) => {
                                 const { value } = e.target;
@@ -1234,13 +1223,13 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                              error={touched.district && !!errors.district}
                             >
-                              <MenuItem value={null} disabled>Select District</MenuItem>
+                              <MenuItem value={null} disabled>{surveyText("Select District")}</MenuItem>
                               {values.state && address.state_code && getDistrictOptions(address.state_code).map((district, i) => (
                                 <MenuItem key={i} value={district.text}>{district.text}</MenuItem>
                               ))}
                             </Select>
                             {touched.district && errors.district ? (
-                              <div className={styles.error}>{errors.district}</div>
+                              <div className={styles.error}>{surveyText(errors.district)}</div>
                             ) : null}
                           </Grid>
                           <Grid item xs={12} sm={7} className={(touched.block && !!errors.block) ?
@@ -1253,7 +1242,7 @@ const HouseHold = () => {
                               className={styles.formInput}
                               name="block"
                               id="block"
-                              placeholder="Select Block"
+                              placeholder={surveyText("Select Block")}
                               value={values.block}
                               onChange={(e) => {
                                 const { value } = e.target;
@@ -1276,7 +1265,7 @@ const HouseHold = () => {
                                     setVillageValidationError('No villages available for this block. Please select another block.');
                                     setShowSnackBar(true);
                                     setSnackBarMessage({
-                                      text: "No villages available for the selected block. Please select another block.",
+                                      text: surveyText("No villages available for the selected block. Please select another block."),
                                       type: "warning",
                                     });
                                   } else {
@@ -1291,17 +1280,17 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                               error={touched.block && !!errors.block}
                             >
-                              <MenuItem value={null} disabled>Select Block</MenuItem>
+                              <MenuItem value={null} disabled>{surveyText("Select Block")}</MenuItem>
                               {values.state && values.district && address.district_code && getBlockOptions(address.state_code, address.district_code).map((block, i) => (
                                 <MenuItem key={i} value={block.text}>{block.text}</MenuItem>
                               ))}
                             </Select>
                             {touched.block && errors.block ? (
-                              <div className={styles.error}>{errors.block}</div>
+                              <div className={styles.error}>{surveyText(errors.block)}</div>
                             ) : null}
                             {villageValidationError && (
                               <div className={styles.error} style={{ color: '#ff9800', fontWeight: 'bold' }}>
-                                ⚠️ {villageValidationError}
+                                ⚠️ {surveyText(villageValidationError)}
                               </div>
                             )}
                           </Grid>
@@ -1335,14 +1324,14 @@ const HouseHold = () => {
                               error={touched.village && !!errors.village}
                             >
                               <MenuItem value={null} disabled>
-                                {!villagesAvailable ? "No villages available - select another block" : "Select Village"}
+                                {!villagesAvailable ? surveyText("No villages available - select another block") : surveyText("Select Village")}
                               </MenuItem>
                               {values.state && values.district && values.block && address.block_code && villagesAvailable && getVillageOptions(address.state_code, address.district_code, address.block_code).map((village, i) => (
                                 <MenuItem key={i} value={village.text}>{village.text}</MenuItem>
                               ))}
                             </Select>
                             {touched.village && errors.village ? (
-                              <div className={styles.error}>{errors.village}</div>
+                              <div className={styles.error}>{surveyText(errors.village)}</div>
                             ) : null}
                           </Grid>
 
@@ -1376,9 +1365,9 @@ const HouseHold = () => {
                                 InputProps={{
                                   readOnly: true,
                                 }}
-                                placeholder="Select village to see code"
+                                placeholder={surveyText("Select village to see code")}
                                 error={touched.villageCode && !!errors.villageCode}
-                                helperText={touched.villageCode && errors.villageCode}
+                                helperText={surveyText(touched.villageCode && errors.villageCode)}
                               />
                             )}
                           </Grid>
@@ -1406,7 +1395,7 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.clusterNumber && !!errors.clusterNumber}
-                              helperText={touched.clusterNumber && errors.clusterNumber}
+                              helperText={surveyText(touched.clusterNumber && errors.clusterNumber)}
                             />
                           </Grid>
 
@@ -1420,7 +1409,7 @@ const HouseHold = () => {
                               size="small"
                               name="structureCode"
                               id="structureCode"
-                              placeholder="Select one"
+                              placeholder={surveyText("Select one")}
                               className={styles.formInput}
                               value={values.structureCode}
                               onChange={handleChange}
@@ -1431,7 +1420,7 @@ const HouseHold = () => {
                               <MenuItem value='02'>02</MenuItem>
                             </Select>
                             {touched.structureCode && errors.structureCode ? (
-                              <div className={styles.error}>{errors.structureCode}</div>
+                              <div className={styles.error}>{surveyText(errors.structureCode)}</div>
                             ) : null}
                           </Grid>
 
@@ -1457,7 +1446,7 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.householdNumber && !!errors.householdNumber}
-                              helperText={touched.householdNumber && errors.householdNumber}
+                              helperText={surveyText(touched.householdNumber && errors.householdNumber)}
                             />
                           </Grid>
 
@@ -1482,13 +1471,13 @@ const HouseHold = () => {
                                   setFieldValue('mobileNumber', value);
                                 } else {
                                   setShowSnackBar(true);
-                                  setSnackBarMessage({ text: `${PHONE_MESSAGE} (without +91 or a leading 0).`, type: "warning" });
+                                  setSnackBarMessage({ text: surveyText("{{part1}} (without +91 or a leading 0).", { part1: surveyText(PHONE_MESSAGE) }), type: "warning" });
                                 }
                               }}
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.mobileNumber && !!errors.mobileNumber}
-                              helperText={touched.mobileNumber && errors.mobileNumber}
+                              helperText={surveyText(touched.mobileNumber && errors.mobileNumber)}
                             />
                           </Grid>
 
@@ -1513,7 +1502,7 @@ const HouseHold = () => {
                               }}
                               onBlur={handleBlur}
                               error={touched.headOfHousehold && !!errors.headOfHousehold}
-                              helperText={touched.headOfHousehold && errors.headOfHousehold}
+                              helperText={surveyText(touched.headOfHousehold && errors.headOfHousehold)}
                             />
                           </Grid>
 
@@ -1539,7 +1528,7 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.numberOfChildren && !!errors.numberOfChildren}
-                              helperText={touched.numberOfChildren && errors.numberOfChildren}
+                              helperText={surveyText(touched.numberOfChildren && errors.numberOfChildren)}
                             />
                           </Grid>
 
@@ -1565,7 +1554,7 @@ const HouseHold = () => {
                               onBlur={handleBlur}
                               onKeyDown={filterNumberKeyDown} // Prevent non-numeric characters
                               error={touched.childrenStayingHh && !!errors.childrenStayingHh}
-                              helperText={touched.childrenStayingHh && errors.childrenStayingHh}
+                              helperText={surveyText(touched.childrenStayingHh && errors.childrenStayingHh)}
                             />
                           </Grid>
 
@@ -1588,7 +1577,7 @@ const HouseHold = () => {
                               onChange={handleChange}
                               onBlur={handleBlur}
                               error={touched.locationHousehold && !!errors.locationHousehold}
-                              helperText={touched.locationHousehold && errors.locationHousehold}
+                              helperText={surveyText(touched.locationHousehold && errors.locationHousehold)}
                               InputProps={{
                                 readOnly: true,
                               }}
@@ -1631,19 +1620,16 @@ const HouseHold = () => {
                                 marginTop: 2,
                                 boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
                               }}>
-                                <Typography variant="body2" sx={{ fontWeight: 'bold', color: '#2e7d32' }}>
-                                  ✅ Location Captured Successfully:
+                                <Typography variant="body2" sx={{ fontWeight: 'bold', color: '#2e7d32' }}>{surveyText("✅ Location Captured Successfully:")} </Typography>
+                                <Typography variant="body2" sx={{ color: '#2e7d32' }}>
+                                  <strong>{surveyText("Latitude:")}</strong> {coordinates.lat}
                                 </Typography>
                                 <Typography variant="body2" sx={{ color: '#2e7d32' }}>
-                                  <strong>Latitude:</strong> {coordinates.lat}
-                                </Typography>
-                                <Typography variant="body2" sx={{ color: '#2e7d32' }}>
-                                  <strong>Longitude:</strong> {coordinates.lng}
+                                  <strong>{surveyText("Longitude:")}</strong> {coordinates.lng}
                                 </Typography>
                                 {coordinates.accuracy != null && (
                                   <Typography variant="body2" sx={{ color: '#2e7d32' }}>
-                                    <strong>Accuracy:</strong> ±{Math.round(coordinates.accuracy)} meters
-                                  </Typography>
+                                    <strong>{surveyText("Accuracy:")}</strong> ±{Math.round(coordinates.accuracy)} {surveyText("meters")} </Typography>
                                 )}
                               </Box>
                             </Grid>
@@ -1659,9 +1645,7 @@ const HouseHold = () => {
                                 >
                                   {speakSound ? <StopCircleIcon /> : <VolumeUpIcon />}
                                 </IconButton>
-                                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                  यह नोट प्रतिभागी को पढ़कर सुनायें (This note can be read out loud)
-                                </Typography>
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>{surveyText("यह नोट प्रतिभागी को पढ़कर सुनायें (This note can be read out loud)")} </Typography>
                               </Box>
                               <Typography className={styles.formNoteText}>
                                 {t('formNote')}
@@ -1685,10 +1669,10 @@ const HouseHold = () => {
                           type="submit"
                           disabled={isSubmitting || loadingStatus || !hasValidCoordinates || submitButtonDisabled}
                           endIcon={<Check />}
-                          title={!hasValidCoordinates ? "Location coordinates are required before submission" : ""}
+                          title={!hasValidCoordinates ? surveyText("Location coordinates are required before submission") : ""}
                         >
                           {(isSubmitting || loadingStatus) ? 
-                            'Submitting...' : 
+                            surveyText('Submitting...') :
                             !hasValidCoordinates ? t('waitingForLocation') :
                             (isOnline ? t('submit') : t('save'))
                           }
@@ -1698,9 +1682,9 @@ const HouseHold = () => {
                             className={styles.warningButton}
                             onClick={() => handleSaveOfflineClick(values)}
                             disabled={isSubmitting || loadingStatus || !hasValidCoordinates || submitButtonDisabled}
-                            title={!hasValidCoordinates ? "Location coordinates are required even for offline save" : ""}
+                            title={!hasValidCoordinates ? surveyText("Location coordinates are required even for offline save") : ""}
                           >
-                            {!hasValidCoordinates ? t('enableLocation') : 'Save Offline'}
+                            {!hasValidCoordinates ? t('enableLocation') : surveyText('Save Offline')}
                           </Button>
                         )}
                       </Box>

@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import React, { useState } from 'react'
 import styles from "./survey.module.css";
 import {
@@ -216,7 +217,7 @@ const EquipmentAvailabilityAWC = React.forwardRef((props, ref) => {
                         >
                             <MenuItem value="">{t('selectOption')}</MenuItem>
                             {equipmentOptions.map((option) => (
-                                <MenuItem key={option.key} value={option.key}>{option.label}</MenuItem>
+                                <MenuItem key={option.key} value={option.key}>{surveyText(option.label)}</MenuItem>
                             ))}
                         </Select>
                         {shouldShowError('weighingScale') && (
@@ -249,7 +250,7 @@ const EquipmentAvailabilityAWC = React.forwardRef((props, ref) => {
                         >
                             <MenuItem value="">{t('selectOption')}</MenuItem>
                             {equipmentOptions.map((option) => (
-                                <MenuItem key={option.key} value={option.key}>{option.label}</MenuItem>
+                                <MenuItem key={option.key} value={option.key}>{surveyText(option.label)}</MenuItem>
                             ))}
                         </Select>
                         {shouldShowError('salterScale') && (
@@ -282,7 +283,7 @@ const EquipmentAvailabilityAWC = React.forwardRef((props, ref) => {
                         >
                             <MenuItem value="">{t('selectOption')}</MenuItem>
                             {equipmentOptions.map((option) => (
-                                <MenuItem key={option.key} value={option.key}>{option.label}</MenuItem>
+                                <MenuItem key={option.key} value={option.key}>{surveyText(option.label)}</MenuItem>
                             ))}
                         </Select>
                         {shouldShowError('infantometer') && (
@@ -315,7 +316,7 @@ const EquipmentAvailabilityAWC = React.forwardRef((props, ref) => {
                         >
                             <MenuItem value="">{t('selectOption')}</MenuItem>
                             {equipmentOptions.map((option) => (
-                                <MenuItem key={option.key} value={option.key}>{option.label}</MenuItem>
+                                <MenuItem key={option.key} value={option.key}>{surveyText(option.label)}</MenuItem>
                             ))}
                         </Select>
                         {shouldShowError('stadiometer') && (
@@ -347,7 +348,7 @@ const EquipmentAvailabilityAWC = React.forwardRef((props, ref) => {
                                     key={option.key}
                                     value={option.key}
                                     control={<Radio />}
-                                    label={option.label}
+                                    label={surveyText(option.label)}
                                 />
                             ))}
                         </RadioGroup>
@@ -380,7 +381,7 @@ const EquipmentAvailabilityAWC = React.forwardRef((props, ref) => {
                                     key={option.key}
                                     value={option.key}
                                     control={<Radio />}
-                                    label={option.label}
+                                    label={surveyText(option.label)}
                                 />
                             ))}
                         </RadioGroup>
@@ -548,7 +549,7 @@ const EquipmentAvailabilityAWC = React.forwardRef((props, ref) => {
                                         key={option.key}
                                         value={option.key}
                                         control={<Radio />}
-                                        label={option.label}
+                                        label={surveyText(option.label)}
                                     />
                                 ))}
                             </RadioGroup>

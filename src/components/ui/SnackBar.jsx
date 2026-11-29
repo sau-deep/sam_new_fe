@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import * as React from "react";
 import Stack from "@mui/material/Stack";
 import Snackbar from "@mui/material/Snackbar";
@@ -17,7 +18,7 @@ export default function SnackBar({ message, type, open, handleClose }) {
         anchorOrigin={{ vertical: "top", horizontal: "right" }}
       >
         <Alert onClose={handleClose} severity={type} sx={{ width: "100%" }}>
-          {message}
+          {surveyText(message)}
         </Alert>
       </Snackbar>
     </Stack>

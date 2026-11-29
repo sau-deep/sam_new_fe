@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 
+import '../../../i18n';
 import HouseHold from '../HouseHold';
 import apiService from '../../../services/api';
 import { saveOfflineForm } from 'utils/indexDB';
@@ -209,4 +210,22 @@ it('a direct offline save (no online attempt) is queued as offline with a fresh 
   expect(queued.data).toMatchObject({ responseMode: 'offline', date: '2026-11-10', time: '09:45', mobileNumber: '9876543210' });
   await act(async () => { await sleep(3100); });
   expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
+});
+
+it('keeps unsent text and consent when switching to Bengali offline', async () => {
+  mockOnline = false;
+  await step(() => type('nameParticipant', 'SITA'));
+  await step(() => container.querySelector('input[name="verbalConsent"][value="Yes"]').click());
+  const selector = container.querySelector('label select');
+  const changeLanguage = code => {
+    selector.value = code;
+    selector.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  await step(() => changeLanguage('bn'));
+  expect(selector.closest('label').textContent).toContain('ভাষা');
+  expect(localStorage.getItem('i18nextLng')).toBe('bn');
+  expect(container.querySelector('input[name="nameParticipant"]').value).toBe('SITA');
+  expect(container.querySelector('input[name="verbalConsent"][value="Yes"]').checked).toBe(true);
+  await step(() => changeLanguage('en'));
+  expect(container.querySelector('input[name="nameParticipant"]').value).toBe('SITA');
 });
