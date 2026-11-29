@@ -1,0 +1,41 @@
+.sam-app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 12px 24px;
+  background: #002147;
+  color: white;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .sam-app-footer {
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .sam-app-footer > div {
+    flex-basis: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}
+
+.sam-footer-privacy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.sam-footer-institute {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 6px;
+  background: white;
+}

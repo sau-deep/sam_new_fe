@@ -1,9 +1,11 @@
+import "./FooterLayout.css";
 import { surveyText } from "utils/surveyText";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
+import { SafetyCertificateOutlined } from "@ant-design/icons";
 import { Modal, Button } from "antd";
 import { Link } from "react-router-dom";
-import iegLogo from "../../assets/img/IELogo.png";
+import iegLogo from "../../assets/img/Institute-of-Economic-Growth.png";
 import divaLogo from "../../assets/img/DivaLogo.png";
 import { HEALTH_URL, useServerHealth } from "../../utils/networkState";
 
@@ -65,19 +67,10 @@ export default function Footer() {
 
   return (
     <>
-      <footer style={{
-        position: "relative",
-        background: "#002147",
-        display: "flex",
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "12px 24px",
-        color: "white",
-        flexShrink: 0,
-      }}>
+      <footer className="sam-app-footer">
         {/* Left — IEG logo */}
         <a
+          className="sam-footer-institute"
           href="https://iegindia.org/"
           target="_blank"
           rel="noopener noreferrer"
@@ -86,7 +79,7 @@ export default function Footer() {
           <img
             src={iegLogo}
             alt="Institute of Economic Growth"
-            style={{ height: 36, objectFit: "contain", filter: "brightness(0) invert(1)" }}
+            style={{ width: "100%", height: "100%", objectFit: "contain" }}
           />
         </a>
 
@@ -96,10 +89,6 @@ export default function Footer() {
           target="_blank"
           rel="noopener noreferrer"
           style={{
-            position: "absolute",
-            left: "50%",
-            top: "50%",
-            transform: "translate(-50%, -50%)",
             display: "flex",
             alignItems: "center",
             gap: 8,
@@ -118,6 +107,9 @@ export default function Footer() {
         {/* Right — Privacy + Team button + server health light (light at far right) */}
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <Link
+            className="sam-footer-privacy"
+            aria-label={t("Privacy Policy", { defaultValue: "Privacy Policy" })}
+            title={t("Privacy Policy", { defaultValue: "Privacy Policy" })}
             to="/privacy-policy"
             style={{
               color: "rgba(255,255,255,0.85)",
@@ -126,7 +118,7 @@ export default function Footer() {
               textDecoration: "none",
             }}
           >
-            {t("Privacy Policy", { defaultValue: "Privacy Policy" })}
+            <SafetyCertificateOutlined aria-hidden="true" style={{ fontSize: 21 }} />
           </Link>
           <Button
             type="text"

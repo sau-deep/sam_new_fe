@@ -6,7 +6,6 @@ import {
   LogoutOutlined, WifiOutlined, DisconnectOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
-import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -208,7 +207,6 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
     },
     {
       key: "language",
-      icon: <TranslateOutlined style={{ fontSize: 16 }} />,
       label: i18n.t("language"),
       children: LANGUAGES.map(({ code, label }) => ({
         key: `language-${code}`,
@@ -299,7 +297,6 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
           size="small"
           style={{ width: 150 }}
           aria-label={i18n.t("language")}
-          prefix={<TranslateOutlined style={{ fontSize: 16, color: "#6B7280" }} />}
           bordered={false}
         >
           {LANGUAGES.map((lang) => (
