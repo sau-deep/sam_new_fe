@@ -310,7 +310,7 @@ const RoutineMonitoring = () => {
         const checkForDrafts = async () => {
             const draft = await autoSave.loadDraft();
             if (draft && draft.formData) {
-                const confirmRestore = window.confirm(
+                const confirmRestore = draft.recovered || window.confirm(
                     `Found a saved draft from ${new Date(draft.lastModified).toLocaleString()}. Do you want to restore it?`
                 );
                 

@@ -467,26 +467,21 @@ export async function getAllFormDrafts() {
   return [...byKey.values()];
 }
 
-// Draft keys written by builds before stableDraftKey: `<formType>_<Date.now()>_<path>`.
-// No screen can reach them any more, so they are only taking up storage.
-const LEGACY_DRAFT_KEY = /^[a-z]+_\d{12,}_/;
-
-/**
- * Deletes ONLY legacy random-key drafts older than maxAgeMs (the same 7-day rule
- * those builds applied). Drafts under the current stable keys are never removed
- * by age (plan §6) — they are deleted only on submit/queue or when the user
- * declines to restore.
- */
-export async function cleanupOldDrafts(maxAgeMs = 7 * 24 * 60 * 60 * 1000) {
-  try {
-    const cutoff = Date.now() - maxAgeMs;
-    let deleted = 0;
-    for (const d of await getAllFormDrafts()) {
-      if (LEGACY_DRAFT_KEY.test(d.formKey) && (d.lastModified || 0) < cutoff) {
-        await deleteFormDraft(d.formKey);
-        deleted++;
-      }
-    }
-    return deleted;
-  } catch { return 0; }
+// Old clients used a timestamp and route instead of an account-scoped key.
+export async function recoverLegacyDraft(formKey, formType, confirmOwner) {
+  const owner = getCurrentOwnerId();
+  if (!owner || formKey !== stableDraftKey(formType, owner)) return null;
+  const candidates = (await getAllFormDrafts()).filter(draft =>
+    draft.formType === formType && /^[a-z]+_\d{12,}_/.test(draft.formKey) &&
+    (!draft.ownerId || draft.ownerId === owner) && draft.formData
+  ).sort((a, b) => b.lastModified - a.lastModified);
+  for (const draft of candidates) {
+    if (!confirmOwner(draft.lastModified)) continue;
+    if (getCurrentOwnerId() !== owner || await getFormDraft(formKey)) return null;
+    // Keep the source until the account-scoped copy commits, including fallback writes.
+    await saveFormDraft(formKey, formType, draft.formData, draft.coordinates);
+    await deleteFormDraft(draft.formKey);
+    return draft;
+  }
+  return null;
 }

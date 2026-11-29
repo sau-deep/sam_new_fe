@@ -5,8 +5,12 @@ import App from "./App";
 import "./i18n";
 import { register as registerSW } from "./serviceWorkerRegistration";
 
+import { checkWebRelease } from "./checkWebRelease";
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(<React.StrictMode><App /></React.StrictMode>);
+checkWebRelease().then(navigating => {
+  if (!navigating) root.render(<React.StrictMode><App /></React.StrictMode>);
+});
 
 // Register service worker for offline asset caching
 registerSW({

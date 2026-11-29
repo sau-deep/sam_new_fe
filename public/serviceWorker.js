@@ -98,6 +98,18 @@ self.addEventListener('activate', event => {
     const keepPrevious = owned[owned.length - 1];
     await Promise.all(owned.filter(n => n !== keepPrevious).map(n => caches.delete(n)));
     await self.clients.claim();
+    if (keepPrevious && LEGACY_CACHES.includes(keepPrevious)) {
+      // The production cache-first page predates the version checker. Hand over
+      // idle landing pages; a tab with a survey in progress finishes normally.
+      const windows = await self.clients.matchAll({ type: 'window' });
+      // A navigation can wait for activation. Do not hold activation open for it.
+      Promise.allSettled(windows.map(client => {
+        const url = new URL(client.url);
+        if (![BASE + '/', BASE + '/surveys', BASE + '/auth/login'].includes(url.pathname)) return;
+        url.searchParams.set('sam-update', BUILD_ID);
+        return client.navigate(url.href);
+      }));
+    }
   })());
 });
 
@@ -110,6 +122,16 @@ self.addEventListener('fetch', event => {
   if (!request.url.startsWith('http')) return;
   if (url.pathname.includes('.hot-update.')) return;
   if (request.url.includes('chrome-extension')) return;
+
+  if (url.origin === self.location.origin && request.mode === 'navigate' &&
+      url.searchParams.get('sam-update') === BUILD_ID) {
+    event.respondWith(updateScreen());
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname === BASE + '/sam-release.json') {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
 
   // Only this app's own static files. The API runs on another origin (compare
   // origin, not hostname: same host + different port is still the API).
@@ -128,6 +150,26 @@ self.addEventListener('fetch', event => {
     event.respondWith(staleWhileRevalidate(request, event));
   }
 });
+
+// Only entered once the target worker has installed the complete offline shell.
+async function updateScreen() {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (windows.length <= 1) {
+    const obsolete = (await caches.keys()).filter(name => isOwnedCache(name) && name !== CACHE_NAME);
+    await Promise.allSettled(obsolete.map(name => caches.delete(name)));
+  }
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>Updating SAM</title>
+    <style>body{min-height:90vh;display:grid;place-content:center;font:18px system-ui;color:#173553;background:#f4f8fc}</style>
+    <main role="status"><h1>Updating SAM…</h1><p>Opening the latest version.</p></main>
+    <script>
+      const url = new URL(location.href);
+      const build = url.searchParams.get('sam-update');
+      url.searchParams.delete('sam-update');
+      try { sessionStorage.setItem('samUpdateAttempt', build); } catch {}
+      setTimeout(() => location.replace(url.href), 650);
+    </script></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
 
 function withTimeout(promise, ms) {
   return new Promise((resolve, reject) => {

@@ -941,9 +941,9 @@ const BiAnnual = () => {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const draft = await autoSave.loadDraft();
+      const draft = await autoSave.loadDraft(() => !cancelled);
       if (cancelled || !draft || !draft.formData) return;
-      const restore = window.confirm(
+      const restore = draft.recovered || window.confirm(
         `Found a saved draft from ${new Date(draft.lastModified).toLocaleString()}. Do you want to restore it?`
       );
       if (restore) setDraftToRestore(draft);

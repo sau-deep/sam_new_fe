@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
-import { saveFormDraft, getFormDraft, deleteFormDraft, cleanupOldDrafts, getCurrentOwnerId } from 'utils/indexDB';
+import { saveFormDraft, getFormDraft, deleteFormDraft, recoverLegacyDraft, getCurrentOwnerId } from 'utils/indexDB';
 
 // Fields the app fills in by itself (GPS, response mode). Changes to these alone
 // are not "the surveyor entered something".
@@ -184,11 +184,18 @@ export const useFormAutoSave = (
   }, [formValues, coordinates, debouncedSave, saveInterval]);
 
   // Load saved draft on component mount
-  const loadDraft = useCallback(async () => {
+  const loadDraft = useCallback(async (isMounted = () => true) => {
     if (!formKey || !formType || isDraftRestored) return null;
 
     try {
-      const draft = await getFormDraft(formKey);
+      let draft = await getFormDraft(formKey);
+      let recovered = false;
+      if (!draft && isMounted()) {
+        draft = await recoverLegacyDraft(formKey, formType, timestamp => isMounted() && window.confirm(
+          `An older ${formType} draft from ${new Date(timestamp).toLocaleString()} is on this device. Restore it to your account only if it is yours? Cancel keeps it saved.`
+        ));
+        recovered = Boolean(draft);
+      }
       const owner = getCurrentOwnerId();
       if (draft?.ownerId && owner && draft.ownerId !== owner) {
         // Another account's draft: never shown or restored in this session.
@@ -199,6 +206,7 @@ export const useFormAutoSave = (
         setLastSaved(new Date(draft.lastModified));
         lastSavedSnapshot.current = snapshotOf(draft.formData);
         return {
+          recovered,
           formData: draft.formData,
           coordinates: draft.coordinates,
           lastModified: draft.lastModified
@@ -246,12 +254,6 @@ export const useFormAutoSave = (
       return false;
     }
   }, [formKey, formType, formValues, coordinates, isEnabled, debouncedSave, persist]);
-
-  // Only drafts left by older builds under random keys (unreachable from any
-  // screen) are removed after 7 days, as before. Current drafts are never aged out.
-  useEffect(() => {
-    cleanupOldDrafts();
-  }, []);
 
   // Register for flushAllFormDrafts().
   const forceSaveRef = useRef(forceSave);

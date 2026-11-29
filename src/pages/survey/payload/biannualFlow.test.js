@@ -27,7 +27,7 @@ jest.mock('utils/indexDB', () => ({
   saveFormDraft: () => Promise.resolve(true),
   getFormDraft: () => Promise.resolve(mockDraft),
   deleteFormDraft: jest.fn(),
-  cleanupOldDrafts: () => Promise.resolve(0),
+  recoverLegacyDraft: () => Promise.resolve(null),
   getCurrentOwnerId: () => 'tester',
 }));
 jest.mock('utils/networkState', () => ({ __esModule: true, default: () => true }));

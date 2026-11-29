@@ -1,6 +1,6 @@
 import {
   deleteOfflineForm, getOfflineForms, saveOfflineForm, offlineFormOwnership, claimLegacyOfflineForm,
-  ensureClientSubmissionId, stableDraftKey, saveFormDraft, getFormDraft, deleteFormDraft, getAllFormDrafts, cleanupOldDrafts,
+  ensureClientSubmissionId, stableDraftKey, saveFormDraft, getFormDraft, deleteFormDraft, getAllFormDrafts, recoverLegacyDraft,
   markOfflineFormConflict, resendAsNewSubmission,
   deleteOfflineSubmission, findOfflineForm, markOfflineFormRejected, clearOfflineFormRejection,
   recordOfflineFormAttempt, _setIDBTimeouts, _resetIDBStall,
@@ -111,7 +111,6 @@ describe('ownership, ids and drafts (localStorage fallback)', () => {
     expect(key).toBe('biannual__surveyor1');
     await saveFormDraft(key, 'biannual', { name: 'x' });
     localStorage.setItem('samv2_draft_old', JSON.stringify({ formKey: 'old', formType: 'routinemonitoring', formData: {}, lastModified: 1 }));
-    expect(await cleanupOldDrafts()).toBe(0);
     const all = await getAllFormDrafts();
     expect(all.map(d => d.formKey).sort()).toEqual(['biannual__surveyor1', 'old']);
     expect((await getFormDraft(key)).formData).toEqual({ name: 'x' });
@@ -120,17 +119,21 @@ describe('ownership, ids and drafts (localStorage fallback)', () => {
   });
 });
 
-describe('cleanupOldDrafts', () => {
+describe('recoverLegacyDraft', () => {
   beforeEach(() => localStorage.clear());
   afterAll(() => localStorage.clear());
 
-  it('removes only old drafts left under legacy random keys', async () => {
-    const old = Date.now() - 8 * 24 * 60 * 60 * 1000;
-    localStorage.setItem('samv2_draft_biannual_1732000000000_/surveys/biannual', JSON.stringify({ formKey: 'biannual_1732000000000_/surveys/biannual', formData: {}, lastModified: old }));
-    localStorage.setItem('samv2_draft_biannual_1764000000000_/surveys/biannual', JSON.stringify({ formKey: 'biannual_1764000000000_/surveys/biannual', formData: {}, lastModified: Date.now() }));
-    localStorage.setItem('samv2_draft_biannual__surveyor1', JSON.stringify({ formKey: 'biannual__surveyor1', formData: {}, lastModified: old }));
-    expect(await cleanupOldDrafts()).toBe(1);
-    expect((await getAllFormDrafts()).map(d => d.formKey).sort()).toEqual(['biannual_1764000000000_/surveys/biannual', 'biannual__surveyor1']);
+  it('preserves an old draft until a signed-in surveyor confirms recovery', async () => {
+    signInAs('surveyor1');
+    const key = 'biannual_1732000000000_/surveys/biannual';
+    const draft = { formType: 'biannual', formKey: key, formData: { name: 'Saved' }, lastModified: 1 };
+    localStorage.setItem('samv2_draft_' + key, JSON.stringify(draft));
+    const target = stableDraftKey('biannual');
+    expect(await recoverLegacyDraft(target, 'biannual', () => false)).toBeNull();
+    expect(await getFormDraft(key)).toEqual(draft);
+    expect(await recoverLegacyDraft(target, 'biannual', () => true)).toEqual(draft);
+    expect((await getFormDraft(target)).formData).toEqual(draft.formData);
+    expect(await getFormDraft(key)).toBeNull();
   });
 });
 
