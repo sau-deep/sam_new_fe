@@ -512,6 +512,37 @@ export default function FormLocationManagement() {
 
   // ─── Bulk import handlers ───────────────────────────────────────────────────
 
+  const [exportingLocations, setExportingLocations] = useState(false);
+
+  const downloadLocations = async () => {
+    setExportingLocations(true);
+    try {
+      const sheets = await Promise.all(FORMS.map(async ({ key, label }) => {
+        const res = await api.get(`/admin/form-location/${key}`, { noCache: true });
+        const rows = res.data?.data ?? res.data;
+        if (!Array.isArray(rows)) throw new Error("Invalid location list");
+
+        const headers = ["State", "State Code", "District", "District Code", "Block", "Block Code",
+          "Village", "Village Code", "Type", "Status"];
+        const values = rows.map(row => [
+          row.state, row.stateCode, row.district, row.districtCode, row.block, row.blockCode,
+          row.village, row.villageCode, row.entryType, row.isActive === false ? "Inactive" : "Active",
+        ].map(value => String(value ?? "")));
+        const sheet = XLSX.utils.aoa_to_sheet([headers, ...values]);
+        sheet["!cols"] = headers.map((_, index) => ({ wch: index < 8 && index % 2 === 0 ? 26 : 16 }));
+        sheet["!autofilter"] = { ref: sheet["!ref"] };
+        return { label, sheet };
+      }));
+      const workbook = XLSX.utils.book_new();
+      sheets.forEach(({ label, sheet }) => XLSX.utils.book_append_sheet(workbook, sheet, label));
+      XLSX.writeFile(workbook, `form_locations_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch {
+      message.error("Could not download all form locations. Please try again.");
+    } finally {
+      setExportingLocations(false);
+    }
+  };
+
   const handleDownloadTemplate = async () => {
     setDownloadingTpl(true);
     try {
@@ -1260,6 +1291,10 @@ export default function FormLocationManagement() {
             }
           />
         )}
+        <Button icon={<DownloadOutlined />} loading={exportingLocations} onClick={downloadLocations}
+          style={{ marginRight: 12, marginBottom: 12 }}>
+          Download all form locations (Excel)
+        </Button>
         <Input.Search
           aria-label="Search assigned locations"
           placeholder="Search by location name or code"
