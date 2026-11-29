@@ -100,8 +100,8 @@ describe('buildBiannualPayload', () => {
     const v = values({ villageCode: '345' });
     const req = buildBiannualPayload(v);
     expect(req.childId).toBe(biannualChildId(v));
-    expect(req.childId).toBe('028-0123-345-03-01-009');
-    expect(buildBiannualPayload(values({ villageCode: '45' })).childId).toBe(id('028', '0123', '45', '03', '01', '009'));
+    expect(req.childId).toBeNull();
+    expect(buildBiannualPayload(values({ villageCode: '45' })).childId).toBe(id('028', '000123', '45', '03', '01', '009'));
     expect(buildBiannualPayload(values({ villageCode: '45' })).childId).not.toBe(req.childId);
   });
 
@@ -111,7 +111,7 @@ describe('buildBiannualPayload', () => {
 
   it('uses re-derived location codes for the Child ID', () => {
     const enrich = v => ({ ...v, districtCode: '005', blockCode: '0042', villageCode: '7' });
-    expect(buildBiannualPayload(values(), { enrichLocationCodes: enrich }).childId).toBe(id('005', '0042', '07', '03', '01', '009'));
+    expect(buildBiannualPayload(values(), { enrichLocationCodes: enrich }).childId).toBe(id('005', '000042', '07', '03', '01', '009'));
   });
 
   it('passes the selected visit date through unchanged', () => {
@@ -187,9 +187,9 @@ describe('column widths (F10, same as the backend)', () => {
       current_wt: '123.45', blockCode: '12345678901', hhHeadReligion: 'Others', hhHeadReligionOther: 'Sikh',
     })));
     expect(errs.current_wt).toBe('Current wt can be at most 5 characters (currently 6).');
-    expect(errs.blockCode).toBe('Block code can be at most 10 characters (currently 11).');
+    expect(errs.blockCode).toBe('Block code can be at most 6 characters (currently 11).');
     expect(biannualFieldForKey('blockCode')).toBe('block');
-    expect(validateBiannualRequest(buildBiannualPayload(values({ blockCode: '1234567890' })))).toEqual({});
+    expect(validateBiannualRequest(buildBiannualPayload(values({ blockCode: '123456' })))).toEqual({});
   });
 
   it('rejects names made only of spaces (optional child name included)', () => {

@@ -13,7 +13,7 @@ describe('column tables', () => {
 
   it('use the widened columns and leave server-set ones to the backend', () => {
     [BIANNUAL_COLUMNS, FOLLOWUP_COLUMNS, HOUSEHOLD_COLUMNS].forEach(t => {
-      expect(t.blockCode).toBe(10);
+      expect(t.blockCode).toBe(t === FOLLOWUP_COLUMNS ? 10 : 6);
       expect(t).not.toHaveProperty('childId');
       expect(t).not.toHaveProperty('createdBy');
     });

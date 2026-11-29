@@ -40,7 +40,7 @@ jest.mock('utils/formLocations', () => {
   const state = { text: 'Bihar', state_code: 10 };
   const district = { text: 'Patna', district_code: 28, state_code: 10 };
   const block = { text: 'Danapur', block_code: 123, district_code: 28, state_code: 10 };
-  const village = { text: 'Village 345', village_code: '345', block_code: 123, district_code: 28, state_code: 10 };
+  const village = { text: 'Village 45', village_code: '45', block_code: 123, district_code: 28, state_code: 10 };
   return {
     getFormLocationHelpers: () => ({
       getStateOptions: value => (value == null || value === 'Bihar' ? [state] : []),
@@ -83,7 +83,7 @@ async function fillForm() {
   await step(() => type('state', 'Bihar'));
   await step(() => type('district', 'Patna'));
   await step(() => type('block', 'Danapur'));
-  await step(() => type('village', 'Village 345'));
+  await step(() => type('village', 'Village 45'));
   await step(() => type('clusterNumber', '3'));
   await step(() => type('structureCode', '01'));
   await step(() => type('householdNumber', '12'));
@@ -135,7 +135,7 @@ it('posts one built request with the selected date/time and captured address, th
   expect(request).toMatchObject({
     date: '2026-11-10', time: '09:45',
     locationHousehold: 'Ward 4, Danapur, Patna',
-    villageCode: '345', mobileNumber: '9876543210', stateCode: '10', districtCode: '28', blockCode: '123',
+    villageCode: '45', mobileNumber: '9876543210', stateCode: '10', districtCode: '28', blockCode: '123',
     latitude: 25.6, longitude: 85.1, locationAccuracyMeters: 5,
   });
   await act(async () => { await sleep(1100); });

@@ -73,7 +73,7 @@ describe('Household names (F07)', () => {
 describe('column widths (F10, same as the backend)', () => {
   it('rejects codes longer than their columns and maps them to the dropdown', () => {
     const errs = validateHouseholdRequest(buildHouseholdPayload(values({ blockCode: '12345678901', clusterNumber: '123' })));
-    expect(errs.blockCode).toBe('Block code can be at most 10 characters (currently 11).');
+    expect(errs.blockCode).toBe('Block code can be at most 6 characters (currently 11).');
     expect(errs.clusterNumber).toBe('Cluster number can be at most 2 characters (currently 3).');
     expect(householdFieldForKey('blockCode')).toBe('block');
     expect(householdFieldForKey('villageCode')).toBe('village');

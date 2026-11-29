@@ -20,7 +20,7 @@ const TEXT = Object.freeze({ bytes: TEXT_BYTES });
 /** entity/BiAnnualAssessment.java (request: BiannualFormDto, checked field by field). */
 export const BIANNUAL_COLUMNS = Object.freeze({
   state: 150, stateCode: 3, district: 150, placeOfResidence: 10, districtCode: 3,
-  block: 150, blockCode: 10, village: 150, villageCode: 10,
+  block: 150, blockCode: 6, village: 150, villageCode: 2,
   clusterCode: 2, structureCode: 2, householdNumber: 3,
   hhHeadReligion: 20, hhHeadReligionOther: 100, hhHeadCaste: 10,
   primaryCaregiverOtherText: 255, caregiversexOtherText: 255, childSexOtherText: 255,
@@ -79,8 +79,8 @@ export const FOLLOWUP_COLUMNS = Object.freeze({
 /** entity/HouseholdChecklist.java (bound directly as the request body). */
 export const HOUSEHOLD_COLUMNS = Object.freeze({
   nameParticipant: 255, verbalConsent: 255, time: 255,
-  state: 150, stateCode: 3, district: 150, districtCode: 3, block: 150, blockCode: 10,
-  village: 150, villageCode: 10, clusterNumber: 2, structureCode: 2, householdNumber: 3,
+  state: 150, stateCode: 3, district: 150, districtCode: 3, block: 150, blockCode: 6,
+  village: 150, villageCode: 2, clusterNumber: 2, structureCode: 2, householdNumber: 3,
   mobileNumber: 255, headOfHousehold: 255, numberOfChildren: 255, childrenStayingHh: 255,
   locationHousehold: TEXT, latitude: 255, longitude: 255, responseMode: 10,
 });

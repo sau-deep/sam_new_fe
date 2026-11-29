@@ -43,7 +43,7 @@ jest.mock('utils/formLocations', () => {
   const state = { text: 'Bihar', state_code: 10 };
   const district = { text: 'Patna', district_code: 28, state_code: 10 };
   const block = { text: 'Danapur', block_code: 123, district_code: 28, state_code: 10 };
-  const village = { text: 'Village 345', village_code: '345', block_code: 123, district_code: 28, state_code: 10 };
+  const village = { text: 'Village 45', village_code: '45', block_code: 123, district_code: 28, state_code: 10 };
   return {
     getFormLocationHelpers: () => ({
       getStateOptions: value => (value == null || value === 'Bihar' ? [state] : []),
@@ -83,7 +83,7 @@ async function fillGeneralInformation() {
   await step(() => type('district', 'Patna'));
   await step(() => pick('placeOfResidence', 'Rural'));
   await step(() => type('block', 'Danapur'));
-  await step(() => type('village', 'Village 345'));
+  await step(() => type('village', 'Village 45'));
   await step(() => type('clusterCode', '3'));
   await step(() => type('structureCode', '01'));
   await step(() => type('householdNumber', '9'));
@@ -128,7 +128,7 @@ afterEach(async () => {
 it('shows the C5 Child ID and sends it with the Other detail and the selected visit date', async () => {
   apiService.post.mockResolvedValue({ success: true, statusCode: 200 });
   await fillGeneralInformation();
-  const expectedId = '028-0123-345-03-01-009'; // village 345 is longer than 2: separated format (C5)
+  const expectedId = '028000123450301009';
   expect(container.querySelector('input[name="childId"]').value).toBe(expectedId);
 
   await step(() => container.querySelector('button[type="submit"]').click(), 60);
@@ -199,7 +199,7 @@ it('a restored draft with a hidden "Other" and no detail still submits; the hidd
     lastModified: Date.now(),
     formData: {
       visitDate: '2026-11-02', state: 'Bihar', stateCode: '10', district: 'Patna', districtCode: '028',
-      placeOfResidence: 'Rural', block: 'Danapur', blockCode: '0123', village: 'Village 345', villageCode: '345',
+      placeOfResidence: 'Rural', block: 'Danapur', blockCode: '0123', village: 'Village 45', villageCode: '45',
       clusterCode: '3', structureCode: '01', householdNumber: '9', hhHeadReligion: 'Hindu', hhHeadCaste: 'OBC',
       primaryCaregiver: 'Mother', primaryCaregiver_other: '', careGiverInterview: 'No',
       caregiversex: 'Other', caregiversex_other: '',
@@ -213,7 +213,7 @@ it('a restored draft with a hidden "Other" and no detail still submits; the hidd
   await act(async () => { show(<MemoryRouter><BiAnnual /></MemoryRouter>); await sleep(80); });
 
   // A06: the restored location selection gives the Child ID preview again.
-  expect(container.querySelector('input[name="childId"]').value).toBe('028-0123-345-03-01-009');
+  expect(container.querySelector('input[name="childId"]').value).toBe('028000123450301009');
   await step(() => container.querySelector('button[type="submit"]').click(), 80);
   expect(apiService.post).toHaveBeenCalledTimes(1);
   const request = apiService.post.mock.calls[0][1];
