@@ -505,6 +505,7 @@ const HouseHold = () => {
   const formikRef = useRef(null);
   // The last request that passed validation: { request, clientSubmissionId, sent }.
   // `sent` = it was actually POSTed (the response may have been lost).
+  const startedAt = useRef(performance.now());
   const preparedRef = useRef(null);
 
   /** Show field errors beside their inputs (switching to their step) and keep every answer. */
@@ -551,9 +552,14 @@ const HouseHold = () => {
     // Same request as the last attempt that may have reached the server: reuse that
     // attempt (same id, same bytes) so the server can recognise a repeat.
     const previous = preparedRef.current;
-    const sameAsPrevious = previous && JSON.stringify(previous.request) === JSON.stringify(request);
+    const sameAsPrevious = previous && previous.fingerprint === JSON.stringify(request);
     if (sameAsPrevious) return previous;
-    return { request, clientSubmissionId: newClientId(), sent: false };
+    return {
+      fingerprint: JSON.stringify(request),
+      request: { ...request, fillDurationSeconds: Math.floor((performance.now() - startedAt.current) / 1000) },
+      clientSubmissionId: newClientId(),
+      sent: false,
+    };
   };
 
   /** Queue a complete, validated request for upload. Keeps the form if storage fails (A07). */
@@ -580,6 +586,7 @@ const HouseHold = () => {
     preparedRef.current = null;
     setHasUnsavedChanges(false);
     setShowSaveOfflineOption(false);
+    startedAt.current = performance.now();
     formikRef.current?.resetForm();
     setShowSnackBar(true);
     setSnackBarMessage({
@@ -623,6 +630,7 @@ const HouseHold = () => {
         type: "success",
       });
       setHasUnsavedChanges(false);
+      startedAt.current = performance.now();
       formikRef.current?.resetForm();
       setTimeout(() => {
         navigate(SURVEY_LIST_ROUTE, { replace: true });

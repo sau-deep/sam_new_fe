@@ -1,3 +1,4 @@
+import { durationTitle, formatDuration } from '../../utils/surveyDuration';
 import { useState } from "react";
 import {
   Card, Row, Col, Button, Select, DatePicker, Table,
@@ -63,6 +64,7 @@ const FIELDS = [
   { key: "createdOn", title: "Created On", width: 160, format: fmtDateTime },
   // Appended (audit E04): the address the surveyor's device captured.
   { key: "locationHousehold", title: "Address", width: 260 },
+  { key: "fillDurationSeconds", title: durationTitle, width: 150, format: formatDuration },
 ];
 
 // What this list is (audit E04): the backend returns a random SAMPLE — at most 25

@@ -1,3 +1,4 @@
+import { durationTitle, formatDuration } from '../utils/surveyDuration';
 /**
  * Excel Mapping Service - Frontend-only solution for routine monitoring data export
  * Handles complex multiple-choice fields and "Others" options without backend changes
@@ -262,7 +263,7 @@ class ExcelMappingService {
       return h;
     };
 
-    const columns = [...known, ...extraKeys(rows, known, excluded)].map((key) => ({
+    const columns = [...known, ...extraKeys(rows, known, excluded).filter((k) => k !== 'fillDurationSeconds')].map((key) => ({
       key,
       header: headerFor(titles[key], key),
       get: (record) => exportCell(key, record?.[key]),
@@ -291,6 +292,7 @@ class ExcelMappingService {
         });
       });
     }
+    columns.push({ key: 'fillDurationSeconds', header: durationTitle, get: (record) => formatDuration(record?.fillDurationSeconds) });
     return columns;
   }
 
@@ -962,6 +964,7 @@ class ExcelMappingService {
         orderedRow[col] = safe(excelRow[col]);
       });
 
+      orderedRow[durationTitle] = formatDuration(record.fillDurationSeconds);
       return orderedRow;
     });
   }
@@ -1349,6 +1352,7 @@ class ExcelMappingService {
       '1.11 Activity to Observe': record.activityToObserve || '',
       'Created On': record.createdOn ? new Date(record.createdOn).toLocaleDateString('en-IN') : '',
       'Created By': record.createdBy || '',
+      [durationTitle]: formatDuration(record.fillDurationSeconds),
       'Response Mode': record.responseMode || '',
       'Latitude': record.latitude || '',
       'Longitude': record.longitude || ''

@@ -181,7 +181,8 @@ const RoutineMonitoring = () => {
     const formikRef = useRef(null);
     // The request built by the last Submit; Retry and Save Offline reuse it:
     // { request, values, fingerprint, clientSubmissionId, sent }.
-    const preparedRef = useRef(null);
+    const startedAt = useRef(performance.now());
+  const preparedRef = useRef(null);
     const [submitProblems, setSubmitProblems] = useState([]);
     const [submitted, setSubmitted] = useState(false);
     // Synchronous guard: one attempt at a time and nothing after a confirmed save.
@@ -635,7 +636,7 @@ const RoutineMonitoring = () => {
         const prepared = prepareRoutineSubmission(values);
         if (!prepared.ok) return prepared;
         preparedRef.current = {
-            request: prepared.request,
+            request: { ...prepared.request, fillDurationSeconds: Math.floor((performance.now() - startedAt.current) / 1000) },
             values,
             fingerprint,
             clientSubmissionId: newClientId(),

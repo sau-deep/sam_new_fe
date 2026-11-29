@@ -27,7 +27,7 @@ describe('Concurrent (bi-annual) template', () => {
   it('keeps every existing header in place and appends the address and nine Other details', () => {
     const [row] = ExcelMappingService.generateBiAnnualExcelData([base]);
     const headers = Object.keys(row);
-    const appended = ['location', ...OTHER_TEXT_COLUMNS];
+    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)'];
     expect(headers.slice(-appended.length)).toEqual(appended);
     expect(headers[headers.length - appended.length - 2]).toBe('latitude');
     expect(headers[headers.length - appended.length - 1]).toBe('longitude');
@@ -156,7 +156,7 @@ describe('Complete Response → Household / Follow-Up (stable headers)', () => {
       { id: 1, quantityThrEveryDay: 'Other', quantityThrEveryDayOtherText: 'Half packet', storeThrPacket: 'Other' },
     ], 'followup');
     const headers = Object.keys(row);
-    expect(headers.slice(-2)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText']);
+    expect(headers.slice(-3)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)']);
     expect(row.quantityThrEveryDayOtherText).toBe('Half packet');
     expect(row.storeThrPacketOtherText).toBe('');
   });
@@ -225,13 +225,13 @@ describe('Complete Response keeps the previous header order', () => {
   it('Household: same headers in the same order, new address column appended', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([household], 'household')[0]);
     expect(headers.slice(0, PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual([...PREVIOUS_HOUSEHOLD_HEADERS]);
-    expect(headers.slice(PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual(['reverseGeocodedAddress']);
+    expect(headers.slice(PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual(['reverseGeocodedAddress', 'Fill Duration (min:sec)']);
   });
 
   it('Follow-Up: same headers in the same order, THR11/THR13 details appended', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([{ id: 1, storeThrPacket: 'x' }], 'followup')[0]);
     expect(headers.slice(0, PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual([...PREVIOUS_FOLLOWUP_HEADERS]);
-    expect(headers.slice(PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText']);
+    expect(headers.slice(PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)']);
   });
 
   it('Routine Monitoring: same top-level headers (section statistics included), then the section columns', () => {

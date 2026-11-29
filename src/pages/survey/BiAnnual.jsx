@@ -1266,6 +1266,7 @@ const BiAnnual = () => {
   const formikRef = useRef(null);
   // The last request that passed validation: { request, clientSubmissionId, sent }.
   // `sent` = it was actually POSTed (the response may have been lost).
+  const startedAt = useRef(performance.now());
   const preparedRef = useRef(null);
 
   const buildRequest = (values) => buildBiannualPayload(values, {
@@ -1315,9 +1316,14 @@ const BiAnnual = () => {
     // Same request as the last attempt that may have reached the server: reuse that
     // attempt (same id, same bytes) so the server can recognise a repeat.
     const previous = preparedRef.current;
-    const sameAsPrevious = previous && JSON.stringify(previous.request) === JSON.stringify(request);
+    const sameAsPrevious = previous && previous.fingerprint === JSON.stringify(request);
     if (sameAsPrevious) return previous;
-    return { request, clientSubmissionId: newClientId(), sent: false };
+    return {
+      fingerprint: JSON.stringify(request),
+      request: { ...request, fillDurationSeconds: Math.floor((performance.now() - startedAt.current) / 1000) },
+      clientSubmissionId: newClientId(),
+      sent: false,
+    };
   };
 
   /** Queue a complete, validated request for upload. Keeps the form if storage fails (A07). */
@@ -1348,6 +1354,7 @@ const BiAnnual = () => {
     setShowSaveOfflineOption(false);
     await autoSave.clearDraft(); // queued — the draft is no longer needed
     setHasUnsavedChanges(false);
+    startedAt.current = performance.now();
     formikRef.current?.resetForm();
     setShowSnackBar(true);
     setSnackBarMessage({
@@ -1394,6 +1401,7 @@ const BiAnnual = () => {
       });
       await autoSave.clearDraft(); // submitted — don't offer it for restore next time
       setHasUnsavedChanges(false);
+      startedAt.current = performance.now();
       formikRef.current?.resetForm();
       setTimeout(() => {
         navigate(SURVEY_LIST_ROUTE, { replace: true });
