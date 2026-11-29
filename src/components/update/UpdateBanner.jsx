@@ -1,3 +1,4 @@
+import { surveyText, surveyLocale } from "utils/surveyText";
 // Tells the user when a newer build is available or this one is no longer
 // supported, and offers the update. Never blocks work, never clears data.
 import { useState } from 'react';
@@ -11,29 +12,6 @@ import { activateUpdateAndReload } from '../../serviceWorkerRegistration';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.diva.sam';
 const PLAY_URL_PATTERN = /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.diva\.sam(&.*)?$/;
 const DISMISS_KEY = 'samUpdateDismissed';
-
-const TEXT = {
-  en: {
-    recommended: 'A new version of the app is available.',
-    required: 'This version of the app is no longer supported. Please update.',
-    requiredBy: d => `Please update before ${d}.`,
-    updateAndroid: 'Update',
-    updateWeb: 'Reload to update',
-    confirmTitle: 'Reload the app now?',
-    confirmBody: 'Finish or save the form you are working on first. Saved drafts and offline surveys are kept.',
-    later: 'Later',
-  },
-  hi: {
-    recommended: 'ऐप का नया संस्करण उपलब्ध है।',
-    required: 'ऐप का यह संस्करण अब समर्थित नहीं है। कृपया अपडेट करें।',
-    requiredBy: d => `कृपया ${d} से पहले अपडेट करें।`,
-    updateAndroid: 'अपडेट करें',
-    updateWeb: 'अपडेट के लिए रीलोड करें',
-    confirmTitle: 'ऐप अभी रीलोड करें?',
-    confirmBody: 'पहले चल रहा फ़ॉर्म पूरा या सेव करें। सेव किए ड्राफ़्ट और ऑफ़लाइन सर्वे सुरक्षित रहते हैं।',
-    later: 'बाद में',
-  },
-};
 
 function targetKey(policy, client) {
   return client?.platform === 'android'
@@ -57,13 +35,12 @@ export default function UpdateBanner() {
   const key = targetKey(policy, client);
   if (level === UPDATE_LEVEL.RECOMMENDED && dismissed === key) return null;
 
-  const lang = String(i18n?.language || 'en').slice(0, 2) === 'hi' ? 'hi' : 'en';
-  const t = TEXT[lang];
+  const lang = i18n.resolvedLanguage || 'en';
   const custom = policy.message?.[lang] || policy.message?.en;
   const deadline = verdict.requiredAfter && level === UPDATE_LEVEL.RECOMMENDED && Date.parse(verdict.requiredAfter) > Date.now()
-    ? t.requiredBy(new Date(verdict.requiredAfter).toLocaleDateString())
+    ? surveyText("Please update before {{part1}}.", { part1: new Date(verdict.requiredAfter).toLocaleDateString(surveyLocale()) })
     : null;
-  const text = [custom || (level === UPDATE_LEVEL.REQUIRED ? t.required : t.recommended), deadline].filter(Boolean).join(' ');
+  const text = [custom || (level === UPDATE_LEVEL.REQUIRED ? surveyText("This version of the app is no longer supported. Please update.") : surveyText("A new version of the app is available.")), deadline].filter(Boolean).join(' ');
 
   const update = () => {
     if (client?.platform === 'android') {
@@ -72,10 +49,10 @@ export default function UpdateBanner() {
       return;
     }
     Modal.confirm({
-      title: t.confirmTitle,
-      content: t.confirmBody,
-      okText: t.updateWeb,
-      cancelText: t.later,
+      title: surveyText("Reload the app now?"),
+      content: surveyText("Finish or save the form you are working on first. Saved drafts and offline surveys are kept."),
+      okText: surveyText("Reload to update"),
+      cancelText: surveyText("Later"),
       onOk: () => activateUpdateAndReload(),
     });
   };
@@ -95,7 +72,7 @@ export default function UpdateBanner() {
       onClose={dismiss}
       action={
         <Button size="small" type="primary" onClick={update}>
-          {client?.platform === 'android' ? t.updateAndroid : t.updateWeb}
+          {client?.platform === 'android' ? surveyText("Update") : surveyText("Reload to update")}
         </Button>
       }
       style={{ marginBottom: 12 }}

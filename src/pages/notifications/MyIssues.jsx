@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText, surveyDate } from "utils/surveyText";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -21,6 +23,7 @@ const STATUS_TAG = {
 };
 
 export default function MyIssues() {
+  useTranslation();
   const navigate = useNavigate();
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -36,9 +39,9 @@ export default function MyIssues() {
       setIssues(sorted);
     } catch (err) {
       if (err.response?.status === 403) {
-        message.error("Access denied. This view is for surveyors.");
+        message.error(surveyText("Access denied. This view is for surveyors."));
       } else {
-        message.error(err.response?.data?.message || "Failed to load your issues");
+        message.error(err.response?.data?.message || surveyText("Failed to load your issues"));
       }
       setIssues([]);
     } finally {
@@ -54,17 +57,17 @@ export default function MyIssues() {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
         <Space align="center" size={8}>
           <BellOutlined style={{ fontSize: 20, color: "#1CABE2" }} />
-          <Title level={4} style={{ margin: 0, color: "#002147" }}>My Reported Issues</Title>
+          <Title level={4} style={{ margin: 0, color: "#002147" }}>{surveyText("My Reported Issues")}</Title>
         </Space>
         <Button
           shape="circle"
           icon={<SyncOutlined spin={loading} />}
           onClick={fetchIssues}
-          aria-label="Refresh"
+          aria-label={surveyText("Refresh")}
         />
       </div>
       <Text style={{ display: "block", color: "#6B7280", fontSize: 13, marginBottom: 16 }}>
-        Records the admin flagged. Tap a card to fix it and send back for approval.
+        {surveyText("Records the admin flagged. Tap a card to fix it and send back for approval.")}
       </Text>
 
       {loading && issues.length === 0 ? (
@@ -80,13 +83,13 @@ export default function MyIssues() {
           }}>
             <CheckCircleOutlined style={{ fontSize: 36, color: "#1CABE2" }} />
           </div>
-          <Title level={5} style={{ margin: 0, color: "#002147" }}>All caught up!</Title>
-          <Text type="secondary">You don't have any open issues right now.</Text>
+          <Title level={5} style={{ margin: 0, color: "#002147" }}>{surveyText("All caught up!")}</Title>
+          <Text type="secondary">{surveyText("You don't have any open issues right now.")}</Text>
         </div>
       ) : (
         <Space direction="vertical" size={12} style={{ width: "100%" }}>
           {issues.map((issue) => {
-            const cfg = STATUS_TAG[issue.status] || { color: "default", label: issue.status || "INFO" };
+            const cfg = STATUS_TAG[issue.status] || { color: "default", label: issue.status || surveyText("INFO") };
             const rejected = issue.status === "REJECTED";
             return (
               <div
@@ -101,8 +104,8 @@ export default function MyIssues() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>Record #{issue.recordId}</Tag>
-                  <Tag color={cfg.color} style={{ margin: 0 }}>{cfg.label}</Tag>
+                  <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>{surveyText("Record #")}{issue.recordId}</Tag>
+                  <Tag color={cfg.color} style={{ margin: 0 }}>{surveyText(cfg.label)}</Tag>
                 </div>
 
                 <Text style={{ display: "block", color: "#374151", fontSize: 14, lineHeight: 1.5, marginBottom: 10 }}>
@@ -111,7 +114,7 @@ export default function MyIssues() {
 
                 <Space size={12} wrap style={{ color: "#9CA3AF", fontSize: 12, marginBottom: 14 }}>
                   {issue.reportedAt && (
-                    <span><ClockCircleOutlined /> {dayjs(issue.reportedAt).format("DD MMM YYYY, HH:mm")}</span>
+                    <span><ClockCircleOutlined /> {surveyDate(dayjs(issue.reportedAt).toDate(), "short", true)}</span>
                   )}
                   {issue.state && <span><EnvironmentOutlined /> {issue.state}</span>}
                 </Space>
@@ -121,7 +124,7 @@ export default function MyIssues() {
                     background: "#FFF4E6", border: "1px solid #FFD8A8", borderRadius: 8,
                     padding: "8px 10px", marginBottom: 12, fontSize: 12, color: "#B25000",
                   }}>
-                    <ExclamationCircleOutlined /> Your previous edit was rejected — please re-edit and resubmit.
+                    <ExclamationCircleOutlined /> {surveyText("Your previous edit was rejected — please re-edit and resubmit.")}
                   </div>
                 )}
 
@@ -133,7 +136,7 @@ export default function MyIssues() {
                   style={{ borderRadius: 10, fontWeight: 600 }}
                   onClick={() => navigate(`/surveys/record-edit?recordId=${encodeURIComponent(issue.recordId)}`)}
                 >
-                  Fix Record
+                  {surveyText("Fix Record")}
                 </Button>
               </div>
             );

@@ -14,3 +14,17 @@ export function surveyText(text, values) {
     ...values,
   });
 }
+
+
+// The stored Odia and Telugu language codes predate BCP 47.
+export function surveyLocale() {
+  const language = i18n.resolvedLanguage || "en";
+  return { odi: "or-IN", tel: "te-IN", bn: "bn-IN", hi: "hi-IN", en: "en-IN" }[language] || "en-IN";
+}
+
+export function surveyDate(date, month = "short", withTime = false) {
+  return new Intl.DateTimeFormat(surveyLocale(), {
+    day: "2-digit", month, year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}),
+  }).format(date);
+}

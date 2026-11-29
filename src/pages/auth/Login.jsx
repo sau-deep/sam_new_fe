@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Form, Input, Button, message, Select } from "antd";
@@ -58,10 +59,10 @@ export default function Login() {
         else if (isSurveyorRole) navigate("/surveys");
         else navigate(from);
       } else {
-        message.error(data.message || "Invalid credentials");
+        message.error(data.message || surveyText("Invalid credentials"));
       }
     } catch (err) {
-      message.error(err.response?.data?.message || "Login failed. Please try again.");
+      message.error(err.response?.data?.message || surveyText("Login failed. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -102,9 +103,9 @@ export default function Login() {
 
         {/* Title */}
         <div style={{ position: "relative", zIndex: 1, marginBottom: 12 }}>
-          <div style={{ fontSize: 30, fontWeight: 900, lineHeight: 1.2, letterSpacing: -0.5 }}>CMAM Programme</div>
+          <div style={{ fontSize: 30, fontWeight: 900, lineHeight: 1.2, letterSpacing: -0.5 }}>{surveyText("CMAM Programme")}</div>
           <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", marginTop: 6, lineHeight: 1.5 }}>
-            Hot-Spot Identification & Micro-Targeting<br />for Child Malnutrition Interventions
+            {surveyText("Hot-Spot Identification & Micro-Targeting")}<br />{surveyText("for Child Malnutrition Interventions")}
           </div>
         </div>
 
@@ -116,14 +117,14 @@ export default function Login() {
           {FEATURES.map((f) => (
             <div key={f} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
               <CheckCircleFilled style={{ color: "#1CABE2", fontSize: 15, flexShrink: 0 }} />
-              <span style={{ fontSize: 13, color: "rgba(255,255,255,0.85)" }}>{f}</span>
+              <span style={{ fontSize: 13, color: "rgba(255,255,255,0.85)" }}>{surveyText(f)}</span>
             </div>
           ))}
         </div>
 
         {/* Bottom credit */}
         <div style={{ position: "relative", zIndex: 1, marginTop: 36, fontSize: 11, color: "rgba(255,255,255,0.4)", lineHeight: 1.6 }}>
-          Wasting Among Under-Five Children
+          {surveyText("Wasting Among Under-Five Children")}
         </div>
       </div>
 
@@ -149,8 +150,8 @@ export default function Login() {
               <img src={IEGLogo} alt="IEG" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
             </div>
             <div>
-              <div style={{ color: "white", fontWeight: 800, fontSize: 18, lineHeight: 1.2 }}>CMAM Programme</div>
-              <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginTop: 3 }}>IEG · Hot-Spot Identification</div>
+              <div style={{ color: "white", fontWeight: 800, fontSize: 18, lineHeight: 1.2 }}>{surveyText("CMAM Programme")}</div>
+              <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginTop: 3 }}>{surveyText("IEG · Hot-Spot Identification")}</div>
             </div>
           </div>
 
@@ -188,7 +189,7 @@ export default function Login() {
             padding: "5px 12px", borderRadius: 20, marginBottom: 20,
           }}>
             <SafetyOutlined style={{ color: "#1CABE2", fontSize: 12 }} />
-            <span style={{ color: "#1CABE2", fontSize: 11, fontWeight: 700, letterSpacing: 0.3 }}>OFFICIAL ACCESS ONLY</span>
+            <span style={{ color: "#1CABE2", fontSize: 11, fontWeight: 700, letterSpacing: 0.3 }}>{surveyText("OFFICIAL ACCESS ONLY")}</span>
           </div>
 
           <div style={{ marginBottom: 28 }}>
@@ -196,7 +197,7 @@ export default function Login() {
               {t("signIn")}
             </div>
             <div style={{ fontSize: 13, color: "#6B7280", marginTop: 6 }}>
-              Sign in to access your personalized dashboard
+              {surveyText("Sign in to access your personalized dashboard")}
             </div>
           </div>
 
@@ -208,12 +209,12 @@ export default function Login() {
                   {t("username")}
                 </span>
               }
-              rules={[{ required: true, message: "Please enter your username" }]}
+              rules={[{ required: true, message: surveyText("Please enter your username") }]}
               style={{ marginBottom: 16 }}
             >
               <Input
                 prefix={<UserOutlined style={{ color: "#1CABE2" }} />}
-                placeholder="Enter your username"
+                placeholder={surveyText("Enter your username")}
                 size="large"
                 style={{ borderRadius: 12, height: 50, borderColor: "#D1E9F8", fontSize: 14 }}
                 autoComplete="username"
@@ -227,12 +228,12 @@ export default function Login() {
                   {t("password")}
                 </span>
               }
-              rules={[{ required: true, message: "Please enter your password" }]}
+              rules={[{ required: true, message: surveyText("Please enter your password") }]}
               style={{ marginBottom: 24 }}
             >
               <Input.Password
                 prefix={<LockOutlined style={{ color: "#1CABE2" }} />}
-                placeholder="Enter your password"
+                placeholder={surveyText("Enter your password")}
                 size="large"
                 style={{ borderRadius: 12, height: 50, borderColor: "#D1E9F8", fontSize: 14 }}
                 autoComplete="current-password"
@@ -256,14 +257,14 @@ export default function Login() {
                 letterSpacing: 0.3,
               }}
             >
-              {loading ? "Signing In…" : t("signIn")}
+              {loading ? surveyText("Signing In…") : t("signIn")}
             </Button>
           </Form>
 
           <div style={{ marginTop: 20, textAlign: "center" }}>
             <span style={{ color: "#9CA3AF", fontSize: 12 }}>
-              Having trouble?{" "}
-              <span style={{ color: "#1CABE2", fontWeight: 600 }}>Contact your administrator</span>
+              {surveyText("Having trouble?")}{" "}
+              <span style={{ color: "#1CABE2", fontWeight: 600 }}>{surveyText("Contact your administrator")}</span>
             </span>
           </div>
         </div>
@@ -275,9 +276,9 @@ export default function Login() {
             boxShadow: "0 2px 12px rgba(0,0,0,0.05)",
             borderLeft: "4px solid #1CABE2",
           }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#1CABE2", marginBottom: 4, letterSpacing: 0.5 }}>PLATFORM</div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: "#002147" }}>CMAM Programme</div>
-            <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>Secure · Encrypted</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#1CABE2", marginBottom: 4, letterSpacing: 0.5 }}>{surveyText("PLATFORM")}</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: "#002147" }}>{surveyText("CMAM Programme")}</div>
+            <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{surveyText("Secure · Encrypted")}</div>
           </div>
           <a href={SUPPORT_WA} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
             <div style={{
@@ -290,9 +291,9 @@ export default function Login() {
               onMouseEnter={(e) => e.currentTarget.style.boxShadow = "0 4px 20px rgba(37,211,102,0.2)"}
               onMouseLeave={(e) => e.currentTarget.style.boxShadow = "0 2px 12px rgba(0,0,0,0.05)"}
             >
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#25D366", marginBottom: 4, letterSpacing: 0.5 }}>SUPPORT</div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#002147" }}>WhatsApp Help</div>
-              <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>Tap to message us</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#25D366", marginBottom: 4, letterSpacing: 0.5 }}>{surveyText("SUPPORT")}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "#002147" }}>{surveyText("WhatsApp Help")}</div>
+              <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{surveyText("Tap to message us")}</div>
             </div>
           </a>
         </div>
@@ -300,10 +301,10 @@ export default function Login() {
         {/* Footer */}
         <div style={{ textAlign: "center", marginTop: 20, paddingTop: 16, borderTop: "1px solid #E5EDF8" }}>
           <span style={{ fontSize: 11, color: "#C3D4E8" }}>
-            CMAM Programme · IEG · All rights reserved
+            {surveyText("CMAM Programme · IEG · All rights reserved")}
           </span>
           <div style={{ fontSize: 11, color: "#C3D4E8", marginTop: 4 }} data-testid="app-version">
-            Version <AppVersion />
+            {surveyText("Version")} <AppVersion />
           </div>
           <div style={{ marginTop: 6 }}>
             <a
@@ -311,7 +312,7 @@ export default function Login() {
               onClick={(e) => { e.preventDefault(); navigate("/privacy-policy"); }}
               style={{ fontSize: 11, color: "#1CABE2", fontWeight: 600, textDecoration: "none" }}
             >
-              Privacy Policy
+              {surveyText("Privacy Policy")}
             </a>
           </div>
         </div>

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText } from "utils/surveyText";
 import { useEffect, useState } from "react";
 import { Row, Col, Card, Button, Tag, Typography, Skeleton } from "antd";
 import { BarChartOutlined, FormOutlined } from "@ant-design/icons";
@@ -69,6 +71,7 @@ const FORM_TYPE_TO_BACKEND = {
 };
 
 export default function SurveyHome() {
+  useTranslation();
   const navigate = useNavigate();
   const { user, getPrimaryRole } = useAuth();
   const { formConfig, refreshFormConfig } = useFormConfig();
@@ -120,11 +123,11 @@ export default function SurveyHome() {
       <div style={{ marginBottom: isSurveyor ? 16 : 24 }}>
         <div style={{ marginBottom: 8 }}>
           <Title level={isSurveyor ? 4 : 3} style={{ margin: 0, color: "#002147" }}>
-            {isSurveyor ? "My Survey Forms" : "Survey Forms"}
+            {isSurveyor ? surveyText("My Survey Forms") : surveyText("Survey Forms")}
           </Title>
         </div>
         <Text style={{ color: "#6B7280" }}>
-          Welcome back, <strong>{user?.name || user?.username}</strong> · Select a form to begin
+          {surveyText("Welcome back,")} <strong>{user?.name || user?.username}</strong> {surveyText("· Select a form to begin")}
         </Text>
       </div>
 
@@ -176,13 +179,13 @@ export default function SurveyHome() {
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                     <div>
                       <div style={{ fontSize: 36, marginBottom: 8 }}>{form.icon}</div>
-                      <div style={{ color: "white", fontWeight: 800, fontSize: 18, lineHeight: 1.2 }}>{form.title}</div>
-                      <div style={{ color: "rgba(255,255,255,0.75)", fontSize: 12, marginTop: 4 }}>{form.subtitle}</div>
+                      <div style={{ color: "white", fontWeight: 800, fontSize: 18, lineHeight: 1.2 }}>{surveyText(form.title)}</div>
+                      <div style={{ color: "rgba(255,255,255,0.75)", fontSize: 12, marginTop: 4 }}>{surveyText(form.subtitle)}</div>
                     </div>
                     <div>
                       {form.enabled
-                        ? <Tag style={{ background: "rgba(255,255,255,0.2)", color: "white", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 20 }}>Active</Tag>
-                        : <Tag style={{ background: "rgba(0,0,0,0.2)", color: "rgba(255,255,255,0.6)", border: "none", borderRadius: 20 }}>Disabled</Tag>}
+                        ? <Tag style={{ background: "rgba(255,255,255,0.2)", color: "white", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 20 }}>{surveyText("Active")}</Tag>
+                        : <Tag style={{ background: "rgba(0,0,0,0.2)", color: "rgba(255,255,255,0.6)", border: "none", borderRadius: 20 }}>{surveyText("Disabled")}</Tag>}
                     </div>
                   </div>
                 </div>
@@ -190,11 +193,11 @@ export default function SurveyHome() {
                 {/* Content */}
                 <div style={{ padding: "20px 28px 24px", background: "white" }}>
                   <div style={{ marginBottom: 16 }}>
-                    <Text style={{ fontSize: 12, color: "#6B7280", fontWeight: 500 }}>SECTIONS COVERED</Text>
+                    <Text style={{ fontSize: 12, color: "#6B7280", fontWeight: 500 }}>{surveyText("SECTIONS COVERED")}</Text>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
                       {form.sections.map((s) => (
                         <Tag key={s} style={{ borderRadius: 12, fontSize: 11, background: "#F5F7FA", border: "1px solid #E5E7EB", color: "#374151" }}>
-                          {s}
+                          {surveyText(s)}
                         </Tag>
                       ))}
                     </div>
@@ -211,14 +214,14 @@ export default function SurveyHome() {
                           }}
                           style={{ borderColor: form.color, color: form.color, fontSize: 12, height: 32 }}
                         >
-                          Today: {countsLoading ? "…" : getCount(form.key)}
+                          {surveyText("Today:")} {countsLoading ? "…" : getCount(form.key)}
                         </Button>
                       ) : (
                         <div style={{ textAlign: "center" }}>
                           <div style={{ fontSize: 16, fontWeight: 700, color: "#111827" }}>
                             {countsLoading ? "…" : getCount(form.key)}
                           </div>
-                          <div style={{ fontSize: 10, color: "#9CA3AF" }}>Today</div>
+                          <div style={{ fontSize: 10, color: "#9CA3AF" }}>{surveyText("Today")}</div>
                         </div>
                       )}
                     </div>
@@ -233,11 +236,11 @@ export default function SurveyHome() {
                         }}
                         onClick={(e) => { e.stopPropagation(); navigate(form.path); }}
                       >
-                        Fill Form
+                        {surveyText("Fill Form")}
                       </Button>
                     ) : (
                       <Button disabled style={{ borderRadius: 10, height: 40 }}>
-                        {isSurveyor ? "Not Available" : "Disabled"}
+                        {isSurveyor ? surveyText("Not Available") : surveyText("Disabled")}
                       </Button>
                     )}
                   </div>
@@ -259,15 +262,15 @@ export default function SurveyHome() {
         <Card style={{ borderRadius: 16, marginTop: 24, background: "linear-gradient(135deg, #002147, #1CABE2)", border: "none" }} bodyStyle={{ padding: "20px 24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
-              <div style={{ color: "white", fontWeight: 700, fontSize: 16 }}>View Analytics Dashboard</div>
-              <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>Deep-dive into survey results and key indicators</div>
+              <div style={{ color: "white", fontWeight: 700, fontSize: 16 }}>{surveyText("View Analytics Dashboard")}</div>
+              <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>{surveyText("Deep-dive into survey results and key indicators")}</div>
             </div>
             <Button
               style={{ background: "white", color: "#002147", fontWeight: 600, borderRadius: 10, border: "none" }}
               icon={<BarChartOutlined />}
               onClick={() => navigate("/dashboard/admin")}
             >
-              Open Dashboard
+              {surveyText("Open Dashboard")}
             </Button>
           </div>
         </Card>

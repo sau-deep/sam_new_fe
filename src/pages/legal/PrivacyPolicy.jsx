@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText } from "utils/surveyText";
 import { useNavigate } from "react-router-dom";
 import { Button, Typography, Divider, Anchor, Grid } from "antd";
 import {
@@ -19,7 +21,7 @@ function BodyItem({ item }) {
   if (typeof item === "string") {
     return (
       <Paragraph style={{ color: "#374151", fontSize: 14, lineHeight: 1.75, marginBottom: 14 }}>
-        {item}
+        {surveyText(item)}
       </Paragraph>
     );
   }
@@ -31,7 +33,7 @@ function BodyItem({ item }) {
           strong
           style={{ display: "block", color: NAVY, fontSize: 14, margin: "6px 0 8px" }}
         >
-          {item.subheading}
+          {surveyText(item.subheading)}
         </Text>
       )}
       {Array.isArray(item.list) && (
@@ -41,7 +43,7 @@ function BodyItem({ item }) {
               key={i}
               style={{ color: "#374151", fontSize: 14, lineHeight: 1.7, marginBottom: 6 }}
             >
-              {li}
+              {surveyText(li)}
             </li>
           ))}
         </ul>
@@ -51,6 +53,7 @@ function BodyItem({ item }) {
 }
 
 export default function PrivacyPolicy() {
+  useTranslation();
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isDesktop = screens.lg;
@@ -64,7 +67,7 @@ export default function PrivacyPolicy() {
   const anchorItems = POLICY_SECTIONS.map((s) => ({
     key: s.id,
     href: `#${s.id}`,
-    title: s.heading,
+    title: surveyText(s.heading),
   }));
 
   return (
@@ -105,7 +108,7 @@ export default function PrivacyPolicy() {
               onClick={() => navigate(-1)}
               style={{ color: "white", fontWeight: 600, paddingLeft: 0 }}
             >
-              Back
+              {surveyText("Back")}
             </Button>
 
             <Button
@@ -122,7 +125,7 @@ export default function PrivacyPolicy() {
                 height: 40,
               }}
             >
-              Download PDF
+              {surveyText("Download PDF")}
             </Button>
           </div>
 
@@ -163,14 +166,14 @@ export default function PrivacyPolicy() {
               >
                 <SafetyOutlined style={{ fontSize: 12 }} />
                 <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.4 }}>
-                  {POLICY_META.programme}
+                  {surveyText(POLICY_META.programme)}
                 </span>
               </div>
               <Title level={2} style={{ color: "white", margin: 0, fontWeight: 900 }}>
-                {POLICY_META.title}
+                {surveyText(POLICY_META.title)}
               </Title>
               <div style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", marginTop: 6 }}>
-                {POLICY_META.operator} · {POLICY_META.collaboration}
+                {POLICY_META.operator} · {surveyText(POLICY_META.collaboration)}
               </div>
             </div>
           </div>
@@ -212,7 +215,7 @@ export default function PrivacyPolicy() {
                 padding: "0 12px 8px",
               }}
             >
-              ON THIS PAGE
+              {surveyText("ON THIS PAGE")}
             </Text>
             <Anchor
               affix={false}
@@ -235,8 +238,7 @@ export default function PrivacyPolicy() {
           }}
         >
           <Paragraph style={{ color: "#6B7280", fontSize: 13, marginBottom: 4 }}>
-            This policy describes how we handle information collected through the CMAM Programme
-            platform. Please read it carefully.
+            {surveyText("This policy describes how we handle information collected through the CMAM Programme platform. Please read it carefully.")}
           </Paragraph>
 
           <Divider style={{ margin: "18px 0 24px", borderColor: "#E5EDF8" }} />
@@ -251,10 +253,10 @@ export default function PrivacyPolicy() {
                 level={4}
                 style={{ color: NAVY, marginBottom: 12, borderLeft: `4px solid ${BLUE}`, paddingLeft: 12 }}
               >
-                {section.heading}
+                {surveyText(section.heading)}
               </Title>
               {section.body.map((item, i) => (
-                <BodyItem key={i} item={item} />
+                <BodyItem key={i} item={surveyText(item)} />
               ))}
             </section>
           ))}
@@ -278,10 +280,10 @@ export default function PrivacyPolicy() {
                 paddingInline: 28,
               }}
             >
-              Download this policy as PDF
+              {surveyText("Download this policy as PDF")}
             </Button>
             <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 14 }}>
-              CMAM Programme v{POLICY_META.version} · Institute of Economic Growth · All rights reserved
+              {surveyText("CMAM Programme v")}{POLICY_META.version} {surveyText("· Institute of Economic Growth · All rights reserved")}
             </div>
           </div>
         </div>

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText, surveyDate, surveyLocale } from "utils/surveyText";
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Dialog,
@@ -53,6 +55,7 @@ const FORM_COLORS = {
 };
 
 const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
+  useTranslation();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [dateRange, setDateRange] = useState([null, null]);
   const [viewMode, setViewMode] = useState('single'); // 'single' or 'range'
@@ -292,7 +295,7 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
                 textOverflow: 'ellipsis',
               }}
             >
-              Daily Survey Count - {formDisplayName}
+              {surveyText("Daily Survey Count -")} {surveyText(formDisplayName)}
             </Typography>
           </Box>
           <ToggleButtonGroup
@@ -314,13 +317,13 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
               },
             }}
           >
-            <Tooltip title="Single Date">
-              <ToggleButton value="single" aria-label="single date">
+            <Tooltip title={surveyText("Single Date")}>
+              <ToggleButton value="single" aria-label={surveyText("single date")}>
                 <Today fontSize="small" />
               </ToggleButton>
             </Tooltip>
-            <Tooltip title="Date Range">
-              <ToggleButton value="range" aria-label="date range">
+            <Tooltip title={surveyText("Date Range")}>
+              <ToggleButton value="range" aria-label={surveyText("date range")}>
                 <DateRange fontSize="small" />
               </ToggleButton>
             </Tooltip>
@@ -358,7 +361,7 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
               </Box>
             )}
             <Typography variant="body2" sx={{ mb: 1 }}>
-              Total Surveys Filled
+              {surveyText("Total Surveys Filled")}
             </Typography>
             <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
               {syncing ? '...' : totalCount}
@@ -607,6 +610,7 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
               `}
             </style>
             <Calendar
+              locale={surveyLocale()}
               onChange={handleDateChange}
               value={viewMode === 'single' ? selectedDate : dateRange}
               selectRange={viewMode === 'range'}
@@ -693,10 +697,10 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
                       wordBreak: 'break-word',
                     }}
                   >
-                    Selected Date: {dayjs(selectedDate).format('MMMM DD, YYYY')}
+                    {surveyText("Selected Date:")} {surveyDate(dayjs(selectedDate).toDate(), "long")}
                   </Typography>
                   <Chip
-                    label={`${selectedDateCount} survey${selectedDateCount !== 1 ? 's' : ''} filled`}
+                    label={surveyText("Surveys filled: {{part1}}", { part1: selectedDateCount })}
                     sx={{
                       fontSize: { xs: '0.875rem', sm: '1rem' },
                       padding: { xs: '8px 16px', sm: '10px 20px' },
@@ -722,21 +726,21 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
                   >
                     {dateRange[0] && dateRange[1] ? (
                       <>
-                        Date Range: {dayjs(dateRange[0]).format('MMM DD, YYYY')} - {dayjs(dateRange[1]).format('MMM DD, YYYY')}
+                        {surveyText("Date Range:")} {surveyDate(dayjs(dateRange[0]).toDate())} - {surveyDate(dayjs(dateRange[1]).toDate())}
                         <br />
                         <Typography variant="caption" component="span">
-                          ({rangeSummary?.dates.length || 0} days)
+                          ({rangeSummary?.dates.length || 0} {surveyText("days)")}
                         </Typography>
                       </>
                     ) : dateRange[0] ? (
-                      <>Select end date: {dayjs(dateRange[0]).format('MMM DD, YYYY')} → ?</>
+                      <>{surveyText("Select end date:")} {surveyDate(dayjs(dateRange[0]).toDate())} → ?</>
                     ) : (
-                      'Select start date'
+                      surveyText("Select start date")
                     )}
                   </Typography>
                   {rangeSummary && (
                     <Chip
-                      label={`${rangeSummary.count} survey${rangeSummary.count !== 1 ? 's' : ''} filled in range`}
+                      label={surveyText("Surveys filled in range: {{part1}}", { part1: rangeSummary.count })}
                       sx={{
                         fontSize: { xs: '0.75rem', sm: '0.9rem' },
                         padding: { xs: '6px 12px', sm: '8px 16px' },
@@ -778,7 +782,7 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
                     flexShrink: 0,
                   }}
                 >
-                  Count by Date
+                  {surveyText("Count by Date")}
                 </Typography>
                 <TableContainer 
                   component={Paper} 
@@ -799,8 +803,8 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
                 <Table size="small" sx={{ width: '100%' }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ width: { xs: '60%', sm: '70%' }, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}><strong>Date</strong></TableCell>
-                      <TableCell align="right" sx={{ width: { xs: '40%', sm: '30%' }, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}><strong>Count</strong></TableCell>
+                      <TableCell sx={{ width: { xs: '60%', sm: '70%' }, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}><strong>{surveyText("Date")}</strong></TableCell>
+                      <TableCell align="right" sx={{ width: { xs: '40%', sm: '30%' }, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}><strong>{surveyText("Count")}</strong></TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -827,11 +831,11 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
                             <TableCell sx={{ wordBreak: 'break-word', fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
                               <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'flex-start', sm: 'center' }, gap: { xs: 0.5, sm: 1 } }}>
                                 <Typography variant="body2" sx={{ fontSize: { xs: '0.7rem', sm: '0.875rem' } }}>
-                                  {dayjs(date).format('MMMM DD, YYYY')}
+                                  {surveyDate(dayjs(date).toDate(), "long")}
                                 </Typography>
                                 {isInRange && (
                                   <Chip
-                                    label="In Range"
+                                    label={surveyText("In Range")}
                                     size="small"
                                     sx={{
                                       height: '18px',
@@ -860,7 +864,7 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
                       })}
                     {viewMode === 'range' && rangeSummary && rangeSummary.dates.length > 0 && (
                       <TableRow sx={{ backgroundColor: `${colors.primary}10`, fontWeight: 'bold' }}>
-                        <TableCell><strong>Range Total</strong></TableCell>
+                        <TableCell><strong>{surveyText("Range Total")}</strong></TableCell>
                         <TableCell align="right">
                           <Chip
                             label={rangeSummary.count}
@@ -883,7 +887,7 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
             })() : (
               <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">
-                  No surveys filled yet. Start filling forms to see your daily counts here!
+                  {surveyText("No surveys filled yet. Start filling forms to see your daily counts here!")}
                 </Typography>
               </Paper>
             )}
@@ -910,7 +914,7 @@ const DailyCountCalendar = ({ open, onClose, formType = 'routine' }) => {
             minWidth: { xs: '80px', sm: '100px' },
           }}
         >
-          Close
+          {surveyText("Close")}
         </Button>
       </DialogActions>
     </Dialog>

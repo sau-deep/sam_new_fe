@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText, surveyLocale } from "utils/surveyText";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   ConfigProvider,
@@ -60,7 +62,7 @@ const HIDDEN_FIELDS = ["id", "createdAt", "updatedAt"];
 const AUTO_UPLOAD_INTERVAL = 5 * 60 * 1000; // 5 minutes, matches the old UI
 const AUTO_UPLOAD_THROTTLE = 30 * 1000; // don't re-run within 30s
 
-const getFormName = (url) => FORM_TYPE_NAMES[url] || url || "Unknown Form";
+const getFormName = (url) => surveyText(FORM_TYPE_NAMES[url] || url || "Unknown Form");
 
 const prettyLabel = (key) =>
   key
@@ -77,6 +79,7 @@ const displayValue = (value) => {
 };
 
 export default function OfflineDrawer() {
+  useTranslation();
   const { isOnline } = useEffectiveNetworkStatus();
   const [open, setOpen] = useState(false);
   const [forms, setForms] = useState([]);
@@ -122,7 +125,7 @@ export default function OfflineDrawer() {
   const uploadAll = useCallback(
     async (notify = true) => {
       if (!isOnline) {
-        if (notify) message.error("No internet connection. Please try again when online.");
+        if (notify) message.error(surveyText("No internet connection. Please try again when online."));
         return;
       }
       if (notify) setUploading(true);
@@ -133,7 +136,7 @@ export default function OfflineDrawer() {
         console.error("Offline upload failed:", err);
         if (notify) {
           setUploading(false);
-          message.error("Failed to upload forms. Please try again.");
+          message.error(surveyText("Failed to upload forms. Please try again."));
         }
         await refresh();
         return;
@@ -142,15 +145,15 @@ export default function OfflineDrawer() {
       if (!notify) return;
       setUploading(false);
       const { uploaded, failed, busy, needsAttention, authFailed, total } = summary;
-      if (authFailed) message.error("Session expired. Please log in again to upload forms.");
+      if (authFailed) message.error(surveyText("Session expired. Please log in again to upload forms."));
       if (total === 0 && needsAttention === 0) {
-        message.info("No offline forms of yours to upload. Older or other accounts' forms are uploaded individually.");
-      } else if (uploaded > 0 && failed === 0) message.success(`Uploaded ${uploaded} form(s) successfully!`);
-      else if (uploaded > 0 && failed > 0) message.warning(`Uploaded ${uploaded}, ${failed} will be retried.`);
-      else if (failed > 0) message.error("Failed to upload forms. They stay saved and will be retried.");
-      if (busy > 0) message.info(`${busy} form(s) are already being uploaded.`);
+        message.info(surveyText("No offline forms of yours to upload. Older or other accounts' forms are uploaded individually."));
+      } else if (uploaded > 0 && failed === 0) message.success(surveyText("Uploaded {{part1}} form(s) successfully!", { part1: uploaded }));
+      else if (uploaded > 0 && failed > 0) message.warning(surveyText("Uploaded {{part1}}, {{part2}} will be retried.", { part1: uploaded, part2: failed }));
+      else if (failed > 0) message.error(surveyText("Failed to upload forms. They stay saved and will be retried."));
+      if (busy > 0) message.info(surveyText("{{part1}} form(s) are already being uploaded.", { part1: busy }));
       if (needsAttention > 0) {
-        message.warning(`${needsAttention} form(s) need your attention — open them below.`);
+        message.warning(surveyText("{{part1}} form(s) need your attention — open them below.", { part1: needsAttention }));
       }
     },
     [isOnline, refresh],
@@ -202,10 +205,10 @@ export default function OfflineDrawer() {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       markCopied(rec);
-      message.success(`Copy saved as ${name}. If no file appears on this device, use “Copy text”.`);
+      message.success(surveyText("Copy saved as {{part1}}. If no file appears on this device, use “Copy text”.", { part1: name }));
     } catch (err) {
       console.error("Saving a copy failed:", err);
-      message.error("Could not save a file on this device. Use “Copy text” and paste it somewhere safe.");
+      message.error(surveyText("Could not save a file on this device. Use “Copy text” and paste it somewhere safe."));
     }
   };
 
@@ -214,35 +217,33 @@ export default function OfflineDrawer() {
     try {
       await navigator.clipboard.writeText(offlineRecordCopyText(rec));
       markCopied(rec);
-      message.success("Copied. Paste it into a note or message to keep it.");
+      message.success(surveyText("Copied. Paste it into a note or message to keep it."));
     } catch {
-      message.error("Could not copy here. Use “Save a copy” instead.");
+      message.error(surveyText("Could not copy here. Use “Save a copy” instead."));
     }
   };
 
-  const savedOn = (rec) => (rec?.timestamp ? new Date(rec.timestamp).toLocaleString() : "an unknown date");
+  const savedOn = (rec) => (rec?.timestamp ? new Date(rec.timestamp).toLocaleString(surveyLocale()) : "an unknown date");
 
   const removeFromDevice = async (rec) => {
     if (!rec || !hasCopy(rec)) return;
     const confirmed = await new Promise((resolve) => Modal.confirm({
-      title: "Remove this survey from the device?",
+      title: surveyText("Remove this survey from the device?"),
       content: (
         <div>
           <p style={{ marginBottom: 8 }}>
-            <strong>{getFormName(rec.url)}</strong> saved on {savedOn(rec)}
-            {rec.clientSubmissionId ? <> (id <Text code>{rec.clientSubmissionId}</Text>)</> : null} will be deleted
-            from this device.
+            <strong>{getFormName(rec.url)}</strong> {surveyText("saved on")} {savedOn(rec)}
+            {rec.clientSubmissionId ? <> {surveyText("(id")} <Text code>{rec.clientSubmissionId}</Text>)</> : null} {surveyText("will be deleted from this device.")}
           </p>
           <p style={{ marginBottom: 8 }}>
-            The server has not accepted it, so the copy you saved ({offlineRecordCopyFilename(rec)}) will be the only
-            record of these answers.
+            {surveyText("The server has not accepted it, so the copy you saved (")}{offlineRecordCopyFilename(rec)}{surveyText(") will be the only record of these answers.")}
           </p>
-          <p style={{ marginBottom: 0 }}><strong>This cannot be undone.</strong></p>
+          <p style={{ marginBottom: 0 }}><strong>{surveyText("This cannot be undone.")}</strong></p>
         </div>
       ),
-      okText: "Remove permanently",
+      okText: surveyText("Remove permanently"),
       okButtonProps: { danger: true },
-      cancelText: "Keep it",
+      cancelText: surveyText("Keep it"),
       onOk: () => resolve(true),
       onCancel: () => resolve(false),
     }));
@@ -251,15 +252,15 @@ export default function OfflineDrawer() {
     try {
       const res = await discardOfflineRecord(rec.id);
       if (res.status === REPLAY.REMOVED || res.status === REPLAY.GONE) {
-        message.success("Removed from this device.");
+        message.success(surveyText("Removed from this device."));
         closeView();
       } else if (res.status === REPLAY.BUSY) {
-        message.info("This form is being uploaded right now. Try again in a moment.");
+        message.info(surveyText("This form is being uploaded right now. Try again in a moment."));
       } else {
-        message.error("This form cannot be removed here.");
+        message.error(surveyText("This form cannot be removed here."));
       }
     } catch (err) {
-      message.error(err?.message || "Could not remove the form.");
+      message.error(err?.message || surveyText("Could not remove the form."));
     } finally {
       setSubmitting(false);
       await refresh();
@@ -275,20 +276,20 @@ export default function OfflineDrawer() {
   const submitNow = async () => {
     if (!viewForm) return;
     if (!isOnline) {
-      message.error("No internet connection. Form will be uploaded automatically when online.");
+      message.error(surveyText("No internet connection. Form will be uploaded automatically when online."));
       return;
     }
     const ownership = offlineFormOwnership(viewForm);
     if (ownership === "other") {
-      message.error(`This form was saved by ${viewForm.ownerId}. Log in as that account to upload it.`);
+      message.error(surveyText("This form was saved by {{part1}}. Log in as that account to upload it.", { part1: viewForm.ownerId }));
       return;
     }
     if (ownership === "legacy") {
       const confirmed = await new Promise(resolve => Modal.confirm({
-        title: "Upload under your account?",
+        title: surveyText("Upload under your account?"),
         content: "This form was saved before the app recorded which account saved it. Upload it only if you collected this survey.",
-        okText: "Yes, it's mine — upload",
-        cancelText: "Cancel",
+        okText: surveyText("Yes, it's mine — upload"),
+        cancelText: surveyText("Cancel"),
         onOk: () => resolve(true),
         onCancel: () => resolve(false),
       }));
@@ -303,7 +304,7 @@ export default function OfflineDrawer() {
       await afterSingleUpload(res);
     } catch (err) {
       console.error("Offline upload failed:", err);
-      message.error(err?.message || "Unable to upload form. Please try again later.");
+      message.error(err?.message || surveyText("Unable to upload form. Please try again later."));
       await refresh();
     } finally {
       setSubmitting(false);
@@ -315,26 +316,26 @@ export default function OfflineDrawer() {
     switch (res?.status) {
       case REPLAY.UPLOADED:
       case REPLAY.GONE:
-        message.success(res.status === REPLAY.GONE ? "This form was already uploaded." : "Form uploaded successfully!");
+        message.success(res.status === REPLAY.GONE ? surveyText("This form was already uploaded.") : surveyText("Form uploaded successfully!"));
         closeView();
         break;
       case REPLAY.CONFLICT:
-        message.warning("This form needs your attention — see the note above.");
+        message.warning(surveyText("This form needs your attention — see the note above."));
         break;
       case REPLAY.REJECTED:
-        message.error(`The server did not accept this form: ${res.message || "please check the answers"}`);
+        message.error(surveyText("The server did not accept this form: {{part1}}", { part1: res.message || "please check the answers" }));
         break;
       case REPLAY.BUSY:
-        message.info("This form is already being uploaded. Please wait a moment.");
+        message.info(surveyText("This form is already being uploaded. Please wait a moment."));
         break;
       case REPLAY.AUTH:
-        message.error("Session expired. Please log in again.");
+        message.error(surveyText("Session expired. Please log in again."));
         break;
       case REPLAY.SKIPPED:
-        message.error("This form cannot be uploaded from this account.");
+        message.error(surveyText("This form cannot be uploaded from this account."));
         break;
       default:
-        message.error(res?.message ? `Unable to upload form: ${res.message}` : "Unable to upload form. Please try again later.");
+        message.error(res?.message ? surveyText("Unable to upload form: {{part1}}", { part1: res.message }) : surveyText("Unable to upload form. Please try again later."));
     }
     const fresh = (await getOfflineForms()).find(f => sameOfflineId(f.id, viewForm?.id));
     if (fresh && res?.status !== REPLAY.UPLOADED) setViewForm(fresh);
@@ -346,10 +347,10 @@ export default function OfflineDrawer() {
   const resendNow = async () => {
     if (!viewForm) return;
     const confirmed = await new Promise(resolve => Modal.confirm({
-      title: "Send as a new submission?",
+      title: surveyText("Send as a new submission?"),
       content: "The server already has a different survey under this form's id. Send this saved copy as a separate, new submission only if both surveys are real.",
-      okText: "Send as new",
-      cancelText: "Cancel",
+      okText: surveyText("Send as new"),
+      cancelText: surveyText("Cancel"),
       onOk: () => resolve(true),
       onCancel: () => resolve(false),
     }));
@@ -359,7 +360,7 @@ export default function OfflineDrawer() {
       const res = await replayOfflineRecord(viewForm.id, { resendAsNew: true });
       await afterSingleUpload(res);
     } catch (err) {
-      message.error(err?.message || "Unable to upload form. Please try again later.");
+      message.error(err?.message || surveyText("Unable to upload form. Please try again later."));
       await refresh();
     } finally {
       setSubmitting(false);
@@ -375,7 +376,7 @@ export default function OfflineDrawer() {
           icon={<RouterSharpIcon style={{ fontSize: 22 }} />}
           type="primary"
           badge={{ count, color: BADGE_COLOR }}
-          tooltip="Offline saved forms"
+          tooltip={surveyText("Offline saved forms")}
           style={{ right: 24, bottom: 96 }}
           onClick={() => setOpen(true)}
         />
@@ -386,10 +387,10 @@ export default function OfflineDrawer() {
           <Space direction="vertical" size={0}>
             <Space>
               <RouterSharpIcon style={{ fontSize: 18 }} />
-              <span>Offline Saved Forms</span>
+              <span>{surveyText("Offline Saved Forms")}</span>
             </Space>
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              {count} form{count !== 1 ? "s" : ""} pending {isOnline ? "" : "· you are offline"}
+              {surveyText("Pending forms: {{part1}}", { part1: count })} {isOnline ? "" : surveyText("· you are offline")}
             </Text>
           </Space>
         }
@@ -408,7 +409,7 @@ export default function OfflineDrawer() {
           onClick={() => uploadAll(true)}
           style={{ marginBottom: 16 }}
         >
-          Upload All Forms
+          {surveyText("Upload All Forms")}
         </Button>
 
         {loading ? (
@@ -418,7 +419,7 @@ export default function OfflineDrawer() {
         ) : count === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No offline forms — everything is uploaded"
+            description={surveyText("No offline forms — everything is uploaded")}
             style={{ marginTop: 48 }}
           />
         ) : (
@@ -437,18 +438,18 @@ export default function OfflineDrawer() {
                       {form.data?.date ||
                         form.data?.visitDate ||
                         form.data?.dateOfVisit ||
-                        (form.timestamp ? new Date(form.timestamp).toLocaleString() : "N/A")}
+                        (form.timestamp ? new Date(form.timestamp).toLocaleString(surveyLocale()) : surveyText("N/A"))}
                     </Text>
                   </Space>
                   {(() => {
                     const ownership = offlineFormOwnership(form);
-                    if (form.syncConflict) return <Tag color="error">Needs attention</Tag>;
-                    if (form.syncRejected) return <Tag color="error">Needs correction</Tag>;
-                    if (ownership === "other") return <Tag color="default">Saved by {form.ownerId}</Tag>;
-                    if (ownership === "legacy") return <Tag color="orange">Older form — upload manually</Tag>;
+                    if (form.syncConflict) return <Tag color="error">{surveyText("Needs attention")}</Tag>;
+                    if (form.syncRejected) return <Tag color="error">{surveyText("Needs correction")}</Tag>;
+                    if (ownership === "other") return <Tag color="default">{surveyText("Saved by")} {form.ownerId}</Tag>;
+                    if (ownership === "legacy") return <Tag color="orange">{surveyText("Older form — upload manually")}</Tag>;
                     return (
                       <Tag icon={<ClockCircleOutlined />} color="warning">
-                        Pending
+                        {surveyText("Pending")}
                       </Tag>
                     );
                   })()}
@@ -460,7 +461,7 @@ export default function OfflineDrawer() {
                 )}
                 {!form.syncRejected && !form.syncConflict && form.lastSyncAttempt?.message && (
                   <Text type="secondary" style={{ display: "block", fontSize: 12, marginTop: 6 }}>
-                    Last attempt failed: {form.lastSyncAttempt.message} — will retry.
+                    {surveyText("Last attempt failed:")} {form.lastSyncAttempt.message} {surveyText("— will retry.")}
                   </Text>
                 )}
                 <Button
@@ -469,7 +470,7 @@ export default function OfflineDrawer() {
                   onClick={() => openView(form)}
                   style={{ marginTop: 10 }}
                 >
-                  View
+                  {surveyText("View")}
                 </Button>
               </Card>
             ))}
@@ -477,18 +478,18 @@ export default function OfflineDrawer() {
         )}
 
         <Text type="secondary" style={{ display: "block", textAlign: "center", marginTop: 24, fontSize: 12 }}>
-          Forms are stored on this device and auto-upload every 5 minutes when online.
+          {surveyText("Forms are stored on this device and auto-upload every 5 minutes when online.")}
         </Text>
       </Drawer>
 
       <Modal
-        title={viewForm ? `${getFormName(viewForm.url)} — Saved Form` : "Saved Form"}
+        title={viewForm ? surveyText("{{part1}} — Saved Form", { part1: getFormName(viewForm.url) }) : surveyText("Saved Form")}
         open={viewOpen}
         width={640}
         onCancel={closeView}
         footer={[
           <Button key="close" onClick={closeView}>
-            Close
+            {surveyText("Close")}
           </Button>,
           <Button
             key="submit"
@@ -498,7 +499,7 @@ export default function OfflineDrawer() {
             disabled={!isOnline || (viewForm && (offlineFormOwnership(viewForm) === "other" || !!viewForm.syncConflict))}
             onClick={submitNow}
           >
-            {viewForm?.syncRejected ? "Try again" : "Submit Now"}
+            {viewForm?.syncRejected ? surveyText("Try again") : surveyText("Submit Now")}
           </Button>,
         ]}
       >
@@ -507,7 +508,7 @@ export default function OfflineDrawer() {
             type="error"
             showIcon
             style={{ marginBottom: 12 }}
-            message="The server did not accept this form"
+            message={surveyText("The server did not accept this form")}
             description={
               <div>
                 <div>{viewForm.syncRejected.message}</div>
@@ -519,9 +520,7 @@ export default function OfflineDrawer() {
                   </ul>
                 )}
                 <div style={{ marginTop: 6, fontSize: 12 }}>
-                  It stays saved on this device and is not retried automatically. “Try again” sends the same
-                  answers, so it helps only after the problem is fixed on the server (or by an app update). Save a
-                  copy and contact your supervisor if it keeps failing.
+                  {surveyText("It stays saved on this device and is not retried automatically. “Try again” sends the same answers, so it helps only after the problem is fixed on the server (or by an app update). Save a copy and contact your supervisor if it keeps failing.")}
                 </div>
               </div>
             }
@@ -532,33 +531,32 @@ export default function OfflineDrawer() {
             type="error"
             showIcon
             style={{ marginBottom: 12 }}
-            message="This form was not uploaded"
-            description={viewForm.syncConflict.message || "The server already has different data under this form's id."}
+            message={surveyText("This form was not uploaded")}
+            description={viewForm.syncConflict.message || surveyText("The server already has different data under this form's id.")}
             action={
               <Button size="small" danger loading={submitting} disabled={!isOnline} onClick={resendNow}>
-                Send as new
+                {surveyText("Send as new")}
               </Button>
             }
           />
         )}
         {(viewForm?.syncRejected || viewForm?.syncConflict) && offlineFormOwnership(viewForm) === "mine" && (
           <div style={{ border: "1px solid #F0F0F0", borderRadius: 8, padding: 12, marginBottom: 12 }}>
-            <Text strong style={{ display: "block", marginBottom: 4 }}>Keep a copy of these answers</Text>
+            <Text strong style={{ display: "block", marginBottom: 4 }}>{surveyText("Keep a copy of these answers")}</Text>
             <Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 8 }}>
-              Save the queued survey as a file (or copy its text) before doing anything else. Removing it from the
-              device is possible only after a copy has been saved.
+              {surveyText("Save the queued survey as a file (or copy its text) before doing anything else. Removing it from the device is possible only after a copy has been saved.")}
             </Text>
             <Space wrap>
-              <Button icon={<DownloadOutlined />} onClick={() => saveCopy(viewForm)}>Save a copy</Button>
-              <Button icon={<CopyOutlined />} onClick={() => copyText(viewForm)}>Copy text</Button>
+              <Button icon={<DownloadOutlined />} onClick={() => saveCopy(viewForm)}>{surveyText("Save a copy")}</Button>
+              <Button icon={<CopyOutlined />} onClick={() => copyText(viewForm)}>{surveyText("Copy text")}</Button>
               <Button
                 danger
                 icon={<DeleteOutlined />}
                 disabled={!hasCopy(viewForm) || submitting}
-                title={hasCopy(viewForm) ? undefined : "Save a copy first"}
+                title={hasCopy(viewForm) ? undefined : surveyText("Save a copy first")}
                 onClick={() => removeFromDevice(viewForm)}
               >
-                Remove from device
+                {surveyText("Remove from device")}
               </Button>
             </Space>
           </div>

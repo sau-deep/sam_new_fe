@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText, surveyDate } from "utils/surveyText";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Tag, Button, Typography, Space } from "antd";
@@ -22,6 +24,7 @@ const STATUS_TAG = {
  * when there are no open issues. New-UI equivalent of the old SurveyorNotificationBlock.
  */
 export default function SurveyorIssuesBanner() {
+  useTranslation();
   const navigate = useNavigate();
   const [issues, setIssues] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -65,7 +68,7 @@ export default function SurveyorIssuesBanner() {
         <Space align="center" size={8}>
           <ExclamationCircleOutlined style={{ fontSize: 17, color: "white" }} />
           <Text strong style={{ color: "white", fontSize: 14 }}>
-            Issues to fix ({issues.length})
+            {surveyText("Issues to fix (")}{issues.length})
           </Text>
         </Space>
         {issues.length > 2 && (
@@ -75,7 +78,7 @@ export default function SurveyorIssuesBanner() {
             style={{ color: "white", fontSize: 12, padding: "0 4px" }}
             onClick={() => navigate("/notifications/my-issues")}
           >
-            View all <RightOutlined style={{ fontSize: 10 }} />
+            {surveyText("View all")} <RightOutlined style={{ fontSize: 10 }} />
           </Button>
         )}
       </div>
@@ -93,15 +96,15 @@ export default function SurveyorIssuesBanner() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                  <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>Record #{issue.recordId}</Tag>
-                  <Tag color={cfg.color} style={{ margin: 0 }}>{cfg.label}</Tag>
+                  <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>{surveyText("Record #")}{issue.recordId}</Tag>
+                  <Tag color={cfg.color} style={{ margin: 0 }}>{surveyText(cfg.label)}</Tag>
                 </div>
                 <Text style={{ display: "block", color: "#374151", fontSize: 13, lineHeight: 1.5, marginBottom: 6 }}>
                   {issue.comment}
                 </Text>
                 {issue.reportedAt && (
                   <Text type="secondary" style={{ fontSize: 11, display: "block", marginBottom: 10 }}>
-                    <ClockCircleOutlined /> {dayjs(issue.reportedAt).format("DD MMM YYYY")}
+                    <ClockCircleOutlined /> {surveyDate(dayjs(issue.reportedAt).toDate())}
                   </Text>
                 )}
                 <Button
@@ -111,7 +114,7 @@ export default function SurveyorIssuesBanner() {
                   style={{ borderRadius: 9, fontWeight: 600 }}
                   onClick={() => navigate(`/surveys/record-edit?recordId=${encodeURIComponent(issue.recordId)}`)}
                 >
-                  Fix Record
+                  {surveyText("Fix Record")}
                 </Button>
               </div>
             );

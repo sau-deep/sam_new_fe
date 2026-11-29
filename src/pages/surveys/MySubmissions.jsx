@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText, surveyDate, surveyLocale } from "utils/surveyText";
 /**
  * MySubmissions — Surveyor view of their submitted forms.
  * Shows form counts by date (local + server), sync status.
@@ -14,6 +16,11 @@ import {
   ReloadOutlined, FileTextOutlined, ClockCircleOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import calendarEnglish from "antd/lib/date-picker/locale/en_US";
+import calendarBengali from "antd/lib/date-picker/locale/bn_BD";
+import calendarHindi from "antd/lib/date-picker/locale/hi_IN";
+import "dayjs/locale/bn";
+import "dayjs/locale/hi";
 import axiosInstance from "../../services/axiosInstance";
 import { useAuth } from "../../context/AuthContext";
 import { getCurrentOwnerId } from "../../utils/currentOwner";
@@ -30,7 +37,29 @@ const FORM_KEYS = {
   "Followup Assessment": { label: "Follow-Up", color: "#e74c3c", short: "FU" },
 };
 
+function surveyPickerLocale() {
+  const locale = surveyLocale();
+  const baseLocale = { "bn-IN": calendarBengali, "hi-IN": calendarHindi }[locale] || calendarEnglish;
+  const months = new Intl.DateTimeFormat(locale, { month: "short" });
+  const weekdays = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  return {
+    ...baseLocale,
+    lang: {
+      ...baseLocale.lang,
+      shortMonths: Array.from({ length: 12 }, (_, month) => months.format(new Date(2023, month, 1))),
+      shortWeekDays: Array.from({ length: 7 }, (_, day) => weekdays.format(new Date(2023, 0, day + 1))),
+      previousMonth: surveyText("Previous month"),
+      nextMonth: surveyText("Next month"),
+      previousYear: surveyText("Previous year"),
+      nextYear: surveyText("Next year"),
+      monthSelect: surveyText("Choose a month"),
+      yearSelect: surveyText("Choose a year"),
+    },
+  };
+}
+
 export default function MySubmissions() {
+  useTranslation();
   const { user } = useAuth();
   // The account whose data this screen shows: the LOGIN ID, re-read on every render
   // so a sign-in as another account (here or in another tab) is picked up.
@@ -64,7 +93,7 @@ export default function MySubmissions() {
       if (ownerRef.current !== requestedFor) return; // account changed meanwhile
       setTodayData(res.data?.data || null);
     } catch (e) {
-      if (ownerRef.current === requestedFor) message.error("Failed to load today's submissions.");
+      if (ownerRef.current === requestedFor) message.error(surveyText("Failed to load today's submissions."));
     } finally {
       if (ownerRef.current === requestedFor) setLoading(false);
     }
@@ -81,7 +110,7 @@ export default function MySubmissions() {
 
   const fetchByRange = async () => {
     if (!dateRange?.[0] || !dateRange?.[1]) {
-      message.warning("Please select a date range.");
+      message.warning(surveyText("Please select a date range."));
       return;
     }
     const requestedFor = ownerId;
@@ -96,7 +125,7 @@ export default function MySubmissions() {
       if (ownerRef.current !== requestedFor) return;
       setRangeData(res.data?.data || null);
     } catch (e) {
-      if (ownerRef.current === requestedFor) message.error("Failed to load submissions for the selected range.");
+      if (ownerRef.current === requestedFor) message.error(surveyText("Failed to load submissions for the selected range."));
     } finally {
       setRangeLoading(false);
     }
@@ -116,21 +145,21 @@ export default function MySubmissions() {
 
   const rangeColumns = [
     {
-      title: "Date",
+      title: surveyText("Date"),
       dataIndex: "date",
-      render: (v) => dayjs(v).format("DD MMM YYYY"),
+      render: (v) => surveyDate(dayjs(v).toDate()),
     },
     {
-      title: "Submissions",
+      title: surveyText("Submissions"),
       dataIndex: "count",
       align: "center",
       render: (v) => <Tag color={v > 0 ? "green" : "default"}>{v}</Tag>,
     },
     {
-      title: "Status",
+      title: surveyText("Status"),
       dataIndex: "status",
       align: "center",
-      render: () => <Tag icon={<CheckCircleOutlined />} color="success">Synced</Tag>,
+      render: () => <Tag icon={<CheckCircleOutlined />} color="success">{surveyText("Synced")}</Tag>,
     },
   ];
 
@@ -142,9 +171,9 @@ export default function MySubmissions() {
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
         <Title level={4} style={{ margin: 0, color: "#002147" }}>
-          <FileTextOutlined style={{ marginRight: 8 }} />My Submissions
+          <FileTextOutlined style={{ marginRight: 8 }} />{surveyText("My Submissions")}
         </Title>
-        <Text type="secondary">All submissions are synced to server in real time</Text>
+        <Text type="secondary">{surveyText("All submissions are synced to server in real time")}</Text>
       </div>
 
       {/* Today's Summary */}
@@ -155,14 +184,14 @@ export default function MySubmissions() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 13 }}>
             <CalendarOutlined style={{ marginRight: 6 }} />
-            Today — {dayjs().format("DD MMM YYYY")}
+            {surveyText("Today —")} {surveyDate(new Date())}
           </Text>
           <Button
             size="small" icon={<ReloadOutlined />}
             onClick={() => { fetchToday(); refreshPending(); }} loading={loading}
             style={{ background: "rgba(255,255,255,0.15)", border: "none", color: "white" }}
           >
-            Refresh
+            {surveyText("Refresh")}
           </Button>
         </div>
         <Spin spinning={loading}>
@@ -170,7 +199,7 @@ export default function MySubmissions() {
             <div style={{ color: "white", fontSize: 48, fontWeight: 800, lineHeight: 1 }}>
               {todayTotal}
             </div>
-            <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>Total Submissions Today</div>
+            <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>{surveyText("Total Submissions Today")}</div>
           </div>
           <Row gutter={[8, 8]}>
             {Object.entries(FORM_KEYS).map(([key, meta]) => (
@@ -182,7 +211,7 @@ export default function MySubmissions() {
                   <div style={{ color: "white", fontWeight: 700, fontSize: 20 }}>
                     {todayCounts[key] ?? 0}
                   </div>
-                  <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 10 }}>{meta.label}</div>
+                  <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 10 }}>{surveyText(meta.label)}</div>
                 </div>
               </Col>
             ))}
@@ -201,14 +230,14 @@ export default function MySubmissions() {
           <div>
             <Text strong style={{ color: pendingUploads > 0 ? "#AD4E00" : "#135200" }}>
               {pendingUploads > 0
-                ? `${pendingUploads} survey${pendingUploads !== 1 ? "s" : ""} waiting to upload from this device`
-                : "No surveys waiting on this device"}
+                ? surveyText("Surveys waiting to upload from this device: {{part1}}", { part1: pendingUploads })
+                : surveyText("No surveys waiting on this device")}
             </Text>
             <br />
             <Text type="secondary" style={{ fontSize: 12 }}>
               {pendingUploads > 0
-                ? "They upload automatically when connected, or from Offline Saved Forms. Counts below include only uploaded surveys."
-                : "Submissions upload automatically when connected."}
+                ? surveyText("They upload automatically when connected, or from Offline Saved Forms. Counts below include only uploaded surveys.")
+                : surveyText("Submissions upload automatically when connected.")}
             </Text>
           </div>
         </div>
@@ -216,7 +245,7 @@ export default function MySubmissions() {
 
       {/* Date Range Lookup */}
       <Card
-        title={<Text strong><ClockCircleOutlined style={{ marginRight: 6 }} />Submission History</Text>}
+        title={<Text strong><ClockCircleOutlined style={{ marginRight: 6 }} />{surveyText("Submission History")}</Text>}
         style={{ borderRadius: 16 }}
       >
         <Space direction="vertical" style={{ width: "100%" }}>
@@ -224,27 +253,29 @@ export default function MySubmissions() {
             value={selectedForm}
             onChange={setSelectedForm}
             style={{ width: "100%" }}
-            placeholder="Select form type"
+            placeholder={surveyText("Select form type")}
           >
             {Object.entries(FORM_KEYS).map(([key, meta]) => (
-              <Option key={key} value={key}>{meta.label}</Option>
+              <Option key={key} value={key}>{surveyText(meta.label)}</Option>
             ))}
           </Select>
 
           <RangePicker
+            locale={surveyPickerLocale()}
+            placeholder={[surveyText("Start date"), surveyText("End date")]}
             style={{ width: "100%" }}
             onChange={setDateRange}
             disabledDate={(d) => d && d.isAfter(dayjs())}
             format="DD MMM YYYY"
             presets={[
-              { label: "Last 7 days", value: [dayjs().subtract(6, "day"), dayjs()] },
-              { label: "Last 30 days", value: [dayjs().subtract(29, "day"), dayjs()] },
-              { label: "This month", value: [dayjs().startOf("month"), dayjs()] },
+              { label: surveyText("Last 7 days"), value: [dayjs().subtract(6, "day"), dayjs()] },
+              { label: surveyText("Last 30 days"), value: [dayjs().subtract(29, "day"), dayjs()] },
+              { label: surveyText("This month"), value: [dayjs().startOf("month"), dayjs()] },
             ]}
           />
 
           <Button type="primary" onClick={fetchByRange} loading={rangeLoading} block>
-            View History
+            {surveyText("View History")}
           </Button>
 
           {rangeData && (
@@ -253,8 +284,8 @@ export default function MySubmissions() {
                 background: "#F6FFED", border: "1px solid #B7EB8F", borderRadius: 8,
                 padding: "8px 14px", display: "flex", justifyContent: "space-between",
               }}>
-                <Text strong>Total in range:</Text>
-                <Text strong style={{ color: "#52C41A" }}>{totalInRange} submissions</Text>
+                <Text strong>{surveyText("Total in range:")}</Text>
+                <Text strong style={{ color: "#52C41A" }}>{totalInRange} {surveyText("submissions")}</Text>
               </div>
               <Table
                 dataSource={rangeTableData}
@@ -262,7 +293,7 @@ export default function MySubmissions() {
                 pagination={{ pageSize: 10, size: "small" }}
                 size="small"
                 loading={rangeLoading}
-                locale={{ emptyText: <Empty description="No submissions in this range" /> }}
+                locale={{ emptyText: <Empty description={surveyText("No submissions in this range")} /> }}
               />
             </>
           )}

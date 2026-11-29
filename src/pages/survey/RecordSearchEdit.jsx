@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText } from "utils/surveyText";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -75,6 +77,7 @@ const isSkippableSectionKey = (key) =>
   key === "id" || /error/i.test(key) || /Combined$/.test(key) || /hidden/i.test(key);
 
 export default function RecordSearchEdit() {
+  useTranslation();
   const [searchParams] = useSearchParams();
   const { isSurveyor } = useAuth();
   const surveyor = isSurveyor();
@@ -142,7 +145,7 @@ export default function RecordSearchEdit() {
 
   const loadRecord = useCallback(async (id, { quiet = false } = {}) => {
     if (!id || !String(id).trim()) {
-      message.warning("Please enter a record ID");
+      message.warning(surveyText("Please enter a record ID"));
       return;
     }
     setSearching(true);
@@ -157,12 +160,12 @@ export default function RecordSearchEdit() {
       const rec = res.data?.data;
       if (isApiSuccess(res) && rec && typeof rec === "object" && (rec.id || rec.state)) {
         applyRecord(rec);
-        if (!quiet) message.success(res.data?.message || "Record found");
+        if (!quiet) message.success(res.data?.message || surveyText("Record found"));
       } else if (!quiet) {
-        message.error(apiErrorMessage(res, "Record not found"));
+        message.error(apiErrorMessage(res, surveyText("Record not found")));
       }
     } catch (err) {
-      if (!quiet) message.error(apiErrorMessage(err, "Error searching record. Please try again."));
+      if (!quiet) message.error(apiErrorMessage(err, surveyText("Error searching record. Please try again.")));
     } finally {
       setSearching(false);
     }
@@ -322,7 +325,7 @@ export default function RecordSearchEdit() {
       if (surveyor) {
         res = await api.post(`/form/routine-monitoring/edit-notifications/create/${record.id}`, payload);
         if (isApiSuccess(res)) {
-          message.success(res.data?.message || "Edit submitted. Waiting for admin approval.");
+          message.success(res.data?.message || surveyText("Edit submitted. Waiting for admin approval."));
           setEditing(false);
           // The record itself changes only after approval; show what the server holds.
           loadRecord(record.id, { quiet: true });
@@ -332,7 +335,7 @@ export default function RecordSearchEdit() {
       } else {
         res = await api.put(`/form/admin/routine-monitoring/${record.id}`, payload);
         if (isApiSuccess(res)) {
-          message.success(res.data?.message || "Record updated successfully");
+          message.success(res.data?.message || surveyText("Record updated successfully"));
           setEditing(false);
           // Refresh from the server's copy, not from what was typed.
           const rec = res.data?.data;
@@ -379,7 +382,7 @@ export default function RecordSearchEdit() {
     return (
       <Col xs={24} sm={surveyor || longText ? 24 : 12} key={key}>
         <Form.Item
-          label={<span>{label}{required && <span style={{ color: UNICEF_COLORS.red }}> *</span>}</span>}
+          label={<span>{surveyText(label)}{required && <span style={{ color: UNICEF_COLORS.red }}> *</span>}</span>}
           style={{ marginBottom: 12 }}
           validateStatus={missing || serverError ? "error" : ""}
           help={serverError || undefined}
@@ -411,16 +414,16 @@ export default function RecordSearchEdit() {
   const renderLocationSelect = (key, label, options, onChange, required) => {
     const opts = options.map((o) => ({ value: o.text, label: o.text }));
     if (basic[key] && !opts.some((o) => o.value === basic[key])) {
-      opts.unshift({ value: basic[key], label: `${basic[key]} (saved value — not in the active list)` });
+      opts.unshift({ value: basic[key], label: surveyText("{{part1}} (saved value — not in the active list)", { part1: basic[key] }) });
     }
     const serverError = basicErrors[key] || (key === "village" ? basicErrors.villageCode : null);
     return (
       <Col xs={24} sm={surveyor ? 24 : 12} key={key}>
         <Form.Item
-          label={<span>{label}{required && <span style={{ color: UNICEF_COLORS.red }}> *</span>}</span>}
+          label={<span>{surveyText(label)}{required && <span style={{ color: UNICEF_COLORS.red }}> *</span>}</span>}
           style={{ marginBottom: 12 }}
           validateStatus={(required && editing && valIsEmpty(basic[key])) || serverError ? "error" : ""}
-          help={serverError || (required && editing && valIsEmpty(basic[key]) ? "This field is required" : "")}
+          help={serverError || (required && editing && valIsEmpty(basic[key]) ? surveyText("This field is required") : "")}
         >
           <Select
             size="large"
@@ -429,7 +432,7 @@ export default function RecordSearchEdit() {
             optionFilterProp="label"
             value={basic[key] || undefined}
             disabled={!editing}
-            placeholder={`Select ${label}`}
+            placeholder={surveyText("Select {{part1}}", { part1: surveyText(label) })}
             onChange={onChange}
             options={opts}
           />
@@ -448,9 +451,9 @@ export default function RecordSearchEdit() {
         key,
         label: (
           <span style={{ fontWeight: 600 }}>
-            {label}
+            {surveyText(label)}
             {errCount > 0 && (
-              <Tag color="error" style={{ marginLeft: 8 }}>{errCount} to fix</Tag>
+              <Tag color="error" style={{ marginLeft: 8 }}>{errCount} {surveyText("to fix")}</Tag>
             )}
           </span>
         ),
@@ -489,12 +492,12 @@ export default function RecordSearchEdit() {
       <div style={{ marginBottom: 16 }}>
         <Space align="center" size={8}>
           <EditOutlined style={{ fontSize: 20, color: "#1CABE2" }} />
-          <Title level={surveyor ? 4 : 3} style={{ margin: 0, color: "#002147" }}>Fix Record</Title>
+          <Title level={surveyor ? 4 : 3} style={{ margin: 0, color: "#002147" }}>{surveyText("Fix Record")}</Title>
         </Space>
         <Text style={{ display: "block", color: "#6B7280", fontSize: 13, marginTop: 4 }}>
           {surveyor
-            ? "Correct the flagged information, then send it back for admin approval."
-            : "Find a routine-monitoring record and update it directly."}
+            ? surveyText("Correct the flagged information, then send it back for admin approval.")
+            : surveyText("Find a routine-monitoring record and update it directly.")}
         </Text>
       </div>
 
@@ -502,7 +505,7 @@ export default function RecordSearchEdit() {
       <Card style={{ borderRadius: 14, marginBottom: 16 }} bodyStyle={{ padding: 16 }}>
         <Input
           size="large"
-          placeholder="Enter Record ID"
+          placeholder={surveyText("Enter Record ID")}
           value={recordId}
           onChange={(e) => setRecordId(e.target.value)}
           onPressEnter={() => loadRecord(recordId)}
@@ -517,14 +520,14 @@ export default function RecordSearchEdit() {
           loading={searching}
           onClick={() => loadRecord(recordId)}
         >
-          Search
+          {surveyText("Search")}
         </Button>
       </Card>
 
       {/* Empty state */}
       {!record && !searching && (
         <Card style={{ borderRadius: 14 }}>
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Search for a record to view and edit it" style={{ padding: 24 }} />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={surveyText("Search for a record to view and edit it")} style={{ padding: 24 }} />
         </Card>
       )}
 
@@ -532,7 +535,7 @@ export default function RecordSearchEdit() {
       {record && (
         <Card style={{ borderRadius: 14 }} bodyStyle={{ padding: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-            <Text strong style={{ fontSize: 16 }}>Record Details</Text>
+            <Text strong style={{ fontSize: 16 }}>{surveyText("Record Details")}</Text>
             <Tag color="blue" style={{ margin: 0 }}>#{record.id}</Tag>
           </div>
 
@@ -549,7 +552,7 @@ export default function RecordSearchEdit() {
               }}
               style={{ marginBottom: 16, borderRadius: 10 }}
             >
-              Edit Record
+              {surveyText("Edit Record")}
             </Button>
           )}
 
@@ -559,8 +562,8 @@ export default function RecordSearchEdit() {
               showIcon
               style={{ marginBottom: 16 }}
               message={surveyor
-                ? "Your changes are sent to the admin for approval before they are applied."
-                : "Your changes will be applied directly to the record."}
+                ? surveyText("Your changes are sent to the admin for approval before they are applied.")
+                : surveyText("Your changes will be applied directly to the record.")}
             />
           )}
 
@@ -573,7 +576,7 @@ export default function RecordSearchEdit() {
               )}
             </Row>
 
-            <Divider orientation="left" plain style={{ margin: "8px 0 16px" }}>Basic Information</Divider>
+            <Divider orientation="left" plain style={{ margin: "8px 0 16px" }}>{surveyText("Basic Information")}</Divider>
             <Row gutter={16}>
               {/* State → District → Block → Village as cascading dropdowns (like the form) */}
               {renderLocationSelect("state", "State", getStateOptions(), handleStateChange, true)}
@@ -595,7 +598,7 @@ export default function RecordSearchEdit() {
 
             {sectionPanels.length > 0 && (
               <>
-                <Divider orientation="left" plain style={{ margin: "8px 0 16px" }}>Section Data</Divider>
+                <Divider orientation="left" plain style={{ margin: "8px 0 16px" }}>{surveyText("Section Data")}</Divider>
                 <Collapse items={sectionPanels} activeKey={activeKeys} onChange={setActiveKeys} />
               </>
             )}
@@ -605,9 +608,9 @@ export default function RecordSearchEdit() {
           {editing && !surveyor && (
             <Space style={{ marginTop: 8 }}>
               <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
-                {saveLabel}
+                {surveyText(saveLabel)}
               </Button>
-              <Button icon={<CloseOutlined />} onClick={cancelEdit} disabled={saving}>Cancel</Button>
+              <Button icon={<CloseOutlined />} onClick={cancelEdit} disabled={saving}>{surveyText("Cancel")}</Button>
             </Space>
           )}
         </Card>
@@ -623,7 +626,7 @@ export default function RecordSearchEdit() {
           padding: 12, display: "flex", gap: 10,
         }}>
           <Button size="large" onClick={cancelEdit} disabled={saving} style={{ flex: "0 0 38%", borderRadius: 10 }}>
-            Cancel
+            {surveyText("Cancel")}
           </Button>
           <Button
             type="primary"
@@ -633,7 +636,7 @@ export default function RecordSearchEdit() {
             onClick={handleSave}
             style={{ flex: 1, borderRadius: 10, fontWeight: 600 }}
           >
-            {saveLabel}
+            {surveyText(saveLabel)}
           </Button>
         </div>
       )}

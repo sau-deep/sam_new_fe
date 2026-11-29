@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { surveyText } from "utils/surveyText";
 import { useEffect, useState } from "react";
 import {
   Card, Form, Input, Button, Typography, Avatar, Tag,
@@ -39,6 +41,7 @@ const apiErrorMessage = (err, fallback) =>
   err?.response?.data?.message || err?.response?.data?.error || fallback;
 
 export default function Profile() {
+  useTranslation();
   const { user, getPrimaryRole, updateUserName, isOfflineMode } = useAuth();
   const [detailsForm] = Form.useForm();
   const [passwordForm] = Form.useForm();
@@ -49,7 +52,7 @@ export default function Profile() {
 
   const role = getPrimaryRole();
   const { verdict: updateVerdict } = useUpdateStatus();
-  const roleStyle = ROLE_LABELS[role] || { label: "User", color: "#6B7280", bg: "#F3F4F6" };
+  const roleStyle = ROLE_LABELS[role] || { label: surveyText("User"), color: "#6B7280", bg: "#F3F4F6" };
 
   // Assigned state comes from the server: the login response only carries
   // `state` for state admins, so surveyors etc. would otherwise show nothing.
@@ -86,16 +89,16 @@ export default function Profile() {
       });
       // SAMResponse errors come back as HTTP 200 with success:false.
       if (!res?.data?.success) {
-        message.error(res?.data?.message || "Failed to update details. Please try again.");
+        message.error(res?.data?.message || surveyText("Failed to update details. Please try again."));
         return;
       }
       const saved = res.data.data || {};
       setAccount((prev) => ({ ...prev, ...saved }));
       updateUserName(saved.name);
-      message.success(res.data.message || "Profile updated successfully.");
+      message.success(res.data.message || surveyText("Profile updated successfully."));
       closeDetails();
     } catch (err) {
-      message.error(apiErrorMessage(err, "Failed to update details. Please try again."));
+      message.error(apiErrorMessage(err, surveyText("Failed to update details. Please try again.")));
     } finally {
       setSavingDetails(false);
     }
@@ -111,13 +114,13 @@ export default function Profile() {
         newPassword: values.newPassword,
       });
       if (!res?.data?.success) {
-        message.error(res?.data?.message || "Failed to change password. Please try again.");
+        message.error(res?.data?.message || surveyText("Failed to change password. Please try again."));
         return;
       }
-      message.success(res.data.message || "Password changed successfully.");
+      message.success(res.data.message || surveyText("Password changed successfully."));
       closePassword();
     } catch (err) {
-      message.error(apiErrorMessage(err, "Failed to change password. Please try again."));
+      message.error(apiErrorMessage(err, surveyText("Failed to change password. Please try again.")));
     } finally {
       setSavingPassword(false);
     }
@@ -126,8 +129,8 @@ export default function Profile() {
   return (
     <div style={{ padding: "24px", maxWidth: 640, margin: "0 auto" }}>
       <div style={{ marginBottom: 24 }}>
-        <Title level={4} style={{ color: "#002147", margin: 0 }}>My Profile</Title>
-        <Text type="secondary">View and update your account information.</Text>
+        <Title level={4} style={{ color: "#002147", margin: 0 }}>{surveyText("My Profile")}</Title>
+        <Text type="secondary">{surveyText("View and update your account information.")}</Text>
       </div>
 
       <Card
@@ -145,7 +148,7 @@ export default function Profile() {
             }}
           />
           <Title level={5} style={{ margin: 0, color: "#111827" }}>
-            {displayName || "User"}
+            {displayName || surveyText("User")}
           </Title>
           <div style={{ marginTop: 10 }}>
             <Tag
@@ -159,7 +162,7 @@ export default function Profile() {
                 padding: "3px 12px",
               }}
             >
-              {roleStyle.label}
+              {surveyText(roleStyle.label)}
             </Tag>
           </div>
         </div>
@@ -167,13 +170,13 @@ export default function Profile() {
         <Divider style={{ margin: "0 0 20px" }} />
 
         <Descriptions column={1} size="small" labelStyle={{ color: "#6B7280", fontWeight: 500 }}>
-          <Descriptions.Item label="Full Name">{displayName || "—"}</Descriptions.Item>
-          <Descriptions.Item label="Phone Number">{phoneNumber || "—"}</Descriptions.Item>
-          <Descriptions.Item label="State">{stateLabel}</Descriptions.Item>
-          <Descriptions.Item label="Role">{roleStyle.label}</Descriptions.Item>
-          <Descriptions.Item label="Login ID">{getCurrentOwnerId() || "—"}</Descriptions.Item>
+          <Descriptions.Item label={surveyText("Full Name")}>{displayName || "—"}</Descriptions.Item>
+          <Descriptions.Item label={surveyText("Phone Number")}>{phoneNumber || "—"}</Descriptions.Item>
+          <Descriptions.Item label={surveyText("State")}>{stateLabel}</Descriptions.Item>
+          <Descriptions.Item label={surveyText("Role")}>{surveyText(roleStyle.label)}</Descriptions.Item>
+          <Descriptions.Item label={surveyText("Login ID")}>{getCurrentOwnerId() || "—"}</Descriptions.Item>
           {(updateVerdict?.level === "recommended" || updateVerdict?.level === "required") && (
-            <Descriptions.Item label="App updates">Update available</Descriptions.Item>
+            <Descriptions.Item label={surveyText("App updates")}>{surveyText("Update available")}</Descriptions.Item>
           )}
         </Descriptions>
 
@@ -188,7 +191,7 @@ export default function Profile() {
             disabled={!canEdit}
             style={{ ...primaryBtnStyle, flex: "1 1 200px" }}
           >
-            Edit Details
+            {surveyText("Edit Details")}
           </Button>
           <Button
             icon={<SafetyOutlined />}
@@ -197,19 +200,19 @@ export default function Profile() {
             disabled={isOfflineMode()}
             style={{ borderRadius: 8, fontWeight: 600, flex: "1 1 200px" }}
           >
-            Change Password
+            {surveyText("Change Password")}
           </Button>
         </div>
         {isOfflineMode() && (
           <Text type="secondary" style={{ display: "block", marginTop: 12, fontSize: 12 }}>
-            You are offline. Connect to the internet to update your details or password.
+            {surveyText("You are offline. Connect to the internet to update your details or password.")}
           </Text>
         )}
       </Card>
 
       {/* Edit Details */}
       <Modal
-        title={<Space><EditOutlined /> Edit Details</Space>}
+        title={<Space><EditOutlined /> {surveyText("Edit Details")}</Space>}
         open={detailsOpen}
         onCancel={closeDetails}
         footer={null}
@@ -225,32 +228,32 @@ export default function Profile() {
           style={{ marginTop: 16 }}
         >
           <Form.Item
-            label="Full Name"
+            label={surveyText("Full Name")}
             name="name"
             rules={[
-              { required: true, whitespace: true, message: "Please enter your name." },
-              { max: 100, message: "Name must be at most 100 characters." },
+              { required: true, whitespace: true, message: surveyText("Please enter your name.") },
+              { max: 100, message: surveyText("Name must be at most 100 characters.") },
             ]}
           >
             <Input
               prefix={<UserOutlined style={{ color: "#9CA3AF" }} />}
-              placeholder="Enter your full name"
+              placeholder={surveyText("Enter your full name")}
               size="large"
               maxLength={100}
             />
           </Form.Item>
 
           <Form.Item
-            label="Phone Number"
+            label={surveyText("Phone Number")}
             name="phoneNumber"
             rules={[
-              { required: true, message: "Please enter your phone number." },
-              { pattern: /^[0-9]{10}$/, message: "Phone number must be exactly 10 digits." },
+              { required: true, message: surveyText("Please enter your phone number.") },
+              { pattern: /^[0-9]{10}$/, message: surveyText("Phone number must be exactly 10 digits.") },
             ]}
           >
             <Input
               prefix={<PhoneOutlined style={{ color: "#9CA3AF" }} />}
-              placeholder="10-digit mobile number"
+              placeholder={surveyText("10-digit mobile number")}
               size="large"
               maxLength={10}
               inputMode="numeric"
@@ -258,9 +261,9 @@ export default function Profile() {
           </Form.Item>
 
           <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 8 }}>
-            <Button onClick={closeDetails} disabled={savingDetails}>Cancel</Button>
+            <Button onClick={closeDetails} disabled={savingDetails}>{surveyText("Cancel")}</Button>
             <Button type="primary" htmlType="submit" loading={savingDetails} style={primaryBtnStyle}>
-              Save Changes
+              {surveyText("Save Changes")}
             </Button>
           </div>
         </Form>
@@ -268,7 +271,7 @@ export default function Profile() {
 
       {/* Change Password */}
       <Modal
-        title={<Space><SafetyOutlined /> Change Password</Space>}
+        title={<Space><SafetyOutlined /> {surveyText("Change Password")}</Space>}
         open={passwordOpen}
         onCancel={closePassword}
         footer={null}
@@ -276,7 +279,7 @@ export default function Profile() {
         maskClosable={!savingPassword}
       >
         <Text type="secondary" style={{ display: "block", margin: "8px 0 16px", fontSize: 13 }}>
-          Choose a strong password. Minimum 8 characters.
+          {surveyText("Choose a strong password. Minimum 8 characters.")}
         </Text>
 
         <Form
@@ -286,59 +289,59 @@ export default function Profile() {
           requiredMark={false}
         >
           <Form.Item
-            label="Current Password"
+            label={surveyText("Current Password")}
             name="currentPassword"
-            rules={[{ required: true, message: "Please enter your current password." }]}
+            rules={[{ required: true, message: surveyText("Please enter your current password.") }]}
           >
             <Input.Password
               prefix={<LockOutlined style={{ color: "#9CA3AF" }} />}
-              placeholder="Enter current password"
+              placeholder={surveyText("Enter current password")}
               size="large"
             />
           </Form.Item>
 
           <Form.Item
-            label="New Password"
+            label={surveyText("New Password")}
             name="newPassword"
             rules={[
-              { required: true, message: "Please enter a new password." },
-              { min: 8, message: "Password must be at least 8 characters." },
+              { required: true, message: surveyText("Please enter a new password.") },
+              { min: 8, message: surveyText("Password must be at least 8 characters.") },
             ]}
           >
             <Input.Password
               prefix={<LockOutlined style={{ color: "#9CA3AF" }} />}
-              placeholder="Enter new password (min. 8 characters)"
+              placeholder={surveyText("Enter new password (min. 8 characters)")}
               size="large"
             />
           </Form.Item>
 
           <Form.Item
-            label="Confirm New Password"
+            label={surveyText("Confirm New Password")}
             name="confirmPassword"
             dependencies={["newPassword"]}
             rules={[
-              { required: true, message: "Please confirm your new password." },
+              { required: true, message: surveyText("Please confirm your new password.") },
               ({ getFieldValue }) => ({
                 validator(_, value) {
                   if (!value || getFieldValue("newPassword") === value) {
                     return Promise.resolve();
                   }
-                  return Promise.reject(new Error("Passwords do not match."));
+                  return Promise.reject(new Error(surveyText("Passwords do not match.")));
                 },
               }),
             ]}
           >
             <Input.Password
               prefix={<LockOutlined style={{ color: "#9CA3AF" }} />}
-              placeholder="Re-enter new password"
+              placeholder={surveyText("Re-enter new password")}
               size="large"
             />
           </Form.Item>
 
           <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 8 }}>
-            <Button onClick={closePassword} disabled={savingPassword}>Cancel</Button>
+            <Button onClick={closePassword} disabled={savingPassword}>{surveyText("Cancel")}</Button>
             <Button type="primary" htmlType="submit" loading={savingPassword} style={primaryBtnStyle}>
-              Update Password
+              {surveyText("Update Password")}
             </Button>
           </div>
         </Form>

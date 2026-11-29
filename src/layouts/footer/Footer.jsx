@@ -1,3 +1,4 @@
+import { surveyText } from "utils/surveyText";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Modal, Button } from "antd";
@@ -16,9 +17,9 @@ function ServerHealthIndicator() {
   const status = useServerHealth();
 
   const config = {
-    up: { color: "#22c55e", label: "Server online" },
-    down: { color: "#ef4444", label: "Server offline — app in offline mode" },
-    checking: { color: "#9ca3af", label: "Checking server…" },
+    up: { color: "#22c55e", label: surveyText("Server online") },
+    down: { color: "#ef4444", label: surveyText("Server offline — app in offline mode") },
+    checking: { color: "#9ca3af", label: surveyText("Checking server…") },
   }[status];
 
   return (
@@ -152,7 +153,7 @@ export default function Footer() {
         footer={null}
         title={
           <span style={{ color: "#002147", fontWeight: 700 }}>
-            Institute of Economic Growth Technical Support Partner Team
+            {surveyText("Institute of Economic Growth Technical Support Partner Team")}
           </span>
         }
         width={480}
@@ -171,7 +172,7 @@ export default function Footer() {
             >
               <div style={{ fontWeight: 700, color: "#002147", fontSize: 14 }}>{member.name}</div>
               {member.role && (
-                <div style={{ color: "#6B7280", fontSize: 12, marginTop: 2 }}>{member.role}</div>
+                <div style={{ color: "#6B7280", fontSize: 12, marginTop: 2 }}>{surveyText(member.role)}</div>
               )}
             </div>
           ))}

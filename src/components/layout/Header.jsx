@@ -53,23 +53,23 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
     if (forcedOffline) {
       setForcedOffline(false);
       if (!realOnline) {
-        message.info("Online mode selected — will activate when network is available.");
+        message.info(surveyText("Online mode selected — will activate when network is available."));
       } else if (serverDown) {
-        message.info("Online mode selected — will activate when the server is reachable.");
+        message.info(surveyText("Online mode selected — will activate when the server is reachable."));
       } else {
-        message.success("Back online — forms will be uploaded automatically.");
+        message.success(surveyText("Back online — forms will be uploaded automatically."));
       }
     } else {
       if (!realOnline) {
-        message.warning("No network connection available.");
+        message.warning(surveyText("No network connection available."));
         return;
       }
       if (serverDown) {
-        message.warning("Server is unreachable — already in offline mode.");
+        message.warning(surveyText("Server is unreachable — already in offline mode."));
         return;
       }
       setForcedOffline(true);
-      message.info("Offline mode activated. Forms will be saved locally.");
+      message.info(surveyText("Offline mode activated. Forms will be saved locally."));
     }
   };
 
@@ -105,7 +105,7 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
       </div>
 
       {/* Online / Offline toggle pill */}
-      <Tooltip title={tooltipText}>
+      <Tooltip title={surveyText(tooltipText)}>
         <div
           role="button"
           aria-pressed={!isOnline}
@@ -135,7 +135,7 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
       </Tooltip>
 
       {/* My reported issues */}
-      <Tooltip title="My Reported Issues">
+      <Tooltip title={surveyText("My Reported Issues")}>
         <Badge count={issueCount} size="small" offset={[-2, 2]}>
           <Button
             type="text"
@@ -242,10 +242,10 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
       {/* App title */}
       <div style={{ flex: 1 }}>
         <div style={{ fontWeight: 600, fontSize: 15, color: "#111827" }}>
-          Hot-Spot Identification & Micro-Targeting
+          {surveyText("Hot-Spot Identification & Micro-Targeting")}
         </div>
         <div style={{ fontSize: 11, color: "#9CA3AF" }}>
-          Child Malnutrition Interventions · Wasting Among Under-Five Children
+          {surveyText("Child Malnutrition Interventions · Wasting Among Under-Five Children")}
         </div>
       </div>
 
@@ -253,10 +253,10 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
         {/* Network status — flips to Offline when /health reports server down */}
         <Tooltip title={
           isOnline
-            ? "Online"
+            ? surveyText("Online")
             : serverDown
-              ? "Server unreachable — offline mode (forms saved locally)"
-              : "Offline — forms saved locally"
+              ? surveyText("Server unreachable — offline mode (forms saved locally)")
+              : surveyText("Offline — forms saved locally")
         }>
           <div style={{
             display: "flex", alignItems: "center", gap: 5,
@@ -287,7 +287,7 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
         </Select>
 
         {/* Notifications */}
-        <Tooltip title="Notifications">
+        <Tooltip title={surveyText("Notifications")}>
           <Badge count={notifCount} size="small">
             <Button
               type="text"
@@ -304,7 +304,7 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
           border: "none", borderRadius: 20, fontWeight: 600, fontSize: 11,
           padding: "2px 10px",
         }}>
-          {roleStyle.label}
+          {surveyText(roleStyle.label)}
         </Tag>
 
         {/* User avatar + dropdown */}
@@ -316,7 +316,7 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
             />
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", lineHeight: 1.2 }}>
-                {user?.name || user?.username || "User"}
+                {user?.name || user?.username || surveyText("User")}
               </span>
               {user?.state && (
                 <span style={{ fontSize: 11, color: "#9CA3AF" }}>{user.state}</span>
