@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Layout, Menu, Badge } from "antd";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { APP_VERSION } from "../../constants/appInfo";
 import { ROLES } from "../../config";
 import IEGLogo from "../../assets/img/Institute-of-Economic-Growth.png";
 import {
@@ -232,7 +233,7 @@ export default function Sidebar({ collapsed, notifCount = 0 }) {
           position: "absolute", bottom: 16, left: 0, right: 0,
           display: "flex", justifyContent: "center",
         }}>
-          <div style={{ color: "rgba(255,255,255,0.3)", fontSize: 11 }}>v2.0.0</div>
+          <div style={{ color: "rgba(255,255,255,0.3)", fontSize: 11 }}>{APP_VERSION}</div>
         </div>
       )}
     </Sider>
