@@ -12,16 +12,15 @@ import { useAuth } from "../../context/AuthContext";
 import { useEffectiveNetworkStatus } from "../../utils/networkState";
 import api from "../../services/axiosInstance";
 import { ROLES } from "../../config";
-import { DisconnectOutlined, EyeOutlined, SaveOutlined } from "@ant-design/icons";
+import { DisconnectOutlined, EyeOutlined } from "@ant-design/icons";
 
 const { Content } = Layout;
 
-// Role-aware offline banner shown below the header when network is lost
-function OfflineBanner({ isSurveyor }) {
+function ReadOnlyOfflineBanner() {
   useTranslation();
   return (
     <div style={{
-      background: isSurveyor ? "#7C2D12" : "#1C1917",
+      background: "#1C1917",
       color: "white",
       padding: "8px 20px",
       display: "flex",
@@ -29,24 +28,13 @@ function OfflineBanner({ isSurveyor }) {
       gap: 10,
       fontSize: 13,
       fontWeight: 500,
-      borderBottom: `2px solid ${isSurveyor ? "#D45800" : "#44403C"}`,
+      borderBottom: "2px solid #44403C",
     }}>
-      <DisconnectOutlined style={{ fontSize: 15, color: isSurveyor ? "#FF7A3D" : "#A8A29E", flexShrink: 0 }} />
-      {isSurveyor ? (
-        <>
-          <SaveOutlined style={{ fontSize: 13, color: "#FF7A3D" }} />
-          <span>
-            <strong>{surveyText("Offline mode")}</strong> — {surveyText("forms will be saved to your device and uploaded automatically when connection returns.")}
-          </span>
-        </>
-      ) : (
-        <>
-          <EyeOutlined style={{ fontSize: 13, color: "#A8A29E" }} />
-          <span>
-            <strong>{surveyText("Read-only mode")}</strong> — {surveyText("you are offline. Data cannot be submitted or modified until connection is restored.")}
-          </span>
-        </>
-      )}
+      <DisconnectOutlined style={{ fontSize: 15, color: "#A8A29E", flexShrink: 0 }} />
+      <EyeOutlined style={{ fontSize: 13, color: "#A8A29E" }} />
+      <span>
+        <strong>{surveyText("Read-only mode")}</strong> — {surveyText("you are offline. Data cannot be submitted or modified until connection is restored.")}
+      </span>
     </div>
   );
 }
@@ -88,7 +76,6 @@ export default function AppLayout() {
             notifCount={0}
             hideSidebarToggle
           />
-          {!isOnline && <OfflineBanner isSurveyor />}
           <UpdateBanner />
           <Content style={{
             minHeight: "calc(100vh - 56px)",
@@ -117,7 +104,7 @@ export default function AppLayout() {
           onToggle={() => setCollapsed((c) => !c)}
           notifCount={notifCount}
         />
-        {!isOnline && <OfflineBanner isSurveyor={false} />}
+        {!isOnline && <ReadOnlyOfflineBanner />}
         <UpdateBanner />
         <Content style={{
           minHeight: "calc(100vh - 64px)",
