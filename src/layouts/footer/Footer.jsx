@@ -1,3 +1,4 @@
+import AppVersion from "../../components/layout/AppVersion";
 import { useState } from "react";
 import { Modal, Button } from "antd";
 import { Link } from "react-router-dom";
@@ -62,7 +63,8 @@ export default function Footer() {
 
   return (
     <>
-      <footer style={{
+      <footer style={{ background: "#002147", color: "white" }}>
+      <div style={{
         position: "relative",
         background: "#002147",
         display: "flex",
@@ -142,6 +144,10 @@ export default function Footer() {
           </Button>
           <ServerHealthIndicator />
         </div>
+      </div>
+      <div style={{ padding: "0 16px 10px", textAlign: "center", fontSize: 12 }}>
+        <AppVersion />
+      </div>
       </footer>
 
       <Modal

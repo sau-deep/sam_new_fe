@@ -8,7 +8,7 @@ import api from "../../services/axiosInstance";
 import { ROLES } from "../../config";
 import { LANGUAGES } from "../../constants";
 import IEGLogo from "../../assets/img/Institute-of-Economic-Growth.png";
-import { APP_VERSION } from "../../constants/appInfo";
+import AppVersion from "../../components/layout/AppVersion";
 
 const { Option } = Select;
 
@@ -303,7 +303,7 @@ export default function Login() {
             CMAM Programme · IEG · All rights reserved
           </span>
           <div style={{ fontSize: 11, color: "#C3D4E8", marginTop: 4 }} data-testid="app-version">
-            Version {APP_VERSION}
+            Version <AppVersion />
           </div>
           <div style={{ marginTop: 6 }}>
             <a
