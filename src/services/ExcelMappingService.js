@@ -1,3 +1,4 @@
+import { buildChildId } from '../pages/survey/payload/childId';
 /**
  * Excel Mapping Service - Frontend-only solution for routine monitoring data export
  * Handles complex multiple-choice fields and "Others" options without backend changes
@@ -358,18 +359,7 @@ class ExcelMappingService {
       excelRow.gi8a = safe(record.hhHeadReligion);
       excelRow.gi8a_other_text = safe(record.hhHeadReligionOther);
       excelRow.gi8b = safe(record.hhHeadCaste);
-      const computeChildId = (r) => {
-        if (!r.districtCode && !r.blockCode) return '';
-        const dc = String(r.districtCode    || '').padStart(3, '0').slice(-3);
-        // Block codes are 4 digits (rural) or 6 digits (urban local bodies); pad, never truncate.
-        const bc = String(r.blockCode       || '').padStart(4, '0');
-        const vc = String(r.villageCode     || '').padStart(2, '0').slice(-2);
-        const cc = String(r.clusterCode     || '').padStart(2, '0').slice(-2);
-        const sc = String(r.structureCode   || '').padStart(2, '0').slice(-2);
-        const hh = String(r.householdNumber || '').padStart(3, '0').slice(-3);
-        return dc + bc + vc + cc + sc + hh;
-      };
-      excelRow.childId = record.childId || computeChildId(record);
+      excelRow.childId = record.childId || buildChildId(record) || '';
       excelRow.primaryCaregiver = safe(record.primaryCaregiver);
       excelRow.careGiverInterview = safe(record.careGiverInterview);
       excelRow.caregiverName = safe(record.caregiverName);

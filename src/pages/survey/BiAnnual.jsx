@@ -1,3 +1,4 @@
+import { buildChildId } from './payload/childId';
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import styles from "./survey.module.css";
@@ -860,7 +861,9 @@ const step0ValidationSchema = Yup.object({
   hhHeadCaste: Yup.string().required("This is required field"), // GI8b
   block: Yup.string().required("This is required field"),
   village: Yup.string().required("This is required field"),
-  villageCode: Yup.string()
+  districtCode: Yup.string().max(3, "District code must be at most 3 characters"),
+  blockCode: Yup.string().max(6, "Block code must be at most 6 characters"),
+  villageCode: Yup.string().max(2, "Village code must be at most 2 characters")
     .required("This is a required field"),
   clusterCode: Yup.string().min(1, 'Max 2 digit allowed')
     .max(2, 'Max 2 digit allowed')
@@ -1554,23 +1557,11 @@ const BiAnnual = () => {
     String(date.getMonth() + 1).padStart(2, '0') + '-' +
     String(date.getDate()).padStart(2, '0');
 
-  const resolveChildId = formValue => {
-    try {
-      const formattedDistrictCode = address?.district_code ? address.district_code.toString().padStart(3, '0') : '000';
-      const formattedBlockCode = address?.block_code ? address.block_code.toString().padStart(4, '0') : '0000';
-      const formattedVillageCode = formValue?.villageCode ? formValue.villageCode.toString().padStart(2, '0').slice(-2) : '00';
-      const formattedClusterCode = formValue?.clusterCode ? formValue.clusterCode.toString().padStart(2, '0') : '00';
-      const formattedStructureCode = formValue?.structureCode ? formValue.structureCode.toString().padStart(2, '0') : '00';
-      const formattedHouseholdNumber = formValue?.householdNumber ? formValue.householdNumber.toString().padStart(3, '0') : '000';
-      // Concatenate all formatted values
-      const childId = formattedDistrictCode + formattedBlockCode + formattedVillageCode + formattedClusterCode + formattedStructureCode + formattedHouseholdNumber;
-
-      return childId;
-    } catch (error) {
-      console.error('Error in resolveChildId:', error);
-      return '';  // child_id is varchar(16); a longer sentinel is rejected by the DB
-    }
-  }
+  const resolveChildId = values => buildChildId({
+    ...values,
+    districtCode: values.districtCode || address?.district_code,
+    blockCode: values.blockCode || address?.block_code,
+  }) || '';
 
   // Calculate child age in months from date of birth
   const getDobMonths = date => {

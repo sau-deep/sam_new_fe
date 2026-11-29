@@ -14,6 +14,8 @@ import { clearFormLocationCache } from "../../services/formLocationService";
 import { clearFormLocationsCache } from "../../utils/formLocations";
 import { StateList } from "../../constants/locations";
 
+const CODE_LIMITS = Object.freeze({ district: 3, block: 6, village: 2 });
+
 const { Title, Text } = Typography;
 const { Option } = Select;
 
@@ -42,6 +44,7 @@ export default function FormLocationManagement() {
 
   // Table view — which form tab is active
   const [formKey, setFormKey]       = useState(FORMS[0].key);
+  const [locationSearch, setLocationSearch] = useState("");
   const [assigned, setAssigned]     = useState([]);
   const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting]   = useState(false);
@@ -195,8 +198,13 @@ export default function FormLocationManagement() {
 
   // ─── Submit ───────────────────────────────────────────────────────────────
 
-  const postEntry = (fk, payload) =>
-    api.post(`/admin/form-location/${fk}`, payload).then((res) => {
+  const postEntry = async (fk, payload) => {
+    for (const [field, max] of Object.entries(CODE_LIMITS)) {
+      if (String(payload[field + "Code"] ?? "").trim().length > max) {
+        throw new Error(`${field} code must be at most ${max} characters`);
+      }
+    }
+    return api.post(`/admin/form-location/${fk}`, payload).then((res) => {
       if (res.data?.success === false) {
         const err = new Error(res.data?.message || "Request failed");
         err.response = { data: res.data };
@@ -204,6 +212,7 @@ export default function FormLocationManagement() {
       }
       return res;
     });
+  };
 
   const handleSubmit = async () => {
     try {
@@ -517,6 +526,12 @@ export default function FormLocationManagement() {
   const activeCount   = assigned.filter(r => r.isActive).length;
   const inactiveCount = assigned.length - activeCount;
 
+  const query = locationSearch.trim().toLowerCase();
+  const visibleLocations = assigned.filter(row =>
+    [row.state, row.stateCode, row.district, row.districtCode, row.block, row.blockCode,
+      row.village, row.villageCode].some(value => String(value ?? "").toLowerCase().includes(query))
+  );
+
   const columns = [
     { title: "#", key: "index", width: 50, render: (_, __, i) => i + 1 },
     { title: "State",    dataIndex: "state",    key: "state" },
@@ -778,7 +793,7 @@ export default function FormLocationManagement() {
                           rules={[{ required: true, message: "Enter district name" }, { min: 2 }]}>
                           <Input placeholder="District name" maxLength={100} disabled={!customStateName} />
                         </Form.Item>
-                        <Form.Item label="District Code" name="customDistrictCode"
+                        <Form.Item label="District Code (max 3 characters)" name="customDistrictCode"
                           rules={[
                             { required: true, message: "Enter district code" },
                             { max: 3, message: "Max 3 characters" },
@@ -792,7 +807,7 @@ export default function FormLocationManagement() {
                           rules={[{ required: true, message: "Enter block name" }, { min: 2 }]}>
                           <Input placeholder="Block name" maxLength={100} disabled={!customStateName} />
                         </Form.Item>
-                        <Form.Item label="Block Code" name="customBlockCode"
+                        <Form.Item label="Block Code (max 6 characters)" name="customBlockCode"
                           rules={[
                             { required: true, message: "Enter block code" },
                             { max: 6, message: "Max 6 characters" },
@@ -806,13 +821,13 @@ export default function FormLocationManagement() {
                           rules={[{ required: true, message: "Enter village name" }, { min: 2 }]}>
                           <Input placeholder="Village name" maxLength={150} disabled={!customStateName} />
                         </Form.Item>
-                        <Form.Item label="Village Code" name="customVillageCode"
+                        <Form.Item label="Village Code (max 2 characters)" name="customVillageCode"
                           rules={[
                             { required: true, message: "Enter village code" },
-                            { max: 6, message: "Max 6 digits" },
+                            { max: 2, message: "Max 2 digits" },
                             { pattern: /^[0-9]+$/, message: "Numbers only, no alphabets" },
                           ]}>
-                          <Input placeholder="e.g. 10001" maxLength={6} disabled={!customStateName}
+                          <Input placeholder="e.g. 01" maxLength={2} disabled={!customStateName}
                             onKeyPress={(e) => { if (!/[0-9]/.test(e.key)) e.preventDefault(); }} />
                         </Form.Item>
                       </Col>
@@ -869,7 +884,7 @@ export default function FormLocationManagement() {
                           rules={[{ required: true, message: "Enter block name" }, { min: 2 }]}>
                           <Input placeholder="Block name" maxLength={100} disabled={!customSelDistrict} />
                         </Form.Item>
-                        <Form.Item label="Block Code" name="customBlockCode"
+                        <Form.Item label="Block Code (max 6 characters)" name="customBlockCode"
                           rules={[
                             { required: true, message: "Enter block code" },
                             { max: 6, message: "Max 6 characters" },
@@ -883,13 +898,13 @@ export default function FormLocationManagement() {
                           rules={[{ required: true, message: "Enter village name" }, { min: 2 }]}>
                           <Input placeholder="Village name" maxLength={150} disabled={!customSelDistrict} />
                         </Form.Item>
-                        <Form.Item label="Village Code" name="customVillageCode"
+                        <Form.Item label="Village Code (max 2 characters)" name="customVillageCode"
                           rules={[
                             { required: true, message: "Enter village code" },
-                            { max: 6, message: "Max 6 digits" },
+                            { max: 2, message: "Max 2 digits" },
                             { pattern: /^[0-9]+$/, message: "Numbers only, no alphabets" },
                           ]}>
-                          <Input placeholder="e.g. 10001" maxLength={6} disabled={!customSelDistrict}
+                          <Input placeholder="e.g. 01" maxLength={2} disabled={!customSelDistrict}
                             onKeyPress={(e) => { if (!/[0-9]/.test(e.key)) e.preventDefault(); }} />
                         </Form.Item>
                       </Col>
@@ -971,13 +986,13 @@ export default function FormLocationManagement() {
                           rules={[{ required: true, message: "Enter village name" }, { min: 2 }]}>
                           <Input placeholder="Village name" maxLength={150} disabled={!customSelBlock} />
                         </Form.Item>
-                        <Form.Item label="Village Code" name="customVillageCode"
+                        <Form.Item label="Village Code (max 2 characters)" name="customVillageCode"
                           rules={[
                             { required: true, message: "Enter village code" },
-                            { max: 6, message: "Max 6 digits" },
+                            { max: 2, message: "Max 2 digits" },
                             { pattern: /^[0-9]+$/, message: "Numbers only, no alphabets" },
                           ]}>
-                          <Input placeholder="e.g. 10001" maxLength={6} disabled={!customSelBlock}
+                          <Input placeholder="e.g. 01" maxLength={2} disabled={!customSelBlock}
                             onKeyPress={(e) => { if (!/[0-9]/.test(e.key)) e.preventDefault(); }} />
                         </Form.Item>
                       </Col>
@@ -1180,15 +1195,23 @@ export default function FormLocationManagement() {
           )
         }
       >
+        <Input.Search
+          aria-label="Search assigned locations"
+          placeholder="Search by location name or code"
+          allowClear
+          value={locationSearch}
+          onChange={event => setLocationSearch(event.target.value)}
+          style={{ maxWidth: 360, marginBottom: 12 }}
+        />
         <Table
-          dataSource={assigned}
+          dataSource={visibleLocations}
           columns={columns}
           rowKey={r => r.id ?? `${r.blockCode}__${r.villageCode ?? ""}`}
           loading={loadingList}
           pagination={{ pageSize: 10, showSizeChanger: false }}
           size="small"
           rowClassName={r => r.isActive === false ? "row-inactive" : ""}
-          locale={{ emptyText: <Empty description="No locations assigned to this form yet." /> }}
+          locale={{ emptyText: <Empty description={query ? "No matching locations" : "No locations assigned to this form yet."} /> }}
           style={{ borderRadius: "0 0 12px 12px" }}
         />
       </Card>
