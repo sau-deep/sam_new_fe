@@ -25,3 +25,4 @@ if (!source.includes(placeholder)) {
 const id = String(info.webBuildId).replace(/[^A-Za-z0-9._-]/g, '');
 fs.writeFileSync(swPath, source.replace(placeholder, JSON.stringify(id)));
 console.log(`[stamp-sw] serviceWorker.js → ${id}`);
+fs.writeFileSync(path.join(buildDir, 'sam-release.json'), JSON.stringify(info, null, 2) + '\n');

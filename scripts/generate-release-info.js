@@ -69,6 +69,9 @@ if (strict) {
   const missing = [];
   if (commit === 'unknown') missing.push('frontend commit');
   if (!explicitId) missing.push('release id (release-manifest.json or SAM_RELEASE_ID)');
+  if (!/^sam-\d+\.\d+\.\d+$/.test(releaseId) || releaseId !== manifest.releaseId ||
+      releaseSequence !== manifest.releaseSequence || !Number.isSafeInteger(releaseSequence) ||
+      releaseSequence > 2100000000) fail('Release name and Play build number must match release-manifest.json');
   if (!releaseSequence) missing.push('release sequence (release-manifest.json or SAM_RELEASE_SEQUENCE)');
   if (dirty) missing.push('clean working tree');
   if (missing.length) fail(`Refusing to build without release identity: ${missing.join(', ')}`);

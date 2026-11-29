@@ -16,6 +16,5 @@ export default function AppVersion() {
   }, [native]);
 
   if (!native) return APP_VERSION;
-  if (!info?.versionName || info.versionCode == null) return null;
-  return `${info.versionName} (${info.versionCode})`;
+  return info?.versionName || null;
 }

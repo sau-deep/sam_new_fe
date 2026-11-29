@@ -40,9 +40,5 @@ export function formSchemaVersionFor(urlOrType) {
 export const RELEASE_INFO = Object.freeze({
   ...generated,
   formSchemaVersions: FORM_SCHEMA_VERSIONS,
-  // e.g. "sam-1.0.11 (#14) · 7d1498f" — the commit tells support exactly which build this is.
-  displayVersion: [
-    generated.releaseSequence ? `${generated.releaseId} (#${generated.releaseSequence})` : generated.releaseId,
-    `${String(generated.frontendCommit).slice(0, 7)}${generated.dirty ? '-dirty' : ''}`,
-  ].join(' · '),
+  displayVersion: generated.releaseId.replace(/^sam-/, ''),
 });

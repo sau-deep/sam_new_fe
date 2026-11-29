@@ -69,6 +69,7 @@ aws s3 sync build/ s3://$BUCKET_NAME/ \
   --cache-control "public, max-age=31536000" \
   --exclude "*.html" \
   --exclude "serviceWorker.js" \
+  --exclude "sam-release.json" \
   --exclude "manifest.json" \
   --exclude "v3/*" \
   --delete
@@ -87,6 +88,10 @@ done
 
 # 3. Upload Service Worker with no-cache + root scope (CRITICAL for PWA at root)
 echo "⚙️ Uploading Service Worker with special headers..."
+aws s3 cp build/sam-release.json "s3://${BUCKET_NAME}/sam-release.json" \
+  --region "$AWS_REGION" "${PROFILE_ARGS[@]}" \
+  --cache-control "no-cache, no-store, must-revalidate" --content-type application/json
+
 if [ -f "build/serviceWorker.js" ]; then
     aws s3 cp build/serviceWorker.js s3://$BUCKET_NAME/serviceWorker.js \
       --region $AWS_REGION \
