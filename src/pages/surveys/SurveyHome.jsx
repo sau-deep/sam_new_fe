@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { surveyText } from "utils/surveyText";
 import { useEffect, useState } from "react";
 import { Row, Col, Card, Button, Tag, Typography, Skeleton } from "antd";
-import { BarChartOutlined, FormOutlined } from "@ant-design/icons";
+import { BarChartOutlined, CalendarOutlined, FormOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useFormConfig } from "../../context/FormConfigContext";
@@ -203,28 +203,17 @@ export default function SurveyHome() {
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ display: "flex", gap: 16 }}>
-                      {isSurveyor ? (
-                        <Button
-                          size="small"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setCalendarDialog({ open: true, formType: FORM_KEY_TO_TYPE[form.key] });
-                          }}
-                          style={{ borderColor: form.color, color: form.color, fontSize: 12, height: 32 }}
-                        >
-                          {surveyText("Today:")} {countsLoading ? "…" : getCount(form.key)}
-                        </Button>
-                      ) : (
-                        <div style={{ textAlign: "center" }}>
-                          <div style={{ fontSize: 16, fontWeight: 700, color: "#111827" }}>
-                            {countsLoading ? "…" : getCount(form.key)}
-                          </div>
-                          <div style={{ fontSize: 10, color: "#9CA3AF" }}>{surveyText("Today")}</div>
-                        </div>
-                      )}
-                    </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                    <Button
+                      icon={<CalendarOutlined />}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setCalendarDialog({ open: true, formType: FORM_KEY_TO_TYPE[form.key] });
+                      }}
+                      style={{ borderColor: form.color, color: form.color, borderRadius: 10, fontWeight: 600, height: 44 }}
+                    >
+                      {surveyText("Forms filled today")} · {countsLoading ? "…" : getCount(form.key)}
+                    </Button>
 
                     {form.enabled ? (
                       <Button

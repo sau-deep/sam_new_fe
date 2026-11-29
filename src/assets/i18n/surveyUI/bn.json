@@ -917,6 +917,7 @@
   "To support offline field work, some data may be temporarily stored on your device and synchronized to the server when connectivity is available. Please keep your device secure and sign out on shared devices.": "অফলাইন ক্ষেত্রের কাজকে সমর্থন করার জন্য, কিছু তথ্য আপনার ডিভাইসে অস্থায়ীভাবে সংরক্ষণ করা হতে পারে এবং সংযোগ উপলব্ধ থাকলে সার্ভারের সাথে সিঙ্ক্রোনাইজ করা যেতে পারে। দয়া করে আপনার ডিভাইসটি সুরক্ষিত রাখুন এবং ভাগ করা ডিভাইসে সাইন আউট করুন।",
   "Today": "আজ",
   "Today —": "আজ -",
+  "Forms filled today": "আজ পূরণ করা ফর্ম",
   "Today:": "আজ:",
   "Total Submissions Today": "আজ মোট জমা",
   "Total Surveys Filled": "মোট সমীক্ষা পূরণ করা হয়েছে",

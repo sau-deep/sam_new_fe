@@ -917,6 +917,7 @@
   "To support offline field work, some data may be temporarily stored on your device and synchronized to the server when connectivity is available. Please keep your device secure and sign out on shared devices.": "ఆఫ్లైన్ ఫీల్డు పనికి మద్దతు ఇవ్వడానికి, కొంత డేటా మీ పరికరంలో తాత్కాలికంగా నిల్వ చేయబడి, కనెక్టివిటీ అందుబాటులో ఉన్నప్పుడు సర్వర్కు సమకాలీకరించబడవచ్చు . దయచేసి మీ పరికరాన్ని సురక్షితంగా ఉంచండి మరియు షేర్డ్ పరికరాల్లో సైన్ అవుట్ చేయండి .",
   "Today": "ఈ రోజు",
   "Today —": "ఈ రోజు -",
+  "Forms filled today": "ఈ రోజు పూరించిన ఫారాలు",
   "Today:": "ఈ రోజు:",
   "Total Submissions Today": "నేటి మొత్తం సమర్పణలు",
   "Total Surveys Filled": "పూర్తి చేసిన మొత్తం సర్వేలు",

@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { Button, Avatar, Dropdown, Badge, Tag, Select, Space, Tooltip, message } from "antd";
 import {
   MenuFoldOutlined, MenuUnfoldOutlined, BellOutlined, UserOutlined,
-  LogoutOutlined, GlobalOutlined, WifiOutlined, DisconnectOutlined,
+  LogoutOutlined, WifiOutlined, DisconnectOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
+import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -188,7 +189,7 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
     },
     {
       key: "language",
-      icon: <GlobalOutlined />,
+      icon: <TranslateOutlined style={{ fontSize: 16 }} />,
       label: i18n.t("language"),
       children: LANGUAGES.map(({ code, label }) => ({
         key: `language-${code}`,
@@ -278,7 +279,8 @@ export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSid
           onChange={(v) => i18n.changeLanguage(v)}
           size="small"
           style={{ width: 150 }}
-          suffixIcon={<GlobalOutlined style={{ color: "#6B7280" }} />}
+          aria-label={i18n.t("language")}
+          prefix={<TranslateOutlined style={{ fontSize: 16, color: "#6B7280" }} />}
           bordered={false}
         >
           {LANGUAGES.map((lang) => (
