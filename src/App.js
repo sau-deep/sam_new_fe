@@ -1,13 +1,7 @@
+import { isSurveyorAccount } from "./utils/surveyorAccount";
 import { Suspense, lazy, useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
-// BEL Survey Components
-import BELSurveyPage from './bel/pages/BELSurveyPage';
-import BELAdminPage from './bel/pages/BELAdminPage';
-import BELScanQRPage from './bel/pages/BELScanQRPage';
-import BELWalkInAdminPage from './bel/pages/BELWalkInAdminPage';
-import BELRankPage from './bel/pages/BELRankPage';
-import BELPasswordProtection from './bel/components/BELPasswordProtection';
 import { ConfigProvider, Spin } from "antd";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -19,35 +13,20 @@ import { antdTheme } from "./theme/unicef";
 import AppLayout from "./components/layout/AppLayout";
 import { ROLES } from "./config";
 
+const webRoutes = process.env.REACT_APP_SURVEYOR_ONLY === "true" ? null : require("./WebOnlyRoutes");
+
 // Lazy load pages for code splitting
 const Login = lazy(() => import("./pages/auth/Login"));
-const AdminDashboard = lazy(() => import("./pages/dashboards/AdminDashboard"));
-const UnicefDashboard = lazy(() => import("./pages/dashboards/UnicefDashboard"));
-const StateDashboard = lazy(() => import("./pages/dashboards/StateDashboard"));
 const SurveyHome = lazy(() => import("./pages/surveys/SurveyHome"));
-const UserManagement = lazy(() => import("./pages/users/UserManagement"));
-const RMCAnalytics = lazy(() => import("./pages/analytics/RMCAnalytics"));
-const Notifications = lazy(() => import("./pages/notifications/Notifications"));
 const MyIssues = lazy(() => import("./pages/notifications/MyIssues"));
-const ReportIssue = lazy(() => import("./pages/notifications/ReportIssue"));
 const RecordSearchEdit = lazy(() => import("./pages/survey/RecordSearchEdit"));
 const ResourceMaterials = lazy(() => import("./pages/resources/ResourceMaterials"));
-const DataExport = lazy(() => import("./pages/data/DataExport"));
-const KeyIndicatorDashboard = lazy(() => import("./pages/dashboards/KeyIndicatorDashboard"));
-const AuditLogs = lazy(() => import("./pages/audit/AuditLogs"));
 const Profile = lazy(() => import("./pages/profile/Profile"));
 const RoutineMonitoring = lazy(() => import("./pages/survey/RoutineMonitoring"));
 const HouseHold = lazy(() => import("./pages/survey/HouseHold"));
 const BiAnnual = lazy(() => import("./pages/survey/BiAnnual"));
 const Followup = lazy(() => import("./pages/survey/Followup"));
 const MySubmissions = lazy(() => import("./pages/surveys/MySubmissions"));
-const StateWiseSummary = lazy(() => import("./pages/data/StateWiseSummary"));
-const ResponseSummary = lazy(() => import("./pages/data/ResponseSummary"));
-const CompleteResponse = lazy(() => import("./pages/data/CompleteResponse"));
-const Settings = lazy(() => import("./pages/settings/Settings"));
-const VillageManagement = lazy(() => import("./pages/locations/VillageManagement"));
-const FormLocationManagement = lazy(() => import("./pages/forms/FormLocationManagement"));
-const HouseholdChildList = lazy(() => import("./pages/data/HouseholdChildList"));
 const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
 
 const PageLoader = () => (
@@ -57,9 +36,12 @@ const PageLoader = () => (
 );
 
 function ProtectedRoute({ children, roles = [] }) {
-  const { user, loading, hasRole } = useAuth();
+  const { user, loading, hasRole, logout } = useAuth();
   if (loading) return <PageLoader />;
   if (!user) return <Navigate to="/auth/login" replace />;
+  if (!webRoutes && !isSurveyorAccount(user.roles)) {
+    return <div><h2>Surveyor account required</h2><button onClick={logout}>Sign out</button></div>;
+  }
   if (roles.length > 0 && !roles.some((r) => hasRole(r))) {
     return <Navigate to="/unauthorized" replace />;
   }
@@ -147,9 +129,6 @@ function Unauthorized() {
 }
 
 function AppRoutes() {
-  const ADMIN_ROLES = [ROLES.ADMIN];
-  const VIEWER_ROLES = [ROLES.ADMIN, ROLES.UNICEF, ROLES.IEG, ROLES.STATE];
-  const MANAGE_ROLES = [ROLES.ADMIN, ROLES.STATE];
   const ALL_ROLES = [ROLES.ADMIN, ROLES.UNICEF, ROLES.IEG, ROLES.STATE, ROLES.SURVEYOR];
 
   return (
@@ -160,47 +139,14 @@ function AppRoutes() {
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
 
-        {/* BEL Survey Routes */}
-        <Route path="/bel/survey" element={<BELSurveyPage />} />
-        <Route path="/bel/admin" element={
-          <BELPasswordProtection>
-            <BELAdminPage />
-          </BELPasswordProtection>
-        } />
-        <Route path="/bel/scanqr" element={<BELScanQRPage />} />
-        <Route path="/bel/walkin-admin" element={<BELWalkInAdminPage />} />
-        <Route path="/bel/scanrank" element={<BELRankPage />} />
+        {webRoutes?.publicRoutes()}
 
         {/* Protected — with layout */}
         <Route element={<ProtectedRoute roles={ALL_ROLES}><AppLayout /></ProtectedRoute>}>
           {/* Root redirect */}
           <Route index element={<RoleRedirect />} />
 
-          {/* Dashboards */}
-          <Route path="/dashboard/admin" element={
-            <ProtectedRoute roles={[ROLES.ADMIN, ROLES.IEG]}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          } />
-          <Route path="/dashboard/unicef" element={
-            <ProtectedRoute roles={[ROLES.UNICEF, ROLES.ADMIN, ROLES.IEG]}>
-              <UnicefDashboard />
-            </ProtectedRoute>
-          } />
-          <Route path="/dashboard/state" element={
-            <ProtectedRoute roles={[ROLES.STATE, ROLES.ADMIN]}>
-              <StateDashboard />
-            </ProtectedRoute>
-          } />
-
-          {/* Analytics */}
-          <Route path="/analytics/rmc" element={
-            <ProtectedRoute roles={[ROLES.ADMIN, ROLES.UNICEF, ROLES.IEG]}><RMCAnalytics /></ProtectedRoute>
-          } />
-          <Route path="/analytics/key-indicators" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><KeyIndicatorDashboard /></ProtectedRoute>
-          } />
-          {/* /analytics/state-wise removed — state filtering is built into RMC Analytics */}
+          {webRoutes?.protectedRoutes(ProtectedRoute)}
 
           {/* Surveys */}
           <Route path="/surveys" element={<SurveyHome />} />
@@ -230,21 +176,6 @@ function AppRoutes() {
             </ProtectedRoute>
           } />
 
-          {/* Users */}
-          <Route path="/users/surveyors" element={
-            <ProtectedRoute roles={MANAGE_ROLES}><UserManagement /></ProtectedRoute>
-          } />
-          <Route path="/users/state-admins" element={
-            <ProtectedRoute roles={ADMIN_ROLES}><UserManagement /></ProtectedRoute>
-          } />
-
-          {/* Notifications */}
-          <Route path="/notifications" element={
-            <ProtectedRoute roles={[ROLES.ADMIN, ROLES.IEG]}><Notifications /></ProtectedRoute>
-          } />
-          <Route path="/notifications/report-issue" element={
-            <ProtectedRoute roles={[ROLES.ADMIN, ROLES.IEG]}><ReportIssue /></ProtectedRoute>
-          } />
           <Route path="/notifications/my-issues" element={
             <ProtectedRoute roles={[ROLES.SURVEYOR]}><MyIssues /></ProtectedRoute>
           } />
@@ -252,60 +183,9 @@ function AppRoutes() {
           {/* Resources */}
           <Route path="/resources" element={<ResourceMaterials />} />
 
-          {/* Data Export — form-specific sub routes */}
-          <Route path="/data/export" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><DataExport /></ProtectedRoute>
-          } />
-          <Route path="/data/export/rmc" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><DataExport defaultForm="rmc" /></ProtectedRoute>
-          } />
-          <Route path="/data/export/household" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><DataExport defaultForm="household" /></ProtectedRoute>
-          } />
-          <Route path="/data/export/followup" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><DataExport defaultForm="followup" /></ProtectedRoute>
-          } />
-          <Route path="/data/export/biannual" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><DataExport defaultForm="biannual" /></ProtectedRoute>
-          } />
-          {/* New data sub-pages */}
-          <Route path="/data/state-wise-summary" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><StateWiseSummary /></ProtectedRoute>
-          } />
-          <Route path="/data/response-summary" element={
-            <ProtectedRoute roles={MANAGE_ROLES}><ResponseSummary /></ProtectedRoute>
-          } />
-          <Route path="/data/complete-response" element={
-            <ProtectedRoute roles={[ROLES.ADMIN, ROLES.UNICEF, ROLES.IEG]}><CompleteResponse /></ProtectedRoute>
-          } />
-          <Route path="/data/household-child-list" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><HouseholdChildList /></ProtectedRoute>
-          } />
-          <Route path="/dashboard/key-indicators" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><KeyIndicatorDashboard /></ProtectedRoute>
-          } />
-
-          {/* Audit */}
-          <Route path="/audit" element={
-            <ProtectedRoute roles={VIEWER_ROLES}><AuditLogs /></ProtectedRoute>
-          } />
-
           {/* Surveyor submissions */}
           <Route path="/surveys/my-submissions" element={
             <ProtectedRoute roles={ALL_ROLES}><MySubmissions /></ProtectedRoute>
-          } />
-
-          {/* Settings — admin only */}
-          <Route path="/settings" element={
-            <ProtectedRoute roles={ADMIN_ROLES}><Settings /></ProtectedRoute>
-          } />
-
-          {/* Location Management */}
-          <Route path="/locations/villages" element={
-            <ProtectedRoute roles={ADMIN_ROLES}><VillageManagement /></ProtectedRoute>
-          } />
-          <Route path="/locations/form-locations" element={
-            <ProtectedRoute roles={ADMIN_ROLES}><FormLocationManagement /></ProtectedRoute>
           } />
 
           {/* Profile */}

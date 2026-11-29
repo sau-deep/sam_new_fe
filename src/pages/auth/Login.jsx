@@ -1,4 +1,5 @@
 import { surveyText } from "utils/surveyText";
+import { isSurveyorAccount } from "../../utils/surveyorAccount";
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Form, Input, Button, message, Select } from "antd";
@@ -48,6 +49,10 @@ export default function Login() {
         password: values.password,
       });
       if (data.success) {
+        if (process.env.REACT_APP_SURVEYOR_ONLY === "true" && !isSurveyorAccount(data.data.authorities)) {
+          message.error(surveyText("Please sign in with a surveyor account."));
+          return;
+        }
         login(data.data);
         const roles = data.data.authorities || [];
         const isAdminRole = roles.some((r) => r === ROLES.ADMIN || r.authority === ROLES.ADMIN);
