@@ -53,10 +53,10 @@ export async function checkWebRelease() {
         registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       }
       if (await workerBuild(navigator.serviceWorker.controller) === target) {
-        const url = new URL(location.href);
+        const url = new URL(window.location.href);
         url.searchParams.set('sam-update', target);
         sessionStorage.setItem('samUpdateAttempt', target);
-        location.replace(url.href);
+        window.location.replace(url.href);
         return true;
       }
       await delay(250);
