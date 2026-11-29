@@ -42,7 +42,7 @@ export default function VillageManagement() {
     setSelectedBlock(null);
     setBlockCode(null);
     setVillages([]);
-    form.setFieldsValue({ district: undefined, block: undefined, villageName: undefined });
+    form.setFieldsValue({ district: undefined, block: undefined, villageName: undefined, villageCode: undefined });
   };
 
   const handleDistrictChange = (value) => {
@@ -52,14 +52,14 @@ export default function VillageManagement() {
     setSelectedBlock(null);
     setBlockCode(null);
     setVillages([]);
-    form.setFieldsValue({ block: undefined, villageName: undefined });
+    form.setFieldsValue({ block: undefined, villageName: undefined, villageCode: undefined });
   };
 
   const handleBlockChange = (value) => {
     const block = BlockList.find((b) => b.text === value && b.district_code === districtCode);
     setSelectedBlock(value);
     setBlockCode(block?.block_code ?? null);
-    form.setFieldsValue({ villageName: undefined });
+    form.setFieldsValue({ villageName: undefined, villageCode: undefined });
     if (block?.block_code) {
       fetchVillages(block.block_code);
     }
@@ -88,7 +88,7 @@ export default function VillageManagement() {
     }
     setSubmitting(true);
     try {
-      await api.post("/admin/location/village", {
+      const res = await api.post("/admin/location/village", {
         stateName: selectedState,
         stateCode,
         districtName: selectedDistrict,
@@ -96,12 +96,14 @@ export default function VillageManagement() {
         blockName: selectedBlock,
         blockCode,
         villageName: values.villageName.trim(),
+        villageCode: values.villageCode.trim(),
       });
+      if (res.data?.success === false) throw new Error(res.data.message || "Could not add village");
       message.success(`Village "${values.villageName.trim()}" added successfully.`);
-      form.setFieldValue("villageName", undefined);
+      form.resetFields(["villageName", "villageCode"]);
       fetchVillages(blockCode);
     } catch (err) {
-      const msg = err?.response?.data?.message || "Failed to add village. Please try again.";
+      const msg = err?.response?.data?.message || err.message || "Failed to add village. Please try again.";
       message.error(msg);
     } finally {
       setSubmitting(false);
@@ -317,6 +319,18 @@ export default function VillageManagement() {
                     maxLength={100}
                     allowClear
                   />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={8} md={6}>
+                <Form.Item
+                  label="Village Code (max 2 characters)"
+                  name="villageCode"
+                  rules={[
+                    { required: true, message: "Enter village code" },
+                    { pattern: /^[A-Za-z0-9]{1,2}$/, message: "Enter one or two letters or digits" },
+                  ]}
+                >
+                  <Input placeholder="e.g. 07" maxLength={2} />
                 </Form.Item>
               </Col>
               <Col xs={24} sm={8} md={6}>
