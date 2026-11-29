@@ -1,6 +1,6 @@
 import { surveyText } from "utils/surveyText";
-import { useEffect, useState } from "react";
-import { Button, Avatar, Dropdown, Badge, Tag, Select, Space, Tooltip, message } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Button, Avatar, Dropdown, Badge, Tag, Select, Space, Tooltip } from "antd";
 import {
   MenuFoldOutlined, MenuUnfoldOutlined, BellOutlined, UserOutlined,
   LogoutOutlined, WifiOutlined, DisconnectOutlined,
@@ -50,27 +50,37 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
     return () => { cancelled = true; clearInterval(interval); };
   }, []);
 
+  const [notice, setNotice] = useState("");
+  const noticeTimer = useRef(null);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
+
+  function showNotice(text) {
+    clearTimeout(noticeTimer.current);
+    setNotice(text);
+    noticeTimer.current = setTimeout(() => setNotice(""), 2500);
+  }
+
   const handleNetworkToggle = () => {
     if (forcedOffline) {
       setForcedOffline(false);
       if (!realOnline) {
-        message.info(surveyText("Online mode selected — will activate when network is available."));
+        showNotice("Online mode selected — will activate when network is available.");
       } else if (serverDown) {
-        message.info(surveyText("Online mode selected — will activate when the server is reachable."));
+        showNotice("Online mode selected — will activate when the server is reachable.");
       } else {
-        message.success(surveyText("Back online — forms will be uploaded automatically."));
+        showNotice("Back online — forms will be uploaded automatically.");
       }
     } else {
       if (!realOnline) {
-        message.warning(surveyText("No network connection available."));
+        showNotice("No network connection available.");
         return;
       }
       if (serverDown) {
-        message.warning(surveyText("Server is unreachable — already in offline mode."));
+        showNotice("Server is unreachable — already in offline mode.");
         return;
       }
       setForcedOffline(true);
-      message.info(surveyText("Offline mode activated. Forms will be saved locally."));
+      showNotice("Offline mode activated. Forms will be saved locally.");
     }
   };
 
@@ -79,7 +89,7 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
   const pillColor  = isOnline ? "#6DCC36" : (softOffline ? "#FF7A3D" : "#FF4D4F");
   const pillBg     = isOnline ? "rgba(74,140,28,0.25)" : (softOffline ? "rgba(212,88,0,0.3)" : "rgba(255,77,79,0.15)");
   const pillBorder = isOnline ? "#4A8C1C" : (softOffline ? "#D45800" : "#FF4D4F");
-  const tooltipText = isOnline
+  const networkActionLabel = isOnline
     ? "Online — tap to switch to offline mode"
     : forcedOffline
       ? "Offline mode active — tap to go back online"
@@ -106,34 +116,43 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
       </div>
 
       {/* Online / Offline toggle pill */}
-      <Tooltip title={surveyText(tooltipText)}>
-        <div
-          role="button"
-          aria-pressed={!isOnline}
-          onClick={handleNetworkToggle}
-          style={{
-            display: "flex", alignItems: "center", gap: 6,
-            background: pillBg,
-            border: `1.5px solid ${pillBorder}`,
-            padding: "5px 12px", borderRadius: 20,
-            cursor: "pointer",
-            userSelect: "none",
-            transition: "opacity 0.15s, transform 0.1s",
-            animation: !isOnline ? "offlinePulse 2s ease-in-out infinite" : "none",
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.opacity = "0.75"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.opacity = "1"; }}
-          onMouseDown={(e) => { e.currentTarget.style.transform = "scale(0.93)"; }}
-          onMouseUp={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
-        >
-          {isOnline
-            ? <WifiOutlined style={{ color: pillColor, fontSize: 15 }} />
-            : <DisconnectOutlined style={{ color: pillColor, fontSize: 15 }} />}
-          <span style={{ fontSize: 12, fontWeight: 700, color: pillColor, letterSpacing: 0.3 }}>
-            {isOnline ? surveyText("Online") : surveyText("Offline")}
-          </span>
-        </div>
-      </Tooltip>
+      <button
+        type="button"
+        aria-label={surveyText(networkActionLabel)}
+        aria-pressed={!isOnline}
+        onClick={handleNetworkToggle}
+        style={{
+          display: "flex", alignItems: "center", gap: 6,
+          background: pillBg,
+          border: `1.5px solid ${pillBorder}`,
+          padding: "5px 12px", borderRadius: 20,
+          cursor: "pointer",
+          userSelect: "none",
+          transition: "opacity 0.15s, transform 0.1s",
+          animation: !isOnline ? "offlinePulse 2s ease-in-out infinite" : "none",
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.opacity = "0.75"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.opacity = "1"; }}
+        onMouseDown={(e) => { e.currentTarget.style.transform = "scale(0.93)"; }}
+        onMouseUp={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
+      >
+        {isOnline
+          ? <WifiOutlined style={{ color: pillColor, fontSize: 15 }} />
+          : <DisconnectOutlined style={{ color: pillColor, fontSize: 15 }} />}
+        <span style={{ fontSize: 12, fontWeight: 700, color: pillColor, letterSpacing: 0.3 }}>
+          {isOnline ? surveyText("Online") : surveyText("Offline")}
+        </span>
+      </button>
+      <div role="status" aria-live="polite" style={{
+        position: "absolute", top: "100%", left: "50%", transform: "translateX(-50%)",
+        width: "max-content", maxWidth: "calc(100% - 24px)", pointerEvents: "none",
+      }}>
+        {notice && (
+          <div style={{ marginTop: 8, padding: "8px 12px", borderRadius: 8, background: "#172B4D", color: "white", fontSize: 13 }}>
+            {surveyText(notice)}
+          </div>
+        )}
+      </div>
 
       {/* My reported issues */}
       <Tooltip title={surveyText("My Reported Issues")}>
