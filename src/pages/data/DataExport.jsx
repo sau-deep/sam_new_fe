@@ -143,7 +143,7 @@ const FORM_CATEGORIES = [
       {
         key: "biannual",
         label: "Concurrent Assessment",
-        description: "All concurrent assessment records",
+        description: "All concurrent assessment records, with skipped questions blank and an Answer review sheet for missing or inconsistent saved answers",
         endpoint: "/form/biannuals",
         icon: "📅",
         color: "#3498db",
@@ -216,15 +216,30 @@ const CA_NAV_ITEMS = [
 // sections are shown under Routine Monitoring).
 const TAB_FOR_FORM = { household: "household-checklist" };
 
+// The programme operates in India, while browsers may use an earlier local day.
+// Compare calendar days (not instants) so today's IST records remain selectable
+// without opening the date filter to later future dates.
+export function getExportToday(now = new Date()) {
+  const localDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const ist = new Date(now.getTime() + 330 * 60 * 1000);
+  const istDay = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+  return dayjs(new Date(Math.max(localDay, istDay)).toISOString().slice(0, 10));
+}
+
 export default function DataExport({ defaultForm }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState({});
-  const [dateRange, setDateRange] = useState([dayjs().subtract(1, "month"), dayjs()]);
+  const [dateRange, setDateRange] = useState(() => {
+    const today = getExportToday();
+    return [today.subtract(1, "month"), today];
+  });
   const [selectedState, setSelectedState] = useState("All States");
   const [auditLogs, setAuditLogs] = useState([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [activeTab, setActiveTab] = useState(TAB_FOR_FORM[defaultForm] || defaultForm || "rmc");
   const { isAdmin, isStateAdmin } = useAuth();
+  const today = getExportToday();
+  const hasDateRange = Boolean(dateRange?.[0]?.isValid() && dateRange?.[1]?.isValid());
 
   // States shown in the filter are derived from the active form_location entries
   // of the exportable forms (union, de-duplicated), so only states that actually
@@ -261,6 +276,10 @@ export default function DataExport({ defaultForm }) {
   }, [defaultForm]);
 
   const handleDownload = async (exportType) => {
+    if (!hasDateRange) {
+      message.warning("Please select a complete date range.");
+      return;
+    }
     setLoading((prev) => ({ ...prev, [exportType.key]: true }));
     try {
       const payload = {
@@ -277,6 +296,11 @@ export default function DataExport({ defaultForm }) {
         const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, exportType.label.slice(0, 31));
+        const review = ExcelMappingService.generateBiAnnualAnswerReviewData(arr);
+        const reviewSheet = XLSX.utils.json_to_sheet(review, {
+          header: ['Record ID', 'Child ID', 'Question', 'Field', 'Status', 'Saved answer'],
+        });
+        XLSX.utils.book_append_sheet(wb, reviewSheet, 'Answer review');
         XLSX.writeFile(wb, `${exportType.key}_${dayjs().format("YYYYMMDD_HHmm")}.xlsx`);
         message.success(`${exportType.label} downloaded — ${arr.length.toLocaleString()} records`);
       } else {
@@ -316,7 +340,7 @@ export default function DataExport({ defaultForm }) {
             type={et.isFull ? "primary" : "default"}
             icon={<FileExcelOutlined />}
             loading={loading[et.key]}
-            disabled={blocked}
+            disabled={blocked || !hasDateRange}
             onClick={() => handleDownload(et)}
             block
             style={{
@@ -483,13 +507,13 @@ export default function DataExport({ defaultForm }) {
               value={dateRange}
               onChange={setDateRange}
               style={{ borderRadius: 8 }}
-              disabledDate={(d) => d && d > dayjs()}
+              disabledDate={(d) => Boolean(d && d.isAfter(getExportToday(), "day"))}
               format="DD MMM YYYY"
               presets={[
-                { label: "Last 7 days", value: [dayjs().subtract(6, "day"), dayjs()] },
-                { label: "Last 30 days", value: [dayjs().subtract(29, "day"), dayjs()] },
-                { label: "This month", value: [dayjs().startOf("month"), dayjs()] },
-                { label: "Last 3 months", value: [dayjs().subtract(3, "month"), dayjs()] },
+                { label: "Last 7 days", value: [today.subtract(6, "day"), today] },
+                { label: "Last 30 days", value: [today.subtract(29, "day"), today] },
+                { label: "This month", value: [today.startOf("month"), today] },
+                { label: "Last 3 months", value: [today.subtract(3, "month"), today] },
               ]}
             />
           </div>
@@ -511,7 +535,9 @@ export default function DataExport({ defaultForm }) {
             type="info"
             showIcon
             message={
-              `Exporting: ${dateRange[0]?.format("DD MMM YYYY")} → ${dateRange[1]?.format("DD MMM YYYY")} · ${selectedState}`
+              hasDateRange
+                ? `Exporting: ${dateRange[0].format("DD MMM YYYY")} → ${dateRange[1].format("DD MMM YYYY")} · ${selectedState}`
+                : `Select a date range to download · ${selectedState}`
             }
             style={{ borderRadius: 8, flex: 1, minWidth: 200 }}
           />

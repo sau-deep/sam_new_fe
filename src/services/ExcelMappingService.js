@@ -1,4 +1,32 @@
 import { durationTitle, formatDuration } from '../utils/surveyDuration';
+import {
+  BIANNUAL_RULE_FIELDS, BIANNUAL_REQUIRED_FIELDS, BIANNUAL_FIELD_ALIASES,
+  ageMonthsAtVisit, biannualAnswer, getBiannualFieldState, isBiannualAnswerBlank,
+} from '../pages/survey/payload/biannualRules';
+
+// Export a copy of the stored response. Explicitly skipped answers belong in the
+// review sheet, not under questions the interview never asked. A missing parent
+// on a historical record is unknown: retain that answer rather than guessing.
+const biannualExportContext = raw => ({
+  ...raw,
+  currentHt: !isBiannualAnswerBlank(raw.currentHt) ? raw.currentHt : raw.current_ht,
+  childVisitHealthFacilityReason: raw.childVisitHealthFacilityReason ?? raw.childVisitHealthFacility_reason,
+});
+const biannualExportAnswers = raw => {
+  const source = biannualExportContext(raw);
+  const out = { ...source };
+  Object.keys(out).forEach(field => {
+    if (getBiannualFieldState(field, source) === 'skipped') out[field] = '';
+  });
+  if (getBiannualFieldState('currentHt', source) === 'skipped') out.current_ht = '';
+  return out;
+};
+
+const biannualReviewLabel = field => field
+  .replace(/OtherText$/, ' Other Detail')
+  .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  .replace(/_/g, ' ')
+  .replace(/^./, first => first.toUpperCase());
 /**
  * Excel Mapping Service - Frontend-only solution for routine monitoring data export
  * Handles complex multiple-choice fields and "Others" options without backend changes
@@ -357,6 +385,46 @@ class ExcelMappingService {
    * Generate Excel-ready data for concurrent (bi-annual) assessment export.
    * Output column order + headers must match the provided template.
    */
+  static generateBiAnnualAnswerReviewData(rows) {
+    if (!Array.isArray(rows)) return [];
+    const required = new Set(BIANNUAL_REQUIRED_FIELDS);
+    const fields = [...new Set([...required, ...BIANNUAL_RULE_FIELDS])];
+    return rows.flatMap(raw => {
+      const source = biannualExportContext(raw);
+      const review = fields.flatMap(field => {
+        const state = getBiannualFieldState(field, source);
+        const answer = biannualAnswer(source, field);
+        const blank = isBiannualAnswerBlank(answer);
+        let status = '';
+        if (state === 'applicable' && required.has(field) && blank) status = 'Missing required answer';
+        else if (state === 'skipped' && !blank) status = 'Skipped question: saved answer excluded from main sheet';
+        else if (state === 'unknown' && !blank) status = 'Applicability unknown: saved answer retained';
+        if (!status) return [];
+        return [{
+          'Record ID': raw.id == null ? '' : String(raw.id),
+          'Child ID': raw.childId == null ? '' : String(raw.childId),
+          'Question': biannualReviewLabel(field),
+          'Field': BIANNUAL_FIELD_ALIASES[field] || field,
+          'Status': status,
+          'Saved answer': Array.isArray(answer) ? answer.join(', ') : (answer ?? ''),
+        }];
+      });
+      const expectedAge = ageMonthsAtVisit(source.childDob, source.visitDate);
+      if (source.careGiverInterview === 'Yes' && expectedAge != null &&
+          !isBiannualAnswerBlank(source.childAgeMonths) && Number(source.childAgeMonths) !== expectedAge) {
+        review.push({
+          'Record ID': raw.id == null ? '' : String(raw.id),
+          'Child ID': raw.childId == null ? '' : String(raw.childId),
+          'Question': 'Child age in completed months',
+          'Field': 'childAgeMonths',
+          'Status': `Saved age differs from completed age on visit date (${expectedAge}); saved questionnaire path retained`,
+          'Saved answer': source.childAgeMonths,
+        });
+      }
+      return review;
+    });
+  }
+
   static generateBiAnnualExcelData(rows) {
     if (!Array.isArray(rows)) return [];
 
@@ -637,24 +705,39 @@ class ExcelMappingService {
     const csvToList = (value) => {
       if (!value) return [];
       if (Array.isArray(value)) return value.map(String).map((s) => s.trim()).filter(Boolean);
-      if (typeof value === 'string') return value.split(',').map((s) => s.trim()).filter(Boolean);
+      if (typeof value === 'string') {
+        // The request builder appends Other last. Keep its complete free text,
+        // including commas; a comma inside the detail is not another selection.
+        const other = /(?:^|,)\s*Other\s*-\s*/i.exec(value);
+        if (other) {
+          const before = value.slice(0, other.index).split(',').map(s => s.trim()).filter(Boolean);
+          const detail = value.slice(other.index + other[0].length).trim();
+          return [...before, `Other - ${detail}`];
+        }
+        return value.split(',').map(s => s.trim()).filter(Boolean);
+      }
       return [String(value).trim()].filter(Boolean);
     };
 
     const containsOtherLike = (csvValue) => {
       const list = csvToList(csvValue);
-      return list.includes('Other') || list.some((v) => v.startsWith('Other -'));
+      return list.some(v => /^other(?:\s*-|$)/i.test(v));
     };
 
-    const indicatorYesNo = (condition) => (condition ? 'Yes' : 'No');
 
     const getOtherText = (csvValue) => {
       const list = csvToList(csvValue);
-      const otherItem = list.find((v) => v.toLowerCase().startsWith('other - '));
-      return otherItem ? otherItem.split(' - ').slice(1).join(' - ').trim() : '';
+      const otherItem = list.find(v => /^other\s*-/i.test(v));
+      return otherItem ? otherItem.replace(/^other\s*-\s*/i, '').trim() : '';
     };
 
-    return rows.map((record) => {
+    return rows.map((storedRecord) => {
+      const source = biannualExportContext(storedRecord);
+      const record = biannualExportAnswers(storedRecord);
+      const indicatorYesNo = (condition, field) => {
+        if (getBiannualFieldState(field, source) === 'skipped' || isBiannualAnswerBlank(record[field])) return '';
+        return condition ? 'Yes' : 'No';
+      };
       const bf5List = csvToList(record.otherThanMilkGiven);
       const bf7List = csvToList(record.otherThanMilkGivenReason);
       const bf10List = csvToList(record.reasonStoppedFeedingw);
@@ -725,8 +808,7 @@ class ExcelMappingService {
       excelRow.cq6 = safe(record.childIllnessPast2Weeks);
       // CQ6.1 is multi-select: one Yes/No column per illness, blank when CQ6.1 was not asked
       const cq61List = csvToList(record.childIllnessType);
-      const cq61Asked = record.childIllnessPast2Weeks === 'Yes';
-      const cq61 = (illness) => (cq61Asked ? indicatorYesNo(cq61List.includes(illness)) : '');
+      const cq61 = illness => indicatorYesNo(cq61List.includes(illness), 'childIllnessType');
       excelRow.cq6_1_ari = cq61('ARI');
       excelRow.cq6_1_diarrhoea = cq61('Diarrhoea');
       excelRow.cq6_1_dysentery = cq61('Dysentery');
@@ -741,48 +823,48 @@ class ExcelMappingService {
       excelRow.bf3 = safe(record.firstMilk);
       excelRow.bf4 = safe(record.otherThanMilk);
       excelRow.bf5 = safe(record.otherThanMilkGiven);
-      excelRow.bf5_animal_milk         = indicatorYesNo(bf5List.includes('Animal Milk'));
-      excelRow.bf5_plan_water          = indicatorYesNo(bf5List.includes('Plain water'));
-      excelRow.bf5_sugar_glucose_water = indicatorYesNo(bf5List.includes('Sugar / glucose water'));
-      excelRow.bf5_honey               = indicatorYesNo(bf5List.includes('Honey'));
-      excelRow.bf5_fruit_juice         = indicatorYesNo(bf5List.includes('Fruit Juice'));
-      excelRow.bf5_gripe_water         = indicatorYesNo(bf5List.includes('Gripe water'));
-      excelRow.bf5_infant_formula      = indicatorYesNo(bf5List.includes('Infant formula milk'));
-      excelRow.bf5_tea                 = indicatorYesNo(bf5List.includes('Tea'));
-      excelRow.bf5_janam_ghutti        = indicatorYesNo(bf5List.includes('Janam ghutti'));
-      excelRow.bf5_jaggery             = indicatorYesNo(bf5List.includes('Jaggery'));
-      excelRow.bf5_other               = indicatorYesNo(containsOtherLike(record.otherThanMilkGiven));
+      excelRow.bf5_animal_milk         = indicatorYesNo(bf5List.includes('Animal Milk'), 'otherThanMilkGiven');
+      excelRow.bf5_plan_water          = indicatorYesNo(bf5List.includes('Plain water'), 'otherThanMilkGiven');
+      excelRow.bf5_sugar_glucose_water = indicatorYesNo(bf5List.includes('Sugar / glucose water'), 'otherThanMilkGiven');
+      excelRow.bf5_honey               = indicatorYesNo(bf5List.includes('Honey'), 'otherThanMilkGiven');
+      excelRow.bf5_fruit_juice         = indicatorYesNo(bf5List.includes('Fruit Juice'), 'otherThanMilkGiven');
+      excelRow.bf5_gripe_water         = indicatorYesNo(bf5List.includes('Gripe water'), 'otherThanMilkGiven');
+      excelRow.bf5_infant_formula      = indicatorYesNo(bf5List.includes('Infant formula milk'), 'otherThanMilkGiven');
+      excelRow.bf5_tea                 = indicatorYesNo(bf5List.includes('Tea'), 'otherThanMilkGiven');
+      excelRow.bf5_janam_ghutti        = indicatorYesNo(bf5List.includes('Janam ghutti'), 'otherThanMilkGiven');
+      excelRow.bf5_jaggery             = indicatorYesNo(bf5List.includes('Jaggery'), 'otherThanMilkGiven');
+      excelRow.bf5_other               = indicatorYesNo(containsOtherLike(record.otherThanMilkGiven), 'otherThanMilkGiven');
       excelRow.bf5_other_text          = getOtherText(record.otherThanMilkGiven);
       excelRow.bf6 = safe(record.otherThanMilkGivenPreviousDay);
 
       excelRow.bf7                     = safe(record.otherThanMilkGivenReason);
-      excelRow.bf7_mother_sick         = indicatorYesNo(bf7List.includes('Mother sick / weak'));
-      excelRow.bf7_child_sick          = indicatorYesNo(bf7List.includes('Child sick / weak'));
-      excelRow.bf7_problems_breast     = indicatorYesNo(bf7List.includes('Problems with breast'));
-      excelRow.bf7_not_enough_milk     = indicatorYesNo(bf7List.includes('Not enough milk'));
-      excelRow.bf7_child_ref_bf        = indicatorYesNo(bf7List.includes('Child refused to breastfeed'));
-      excelRow.bf7_child_comp_feed_age = indicatorYesNo(bf7List.includes('Child reached complementary feeding age'));
-      excelRow.bf7_work_priority       = indicatorYesNo(bf7List.includes('Work priority for mother'));
-      excelRow.bf7_mother_pregnant     = indicatorYesNo(bf7List.includes('Mother currently pregnant'));
-      excelRow.bf7_advised_someone     = indicatorYesNo(bf7List.includes('Advised by someone'));
-      excelRow.bf7_cultural_practice   = indicatorYesNo(bf7List.includes('Cultural practice'));
-      excelRow.bf7_other               = indicatorYesNo(containsOtherLike(record.otherThanMilkGivenReason));
+      excelRow.bf7_mother_sick         = indicatorYesNo(bf7List.includes('Mother sick / weak'), 'otherThanMilkGivenReason');
+      excelRow.bf7_child_sick          = indicatorYesNo(bf7List.includes('Child sick / weak'), 'otherThanMilkGivenReason');
+      excelRow.bf7_problems_breast     = indicatorYesNo(bf7List.includes('Problems with breast'), 'otherThanMilkGivenReason');
+      excelRow.bf7_not_enough_milk     = indicatorYesNo(bf7List.includes('Not enough milk'), 'otherThanMilkGivenReason');
+      excelRow.bf7_child_ref_bf        = indicatorYesNo(bf7List.includes('Child refused to breastfeed'), 'otherThanMilkGivenReason');
+      excelRow.bf7_child_comp_feed_age = indicatorYesNo(bf7List.includes('Child reached complementary feeding age'), 'otherThanMilkGivenReason');
+      excelRow.bf7_work_priority       = indicatorYesNo(bf7List.includes('Work priority for mother'), 'otherThanMilkGivenReason');
+      excelRow.bf7_mother_pregnant     = indicatorYesNo(bf7List.includes('Mother currently pregnant'), 'otherThanMilkGivenReason');
+      excelRow.bf7_advised_someone     = indicatorYesNo(bf7List.includes('Advised by someone'), 'otherThanMilkGivenReason');
+      excelRow.bf7_cultural_practice   = indicatorYesNo(bf7List.includes('Cultural practice'), 'otherThanMilkGivenReason');
+      excelRow.bf7_other               = indicatorYesNo(containsOtherLike(record.otherThanMilkGivenReason), 'otherThanMilkGivenReason');
       excelRow.bf7_other_text          = getOtherText(record.otherThanMilkGivenReason);
 
       excelRow.bf8 = safe(record.stillBreastfeeding);
       excelRow.bf9 = safe(record.breastFeedMonth);
       excelRow.bf10 = safe(record.reasonStoppedFeedingw);
-      excelRow.bf10_mother_sick          = indicatorYesNo(bf10List.includes('Mother sick / weak'));
-      excelRow.bf10_child_sick           = indicatorYesNo(bf10List.includes('Child sick / weak'));
-      excelRow.bf10_problems_breast      = indicatorYesNo(bf10List.includes('Problems with breast'));
-      excelRow.bf10_not_enough_milk      = indicatorYesNo(bf10List.includes('Not enough milk'));
-      excelRow.bf10_child_ref_bf         = indicatorYesNo(bf10List.includes('Child refused to breastfeed'));
-      excelRow.bf10_child_comp_feeding   = indicatorYesNo(bf10List.includes('Child reached complementary feeding age'));
-      excelRow.bf10_work_priority        = indicatorYesNo(bf10List.includes('Work priority for mother'));
-      excelRow.bf10_mother_curr_pregnant = indicatorYesNo(bf10List.includes('Mother currently pregnant'));
-      excelRow.bf10_advised_someone      = indicatorYesNo(bf10List.includes('Advised by someone'));
-      excelRow.bf10_cultural_practice    = indicatorYesNo(bf10List.includes('Cultural practice'));
-      excelRow.bf10_other                = indicatorYesNo(containsOtherLike(record.reasonStoppedFeedingw));
+      excelRow.bf10_mother_sick          = indicatorYesNo(bf10List.includes('Mother sick / weak'), 'reasonStoppedFeedingw');
+      excelRow.bf10_child_sick           = indicatorYesNo(bf10List.includes('Child sick / weak'), 'reasonStoppedFeedingw');
+      excelRow.bf10_problems_breast      = indicatorYesNo(bf10List.includes('Problems with breast'), 'reasonStoppedFeedingw');
+      excelRow.bf10_not_enough_milk      = indicatorYesNo(bf10List.includes('Not enough milk'), 'reasonStoppedFeedingw');
+      excelRow.bf10_child_ref_bf         = indicatorYesNo(bf10List.includes('Child refused to breastfeed'), 'reasonStoppedFeedingw');
+      excelRow.bf10_child_comp_feeding   = indicatorYesNo(bf10List.includes('Child reached complementary feeding age'), 'reasonStoppedFeedingw');
+      excelRow.bf10_work_priority        = indicatorYesNo(bf10List.includes('Work priority for mother'), 'reasonStoppedFeedingw');
+      excelRow.bf10_mother_curr_pregnant = indicatorYesNo(bf10List.includes('Mother currently pregnant'), 'reasonStoppedFeedingw');
+      excelRow.bf10_advised_someone      = indicatorYesNo(bf10List.includes('Advised by someone'), 'reasonStoppedFeedingw');
+      excelRow.bf10_cultural_practice    = indicatorYesNo(bf10List.includes('Cultural practice'), 'reasonStoppedFeedingw');
+      excelRow.bf10_other                = indicatorYesNo(containsOtherLike(record.reasonStoppedFeedingw), 'reasonStoppedFeedingw');
       excelRow.bf10_other_text           = getOtherText(record.reasonStoppedFeedingw);
 
       // CF (fluids / complementary feeding)
@@ -820,13 +902,9 @@ class ExcelMappingService {
 
       // GMT (growth monitoring and treatment)
       excelRow.gmt1 = safe(record.weightLastMonthAww);
-      excelRow.gmt1_1 = [safe(record.weightNotMeasuredReason), safe(record.reasonWtNotMeasuring)]
-        .filter(Boolean)
-        .join(' | ');
+      excelRow.gmt1_1 = safe(record.weightNotMeasuredReason);
       excelRow.gmt2 = safe(record.heightLastMonthAww);
-      excelRow.gmt2_1 = [safe(record.heightNotMeasuredReason), safe(record.reasonHtNotMeasuring)]
-        .filter(Boolean)
-        .join(' | ');
+      excelRow.gmt2_1 = safe(record.heightNotMeasuredReason);
       excelRow.gmt3 = safe(record.childUndernourished);
       excelRow.gmt4 = safe(record.childUndernourishedType);
       excelRow.gmt5 = safe(record.adviceChildHealthFacility);
@@ -835,101 +913,101 @@ class ExcelMappingService {
       excelRow.gmt8 = safe(record.medicineConsumed);
 
       // Medicine indicators from `medicineConsumed`
-      excelRow.ors         = indicatorYesNo(medList.includes('ORS'));
-      excelRow.Albendazole = indicatorYesNo(medList.includes('Albendazole tablet'));
-      excelRow.folic_acid  = indicatorYesNo(medList.includes('Folic acid tablet'));
-      excelRow.ifa_syrup   = indicatorYesNo(medList.includes('IFA syrup'));
-      excelRow.vitaminA    = indicatorYesNo(medList.includes('Vitamin A Syrup'));
-      excelRow.Multivitamin= indicatorYesNo(medList.includes('Multivitamin syrup'));
-      excelRow.zinc        = indicatorYesNo(medList.includes('Zinc'));
-      excelRow.Amoxycillin = indicatorYesNo(medList.includes('Amoxycillin tablet/syrup'));
-      excelRow.Paracetamol = indicatorYesNo(medList.includes('Paracetamol'));
-      excelRow.gmt8_other      = indicatorYesNo(containsOtherLike(record.medicineConsumed));
+      excelRow.ors         = indicatorYesNo(medList.includes('ORS'), 'medicineConsumed');
+      excelRow.Albendazole = indicatorYesNo(medList.includes('Albendazole tablet'), 'medicineConsumed');
+      excelRow.folic_acid  = indicatorYesNo(medList.includes('Folic acid tablet'), 'medicineConsumed');
+      excelRow.ifa_syrup   = indicatorYesNo(medList.includes('IFA syrup'), 'medicineConsumed');
+      excelRow.vitaminA    = indicatorYesNo(medList.includes('Vitamin A Syrup'), 'medicineConsumed');
+      excelRow.Multivitamin= indicatorYesNo(medList.includes('Multivitamin syrup'), 'medicineConsumed');
+      excelRow.zinc        = indicatorYesNo(medList.includes('Zinc'), 'medicineConsumed');
+      excelRow.Amoxycillin = indicatorYesNo(medList.includes('Amoxycillin tablet/syrup'), 'medicineConsumed');
+      excelRow.Paracetamol = indicatorYesNo(medList.includes('Paracetamol'), 'medicineConsumed');
+      excelRow.gmt8_other      = indicatorYesNo(containsOtherLike(record.medicineConsumed), 'medicineConsumed');
       excelRow.gmt8_other_text = getOtherText(record.medicineConsumed);
 
       // Home visits
       excelRow.hv1 = safe(record.homeVisitAww);
       excelRow.hv2 = safe(record.awwDiscussion);
-      excelRow.hv2__bf_fre = indicatorYesNo(hv2List.includes('section5igcv_breastfeeding_frequency'));
-      excelRow.hv2_cor_pos_and_attach = indicatorYesNo(hv2List.includes('section5igcv_breastfeeding_position'));
-      excelRow.hv2_com_feed_wh_start = indicatorYesNo(hv2List.includes('section5igcv_complementary_start'));
-      excelRow.hv2_com_fre = indicatorYesNo(hv2List.includes('section5igcv_complementary_frequency'));
-      excelRow.hv2_com_consistency = indicatorYesNo(hv2List.includes('section5igcv_complementary_consistency'));
-      excelRow.hv2_com_feed_age_app_qua = indicatorYesNo(hv2List.includes('section5igcv_complementary_quantity'));
-      excelRow.hv2_com_feed_diet_div = indicatorYesNo(hv2List.includes('section5igcv_complementary_diversity'));
-      excelRow.hv2_com_feed_fee_du_illness = indicatorYesNo(hv2List.includes('section5igcv_complementary_illness'));
-      excelRow.hv2_com_feed_res_feeding = indicatorYesNo(hv2List.includes('section5igcv_complementary_responsive'));
-      excelRow.hv2_con_undernutrition_child = indicatorYesNo(hv2List.includes('section5igcv_undernutrition_consequences'));
-      excelRow.hv2__exc_bre_imp = indicatorYesNo(hv2List.includes('section5igcv_exclusive_breastfeeding'));
-      excelRow.hv2_feeding_demonstration = indicatorYesNo(hv2List.includes('section5igcv_demonstration'));
-      excelRow.hv2_IFA_supli_chil = indicatorYesNo(hv2List.includes('section5igcv_ifa'));
-      excelRow.hv2_giv_col_new = indicatorYesNo(hv2List.includes('section5igcv_colostrum'));
-      excelRow.hv2_imp_handwash_hyg = indicatorYesNo(hv2List.includes('section5igcv_handwash'));
-      excelRow.hv2_nothing = indicatorYesNo(hv2List.includes('nothing'));
-      excelRow.hv2_nut_status_chil = indicatorYesNo(hv2List.includes('section5igcv_nutrition_status'));
-      excelRow.hv2_regular_growth_imp = indicatorYesNo(hv2List.includes('section5igcv_growth_monitoring'));
-      excelRow.hv2_sim_act_rol_pla_therapy = indicatorYesNo(hv2List.includes('section5igcv_stimulation'));
-      excelRow.hv2_use_of_thr = indicatorYesNo(hv2List.includes('section5igcv_thr_tips'));
-      excelRow.hv2_vitaminA_sup_chil = indicatorYesNo(hv2List.includes('section5igcv_vitamin_a'));
-      excelRow.hv2_what_undernutrition = indicatorYesNo(hv2List.includes('section5igcv_undernutrition'));
-      excelRow.hv2_deworming_chil = indicatorYesNo(hv2List.includes('section5igcv_deworming'));
-      excelRow.hv2_vaccination_chil = indicatorYesNo(hv2List.includes('section5igcv_vaccination'));
-      excelRow.hv2_care_sick_child = indicatorYesNo(hv2List.includes('section5igcv_sick_child'));
-      excelRow.hv2_other      = indicatorYesNo(hv2List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')));
+      excelRow.hv2__bf_fre = indicatorYesNo(hv2List.includes('section5igcv_breastfeeding_frequency'), 'awwDiscussion');
+      excelRow.hv2_cor_pos_and_attach = indicatorYesNo(hv2List.includes('section5igcv_breastfeeding_position'), 'awwDiscussion');
+      excelRow.hv2_com_feed_wh_start = indicatorYesNo(hv2List.includes('section5igcv_complementary_start'), 'awwDiscussion');
+      excelRow.hv2_com_fre = indicatorYesNo(hv2List.includes('section5igcv_complementary_frequency'), 'awwDiscussion');
+      excelRow.hv2_com_consistency = indicatorYesNo(hv2List.includes('section5igcv_complementary_consistency'), 'awwDiscussion');
+      excelRow.hv2_com_feed_age_app_qua = indicatorYesNo(hv2List.includes('section5igcv_complementary_quantity'), 'awwDiscussion');
+      excelRow.hv2_com_feed_diet_div = indicatorYesNo(hv2List.includes('section5igcv_complementary_diversity'), 'awwDiscussion');
+      excelRow.hv2_com_feed_fee_du_illness = indicatorYesNo(hv2List.includes('section5igcv_complementary_illness'), 'awwDiscussion');
+      excelRow.hv2_com_feed_res_feeding = indicatorYesNo(hv2List.includes('section5igcv_complementary_responsive'), 'awwDiscussion');
+      excelRow.hv2_con_undernutrition_child = indicatorYesNo(hv2List.includes('section5igcv_undernutrition_consequences'), 'awwDiscussion');
+      excelRow.hv2__exc_bre_imp = indicatorYesNo(hv2List.includes('section5igcv_exclusive_breastfeeding'), 'awwDiscussion');
+      excelRow.hv2_feeding_demonstration = indicatorYesNo(hv2List.includes('section5igcv_demonstration'), 'awwDiscussion');
+      excelRow.hv2_IFA_supli_chil = indicatorYesNo(hv2List.includes('section5igcv_ifa'), 'awwDiscussion');
+      excelRow.hv2_giv_col_new = indicatorYesNo(hv2List.includes('section5igcv_colostrum'), 'awwDiscussion');
+      excelRow.hv2_imp_handwash_hyg = indicatorYesNo(hv2List.includes('section5igcv_handwash'), 'awwDiscussion');
+      excelRow.hv2_nothing = indicatorYesNo(hv2List.includes('nothing'), 'awwDiscussion');
+      excelRow.hv2_nut_status_chil = indicatorYesNo(hv2List.includes('section5igcv_nutrition_status'), 'awwDiscussion');
+      excelRow.hv2_regular_growth_imp = indicatorYesNo(hv2List.includes('section5igcv_growth_monitoring'), 'awwDiscussion');
+      excelRow.hv2_sim_act_rol_pla_therapy = indicatorYesNo(hv2List.includes('section5igcv_stimulation'), 'awwDiscussion');
+      excelRow.hv2_use_of_thr = indicatorYesNo(hv2List.includes('section5igcv_thr_tips'), 'awwDiscussion');
+      excelRow.hv2_vitaminA_sup_chil = indicatorYesNo(hv2List.includes('section5igcv_vitamin_a'), 'awwDiscussion');
+      excelRow.hv2_what_undernutrition = indicatorYesNo(hv2List.includes('section5igcv_undernutrition'), 'awwDiscussion');
+      excelRow.hv2_deworming_chil = indicatorYesNo(hv2List.includes('section5igcv_deworming'), 'awwDiscussion');
+      excelRow.hv2_vaccination_chil = indicatorYesNo(hv2List.includes('section5igcv_vaccination'), 'awwDiscussion');
+      excelRow.hv2_care_sick_child = indicatorYesNo(hv2List.includes('section5igcv_sick_child'), 'awwDiscussion');
+      excelRow.hv2_other      = indicatorYesNo(hv2List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')), 'awwDiscussion');
       excelRow.hv2_other_text = getOtherText(record.awwDiscussion);
 
       excelRow.hv3 = safe(record.awwCounsel);
-      excelRow.hv3_counselling_card = indicatorYesNo(hv3List.includes('counselling_card'));
-      excelRow.hv3_flipbook_flipchart = indicatorYesNo(hv3List.includes('flipbook_flipchart'));
-      excelRow.hv3_mcp_card = indicatorYesNo(hv3List.includes('mcp_card'));
-      excelRow.hv3_vedio_mobile = indicatorYesNo(hv3List.includes('video_on_mobile_device'));
-      excelRow.hv3_posters = indicatorYesNo(hv3List.includes('posters'));
-      excelRow.hv3_nothing = indicatorYesNo(hv3List.includes('nothing'));
-      excelRow.hv3_other      = indicatorYesNo(hv3List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')));
+      excelRow.hv3_counselling_card = indicatorYesNo(hv3List.includes('counselling_card'), 'awwCounsel');
+      excelRow.hv3_flipbook_flipchart = indicatorYesNo(hv3List.includes('flipbook_flipchart'), 'awwCounsel');
+      excelRow.hv3_mcp_card = indicatorYesNo(hv3List.includes('mcp_card'), 'awwCounsel');
+      excelRow.hv3_vedio_mobile = indicatorYesNo(hv3List.includes('video_on_mobile_device'), 'awwCounsel');
+      excelRow.hv3_posters = indicatorYesNo(hv3List.includes('posters'), 'awwCounsel');
+      excelRow.hv3_nothing = indicatorYesNo(hv3List.includes('nothing'), 'awwCounsel');
+      excelRow.hv3_other      = indicatorYesNo(hv3List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')), 'awwCounsel');
       excelRow.hv3_other_text = getOtherText(record.awwCounsel);
 
       excelRow.hv4_home_visit_by_Asha = safe(record.homeVisitAsha);
 
       excelRow.hv5 = safe(record.ashaInform);
-      excelRow.hv5_bf_fre = indicatorYesNo(hv5List.includes('section5igcv_breastfeeding_frequency'));
-      excelRow.hv5_corr_pos_and_attach = indicatorYesNo(hv5List.includes('section5igcv_breastfeeding_position'));
-      excelRow.hv5_comp_feed_when_start = indicatorYesNo(hv5List.includes('section5igcv_complementary_start'));
-      excelRow.hv5_comp_feed_fre = indicatorYesNo(hv5List.includes('section5igcv_complementary_frequency'));
-      excelRow.hv5_comp_feed_consistency = indicatorYesNo(hv5List.includes('section5igcv_complementary_consistency'));
-      excelRow.hv5_comp_feed_age_app_quant = indicatorYesNo(hv5List.includes('section5igcv_complementary_quantity'));
-      excelRow.hv5_comp_feed_diet_diver = indicatorYesNo(hv5List.includes('section5igcv_complementary_diversity'));
-      excelRow.hv5_comp_feed_during_illness = indicatorYesNo(hv5List.includes('section5igcv_complementary_illness'));
-      excelRow.hv5_comp_respons_feeding = indicatorYesNo(hv5List.includes('section5igcv_complementary_responsive'));
-      excelRow.hv5_cons_undernutrition_child = indicatorYesNo(hv5List.includes('section5igcv_undernutrition_consequences'));
-      excelRow.hv5_exc_bre_imp = indicatorYesNo(hv5List.includes('section5igcv_exclusive_breastfeeding'));
-      excelRow.hv5_feeding_demonstration = indicatorYesNo(hv5List.includes('section5igcv_demonstration'));
-      excelRow.hv5_ifa_supli = indicatorYesNo(hv5List.includes('section5igcv_ifa'));
-      excelRow.hv5_imp_giv_col_new = indicatorYesNo(hv5List.includes('section5igcv_colostrum'));
-      excelRow.hv5_imp_handwash_sanitaion = indicatorYesNo(hv5List.includes('section5igcv_handwash'));
-      excelRow.hv5_nothing = indicatorYesNo(hv5List.includes('nothing'));
-      excelRow.hv5_nut_status = indicatorYesNo(hv5List.includes('section5igcv_nutrition_status'));
-      excelRow.hv5_regular_growth_imp = indicatorYesNo(hv5List.includes('section5igcv_growth_monitoring'));
-      excelRow.hv5_stimu_act_rol_pla_therapy = indicatorYesNo(hv5List.includes('section5igcv_stimulation'));
-      excelRow.hv5_imp_excl_bf = indicatorYesNo(hv5List.includes('section5igcv_exclusive_breastfeeding'));
-      excelRow.hv5_use_thr_pre_tips = indicatorYesNo(hv5List.includes('section5igcv_thr_tips'));
-      excelRow.hv5_use_of_thr = indicatorYesNo(hv5List.includes('section5igcv_thr_tips'));
-      excelRow.hv5_vitaminA_supp_chil = indicatorYesNo(hv5List.includes('section5igcv_vitamin_a'));
-      excelRow.hv5_vitaminA = indicatorYesNo(hv5List.includes('section5igcv_vitamin_a'));
-      excelRow.hv5_what_undernutrition = indicatorYesNo(hv5List.includes('section5igcv_undernutrition'));
-      excelRow.hv5_deworming_chil = indicatorYesNo(hv5List.includes('section5igcv_deworming'));
-      excelRow.hv5_vaccination_chil = indicatorYesNo(hv5List.includes('section5igcv_vaccination'));
-      excelRow.hv5_care_sick_child = indicatorYesNo(hv5List.includes('section5igcv_sick_child'));
-      excelRow.hv5_other      = indicatorYesNo(hv5List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')));
+      excelRow.hv5_bf_fre = indicatorYesNo(hv5List.includes('section5igcv_breastfeeding_frequency'), 'ashaInform');
+      excelRow.hv5_corr_pos_and_attach = indicatorYesNo(hv5List.includes('section5igcv_breastfeeding_position'), 'ashaInform');
+      excelRow.hv5_comp_feed_when_start = indicatorYesNo(hv5List.includes('section5igcv_complementary_start'), 'ashaInform');
+      excelRow.hv5_comp_feed_fre = indicatorYesNo(hv5List.includes('section5igcv_complementary_frequency'), 'ashaInform');
+      excelRow.hv5_comp_feed_consistency = indicatorYesNo(hv5List.includes('section5igcv_complementary_consistency'), 'ashaInform');
+      excelRow.hv5_comp_feed_age_app_quant = indicatorYesNo(hv5List.includes('section5igcv_complementary_quantity'), 'ashaInform');
+      excelRow.hv5_comp_feed_diet_diver = indicatorYesNo(hv5List.includes('section5igcv_complementary_diversity'), 'ashaInform');
+      excelRow.hv5_comp_feed_during_illness = indicatorYesNo(hv5List.includes('section5igcv_complementary_illness'), 'ashaInform');
+      excelRow.hv5_comp_respons_feeding = indicatorYesNo(hv5List.includes('section5igcv_complementary_responsive'), 'ashaInform');
+      excelRow.hv5_cons_undernutrition_child = indicatorYesNo(hv5List.includes('section5igcv_undernutrition_consequences'), 'ashaInform');
+      excelRow.hv5_exc_bre_imp = indicatorYesNo(hv5List.includes('section5igcv_exclusive_breastfeeding'), 'ashaInform');
+      excelRow.hv5_feeding_demonstration = indicatorYesNo(hv5List.includes('section5igcv_demonstration'), 'ashaInform');
+      excelRow.hv5_ifa_supli = indicatorYesNo(hv5List.includes('section5igcv_ifa'), 'ashaInform');
+      excelRow.hv5_imp_giv_col_new = indicatorYesNo(hv5List.includes('section5igcv_colostrum'), 'ashaInform');
+      excelRow.hv5_imp_handwash_sanitaion = indicatorYesNo(hv5List.includes('section5igcv_handwash'), 'ashaInform');
+      excelRow.hv5_nothing = indicatorYesNo(hv5List.includes('nothing'), 'ashaInform');
+      excelRow.hv5_nut_status = indicatorYesNo(hv5List.includes('section5igcv_nutrition_status'), 'ashaInform');
+      excelRow.hv5_regular_growth_imp = indicatorYesNo(hv5List.includes('section5igcv_growth_monitoring'), 'ashaInform');
+      excelRow.hv5_stimu_act_rol_pla_therapy = indicatorYesNo(hv5List.includes('section5igcv_stimulation'), 'ashaInform');
+      excelRow.hv5_imp_excl_bf = indicatorYesNo(hv5List.includes('section5igcv_exclusive_breastfeeding'), 'ashaInform');
+      excelRow.hv5_use_thr_pre_tips = indicatorYesNo(hv5List.includes('section5igcv_thr_tips'), 'ashaInform');
+      excelRow.hv5_use_of_thr = indicatorYesNo(hv5List.includes('section5igcv_thr_tips'), 'ashaInform');
+      excelRow.hv5_vitaminA_supp_chil = indicatorYesNo(hv5List.includes('section5igcv_vitamin_a'), 'ashaInform');
+      excelRow.hv5_vitaminA = indicatorYesNo(hv5List.includes('section5igcv_vitamin_a'), 'ashaInform');
+      excelRow.hv5_what_undernutrition = indicatorYesNo(hv5List.includes('section5igcv_undernutrition'), 'ashaInform');
+      excelRow.hv5_deworming_chil = indicatorYesNo(hv5List.includes('section5igcv_deworming'), 'ashaInform');
+      excelRow.hv5_vaccination_chil = indicatorYesNo(hv5List.includes('section5igcv_vaccination'), 'ashaInform');
+      excelRow.hv5_care_sick_child = indicatorYesNo(hv5List.includes('section5igcv_sick_child'), 'ashaInform');
+      excelRow.hv5_other      = indicatorYesNo(hv5List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')), 'ashaInform');
       excelRow.hv5_other_text = getOtherText(record.ashaInform);
 
       excelRow.hv6 = safe(record.ashaUsedtoInform);
-      excelRow.hv6_mcp_card               = indicatorYesNo(hv6List.includes('mcp_card'));
-      excelRow.hv6_flipbook_flipchart     = indicatorYesNo(hv6List.includes('flipbook_flipchart'));
-      excelRow.hv6_posters                = indicatorYesNo(hv6List.includes('posters'));
-      excelRow.hv6_video_on_mobile_device = indicatorYesNo(hv6List.includes('video_on_mobile_device'));
-      excelRow.hv6_counselling_card       = indicatorYesNo(hv6List.includes('counselling_card'));
-      excelRow.hv6_nothing                = indicatorYesNo(hv6List.includes('nothing'));
-      excelRow.hv6_other                  = indicatorYesNo(hv6List.some((v) => v === 'other' || v.startsWith('Other -')));
+      excelRow.hv6_mcp_card               = indicatorYesNo(hv6List.includes('mcp_card'), 'ashaUsedtoInform');
+      excelRow.hv6_flipbook_flipchart     = indicatorYesNo(hv6List.includes('flipbook_flipchart'), 'ashaUsedtoInform');
+      excelRow.hv6_posters                = indicatorYesNo(hv6List.includes('posters'), 'ashaUsedtoInform');
+      excelRow.hv6_video_on_mobile_device = indicatorYesNo(hv6List.includes('video_on_mobile_device'), 'ashaUsedtoInform');
+      excelRow.hv6_counselling_card       = indicatorYesNo(hv6List.includes('counselling_card'), 'ashaUsedtoInform');
+      excelRow.hv6_nothing                = indicatorYesNo(hv6List.includes('nothing'), 'ashaUsedtoInform');
+      excelRow.hv6_other                  = indicatorYesNo(hv6List.some((v) => v === 'other' || v.startsWith('Other -')), 'ashaUsedtoInform');
       excelRow.hv6_other_text             = getOtherText(record.ashaUsedtoInform);
 
       // Micronutrients

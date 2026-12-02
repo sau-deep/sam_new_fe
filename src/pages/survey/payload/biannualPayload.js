@@ -9,6 +9,10 @@ import { isBlank, lengthError, textLength } from 'utils/textLimits';
 import { buildChildId } from './childId';
 import { BIANNUAL_COLUMNS, checkColumns } from './columnLimits';
 import {
+  BIANNUAL_FIELD_ALIASES, BIANNUAL_RULE_FIELDS, isBiannualFieldApplicable, normalizeBiannualAnswers,
+} from './biannualRules';
+import { biannualValidationErrors } from './biannualValidation';
+import {
   ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate, isOnlySpaces, otherDetailRule, trimText,
 } from './common';
 
@@ -22,11 +26,6 @@ export const BIANNUAL_LIMITS = Object.freeze({
   otherDetail: OTHER_DETAIL_MAX,
 });
 
-// When each question is shown (mirrors the conditions in BiAnnual.jsx). The
-// caregiver questions (step 2) are shown only when the caregiver is interviewed.
-const caregiverStep = v => v.careGiverInterview === 'Yes';
-const isNotMeasured = value => String(value ?? '').trim() === '999';
-
 /**
  * The nine single-choice questions whose typed "Other" detail is stored in its
  * own column (C3). `field` keeps its choice value; `detail` is the Formik input;
@@ -34,25 +33,12 @@ const isNotMeasured = value => String(value ?? '').trim() === '999';
  * shown. A hidden question's answer and detail are not sent.
  */
 export const BIANNUAL_OTHER_DETAILS = Object.freeze([
-  { field: 'primaryCaregiver', detail: 'primaryCaregiver_other', key: 'primaryCaregiverOtherText', isAsked: () => true },
-  { field: 'caregiversex', detail: 'caregiversex_other', key: 'caregiversexOtherText', isAsked: caregiverStep },
-  { field: 'childSex', detail: 'childSex_other', key: 'childSexOtherText', isAsked: caregiverStep },
-  // GMT1.1 / GMT2.1: only when GMT1 / GMT2 is No
-  { field: 'weightNotMeasuredReason', detail: 'weightNotMeasuredReason_other', key: 'weightNotMeasuredReasonOtherText',
-    isAsked: v => caregiverStep(v) && v.weightLastMonthAww === 'No' },
-  { field: 'heightNotMeasuredReason', detail: 'heightNotMeasuredReason_other', key: 'heightNotMeasuredReasonOtherText',
-    isAsked: v => caregiverStep(v) && v.heightLastMonthAww === 'No' },
-  // GMT4: only when GMT1 or GMT2 is Yes and GMT3 is Yes
-  { field: 'childUndernourishedType', detail: 'childUndernourishedType_other', key: 'childUndernourishedTypeOtherText',
-    isAsked: v => caregiverStep(v) && (v.weightLastMonthAww === 'Yes' || v.heightLastMonthAww === 'Yes') && v.childUndernourished === 'Yes' },
-  // ANTH1.1 / ANTH2.1: only when the measurement is 999; ANTH3.1: only when oedema was not assessed
-  { field: 'reasonWtNotMeasuring', detail: 'reasonWtNotMeasuring_other', key: 'reasonWtNotMeasuringOtherText',
-    isAsked: v => caregiverStep(v) && isNotMeasured(v.current_wt) },
-  { field: 'reasonHtNotMeasuring', detail: 'reasonHtNotMeasuring_other', key: 'reasonHtNotMeasuringOtherText',
-    isAsked: v => caregiverStep(v) && isNotMeasured(v.currentHt) },
-  { field: 'reasonNotAssessing', detail: 'reasonNotAssessing_other', key: 'reasonNotAssessingOtherText',
-    isAsked: v => caregiverStep(v) && v.presentBilateralOedema === 'Not assessed' },
-]);
+  ['primaryCaregiver', 'primaryCaregiverOtherText'], ['caregiversex', 'caregiversexOtherText'],
+  ['childSex', 'childSexOtherText'], ['weightNotMeasuredReason', 'weightNotMeasuredReasonOtherText'],
+  ['heightNotMeasuredReason', 'heightNotMeasuredReasonOtherText'], ['childUndernourishedType', 'childUndernourishedTypeOtherText'],
+  ['reasonWtNotMeasuring', 'reasonWtNotMeasuringOtherText'], ['reasonHtNotMeasuring', 'reasonHtNotMeasuringOtherText'],
+  ['reasonNotAssessing', 'reasonNotAssessingOtherText'],
+].map(([field, key]) => ({ field, key, detail: `${field}_other`, isAsked: v => isBiannualFieldApplicable(field, v) })));
 
 const OTHER_BY_DETAIL = Object.fromEntries(BIANNUAL_OTHER_DETAILS.map(d => [d.detail, d]));
 const OTHER_BY_KEY = Object.fromEntries(BIANNUAL_OTHER_DETAILS.map(d => [d.key, d]));
@@ -86,25 +72,11 @@ export function withoutHiddenOtherQuestions(v) {
 // ── Skip logic ────────────────────────────────────────────────────────────────
 
 /** ANTH5 is asked only for a SAM child (ANTH4) whom the AWW also identified as SAM (ANTH4.1 = Yes). */
-export const isAnth5Asked = v => v.nutritionalCategory === 'SAM' && v.samIdentifiedByAww === 'Yes';
+export const isAnth5Asked = v => isBiannualFieldApplicable('childEnrollCmam', v);
 
-/** Answers that depend on another answer; blanked by withoutSkippedCaAnswers when their condition fails. */
-export const CA_DEPENDENT_FIELDS = ['hhHeadReligionOther', 'childIllnessType', 'samIdentifiedByAww', 'mamIdentifiedByAww', 'childEnrollCmam'];
-
-/**
- * Blank answers whose skip condition no longer holds, e.g. ANTH4.1 after the
- * auto-calculated ANTH4 changes from SAM to Normal, or CQ6.1 after CQ6 turns No.
- */
-export function withoutSkippedCaAnswers(v) {
-  if (!v) return v;
-  const out = { ...v };
-  if (out.hhHeadReligion !== 'Others') out.hhHeadReligionOther = '';
-  if (out.childIllnessPast2Weeks !== 'Yes') out.childIllnessType = '';
-  if (out.nutritionalCategory !== 'SAM') out.samIdentifiedByAww = '';
-  if (out.nutritionalCategory !== 'MAM') out.mamIdentifiedByAww = '';
-  if (!isAnth5Asked(out)) out.childEnrollCmam = '';
-  return out;
-}
+/** Kept as public aliases for existing callers; cleanup now covers every branch. */
+export const CA_DEPENDENT_FIELDS = [...BIANNUAL_RULE_FIELDS, ...Object.keys(BIANNUAL_FIELD_ALIASES)];
+export const withoutSkippedCaAnswers = normalizeBiannualAnswers;
 
 // ── Child age ─────────────────────────────────────────────────────────────────
 
@@ -175,7 +147,7 @@ export function biannualChildId(values) {
  * The selected visitDate is sent unchanged (F09).
  */
 export function buildBiannualPayload(values, { coordinates = null, enrichLocationCodes = v => v, locationMetadata = () => ({}) } = {}) {
-  const cleaned = enrichLocationCodes(withoutHiddenOtherQuestions(withoutSkippedCaAnswers(values))) || {};
+  const cleaned = enrichLocationCodes(normalizeBiannualAnswers(values)) || {};
   const request = { ...cleaned };
 
   MULTI_SELECT_OTHER.forEach(field => {
@@ -187,6 +159,10 @@ export function buildBiannualPayload(values, { coordinates = null, enrichLocatio
     request[key] = detailOrNull(cleaned[field], cleaned[detail]);
     delete request[detail];
   });
+
+  // One canonical API name; retain the legacy input name only inside Formik.
+  request.childVisitHealthFacilityReason = cleaned.childVisitHealthFacilityReason ?? cleaned.childVisitHealthFacility_reason ?? '';
+  delete request.childVisitHealthFacility_reason;
 
   // F03: the Child ID the form shows is the one that is sent (null when a code is missing).
   request.childId = biannualChildId(cleaned);
@@ -207,8 +183,8 @@ export function buildBiannualPayload(values, { coordinates = null, enrichLocatio
  * Returns { requestKey: message }; empty when the request is acceptable.
  */
 export function validateBiannualRequest(req) {
-  const errors = {};
   if (!req) return { request: 'Nothing to submit' };
+  const errors = biannualValidationErrors(req, { requireChildId: true });
 
   if (!isIsoDate(req.visitDate)) errors.visitDate = 'Select the date of visit';
 
@@ -252,6 +228,7 @@ const CODE_FIELDS = { stateCode: 'state', districtCode: 'district', blockCode: '
 /** Formik field that shows the error for a request key (server fieldErrors or the final check). */
 export function biannualFieldForKey(key) {
   if (OTHER_BY_KEY[key]) return OTHER_BY_KEY[key].detail;
+  if (key === 'childVisitHealthFacilityReason') return 'childVisitHealthFacility_reason';
   // Location codes are not typed: report them on the dropdown they come from.
   if (CODE_FIELDS[key]) return CODE_FIELDS[key];
   return key;

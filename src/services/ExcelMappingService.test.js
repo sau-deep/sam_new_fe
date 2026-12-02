@@ -59,6 +59,99 @@ describe('Concurrent (bi-annual) template', () => {
   });
 });
 
+describe('Concurrent skip rules and answer review', () => {
+  const interviewed = { id: 15, careGiverInterview: 'Yes', childAgeMonths: '10' };
+  const row = data => ExcelMappingService.generateBiAnnualExcelData([data])[0];
+
+  it('leaves every interview-dependent option blank when the caregiver was unavailable', () => {
+    const result = row({ careGiverInterview: 'No' });
+    ['bf5_animal_milk', 'bf7_mother_sick', 'bf10_mother_sick', 'ors',
+      'hv2_giv_col_new', 'hv3_mcp_card', 'hv5_imp_giv_col_new', 'hv6_mcp_card']
+      .forEach(key => expect(result[key]).toBe(''));
+  });
+
+  it('does not invent No for an applicable but unanswered multiselect', () => {
+    const input = { ...interviewed, childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: '' };
+    expect(row(input).bf5_animal_milk).toBe('');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'otherThanMilkGiven', Status: 'Missing required answer' }),
+    ]));
+  });
+
+  it('keeps answered option indicators Yes/No for an applicable question', () => {
+    const result = row({ ...interviewed, childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: 'Animal Milk' });
+    expect(result.bf5_animal_milk).toBe('Yes');
+    expect(result.bf5_honey).toBe('No');
+  });
+
+  it('separates stale hidden answers from the main sheet without changing stored data', () => {
+    const input = { ...interviewed, receivedThr: 'No', receivedThrDays: '20', consumeThrDays: '15', likeConsumeThr: 'Yes', hhProvidedThr: 'Yes' };
+    expect(row(input)).toMatchObject({ thr1: 'No', thr2: '', thr3: '', thr4: '', thr5: '' });
+    expect(input.receivedThrDays).toBe('20');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'receivedThrDays', 'Saved answer': '20', Status: 'Skipped question: saved answer excluded from main sheet' }),
+    ]));
+  });
+
+  it('preserves historical answers when the parent needed to determine applicability is unknown', () => {
+    const input = { id: 19, receivedThrDays: '12' };
+    expect(row(input).thr2).toBe('12');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'receivedThrDays', Status: 'Applicability unknown: saved answer retained' }),
+    ]));
+  });
+
+  it('retains the recorded age path and flags historical age calculation differences', () => {
+    const input = { ...interviewed, childDob: '2024-11-30', visitDate: '2026-11-29', childAgeMonths: '24',
+      childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: 'Animal Milk' };
+    expect(row(input).bf5_animal_milk).toBe('');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'childAgeMonths', 'Saved answer': '24',
+        Status: 'Saved age differs from completed age on visit date (23); saved questionnaire path retained' }),
+      expect.objectContaining({ Field: 'otherThanMilkGiven', Status: 'Skipped question: saved answer excluded from main sheet' }),
+    ]));
+  });
+
+  it('retains a historical nutritional-category path even when the saved measurements cannot reproduce it', () => {
+    const input = { ...interviewed, current_wt: '999', currentHt: '999', presentBilateralOedema: 'No',
+      nutritionalCategory: 'SAM', samIdentifiedByAww: 'Yes', childEnrollCmam: 'No' };
+    expect(row(input)).toMatchObject({ anth4: 'SAM', anth4_1: 'Yes', anth5: 'No' });
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input]).some(item =>
+      ['nutritionalCategory', 'samIdentifiedByAww', 'childEnrollCmam'].includes(item.Field))).toBe(false);
+  });
+
+  it('preserves commas in the full typed Other detail and does not mistake it for an option', () => {
+    const result = row({ ...interviewed, childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: 'Other - Rice water, homemade, Tea' });
+    expect(result.bf5_other_text).toBe('Rice water, homemade, Tea');
+    expect(result.bf5_other).toBe('Yes');
+    expect(result.bf5_tea).toBe('No');
+  });
+
+  it('puts current-measurement reasons in separate appended columns, never in GMT1.1/GMT2.1', () => {
+    const result = row({ ...interviewed, weightLastMonthAww: 'Yes', heightLastMonthAww: 'Yes', current_wt: '999', currentHt: '999',
+      reasonWtNotMeasuring: 'Sick', reasonHtNotMeasuring: 'Not willing to be measured' });
+    expect(result).toMatchObject({ gmt1_1: '', gmt2_1: '', reasonWtNotMeasuring: 'Sick', reasonHtNotMeasuring: 'Not willing to be measured' });
+  });
+
+  it('exports the newly persisted health-facility reason only when applicable', () => {
+    const input = { ...interviewed, weightLastMonthAww: 'Yes', childUndernourished: 'Yes', adviceChildHealthFacility: 'Yes',
+      childVisitHealthFacility: 'No', childVisitHealthFacilityReason: 'Transport unavailable' };
+    expect(row(input).childVisitHealthFacilityReason).toBe('Transport unavailable');
+    expect(row({ ...input, adviceChildHealthFacility: 'No' }).childVisitHealthFacilityReason).toBe('');
+  });
+
+  it('keeps numeric zero as a genuine answer and blanks a legacy height alias when skipped', () => {
+    expect(row({ ...interviewed, givingFluids: 'Yes', foodYesterdayPorridge: 0 }).cf2_porridge).toBe(0);
+    expect(row({ careGiverInterview: 'No', current_ht: '80' }).anth2_1).toBe('');
+  });
+
+  it('distinguishes a skipped illness list from an unanswered applicable one', () => {
+    expect(row({ ...interviewed, childIllnessPast2Weeks: 'No', childIllnessType: 'ARI' }).cq6_1_ari).toBe('');
+    expect(row({ ...interviewed, childIllnessPast2Weeks: 'Yes', childIllnessType: '' }).cq6_1_ari).toBe('');
+    expect(row({ ...interviewed, childIllnessPast2Weeks: 'Yes', childIllnessType: 'ARI' })).toMatchObject({ cq6_1_ari: 'Yes', cq6_1_fever: 'No' });
+  });
+});
+
 describe('Complete Response → Routine Monitoring (nested sections flattened)', () => {
   const rmc = (overrides = {}) => ({
     state: 'Bihar', stateCode: '10', district: 'Patna', villageCode: '05', activityToObserve: 'Household/caregiver interaction',

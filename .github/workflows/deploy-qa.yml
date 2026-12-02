@@ -26,6 +26,11 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Verify concurrent assessment and offline regression tests
+        env:
+          CI: 'true'
+          REACT_APP_API_BASE_URL: https://qa-api.coecmamsupport.com
+        run: npm test -- --watchAll=false --runInBand --testPathPattern='biannual|ExcelMappingService|offlineReplay|pagesRender'
       - name: Build frontend with QA API
         env:
           REACT_APP_API_BASE_URL: https://qa-api.coecmamsupport.com
