@@ -40,11 +40,12 @@ import { filterNumberKeyDown } from 'utils'
 import { saveOfflineForm, stableDraftKey, newClientId } from 'utils/indexDB'
 import useNetworkStatus from 'utils/networkState';
 import {
-  BIANNUAL_LIMITS, BIANNUAL_URL, biannualChildId, biannualFieldForKey,
+  BIANNUAL_URL, biannualChildId, biannualFieldForKey,
   buildBiannualPayload, isAnth5Asked, validateBiannualRequest,
 } from './payload/biannualPayload';
 import { ageMonthsAtVisit, biannualNutritionState, isBiannualFieldApplicable, normalizeBiannualAnswers } from './payload/biannualRules';
 import { step0ValidationSchema, step1ValidationSchema } from './payload/biannualSchemas';
+import { biannualVisitDateBounds } from './payload/biannualValidation';
 import {
   SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors,
   sendSurvey,
@@ -940,7 +941,7 @@ const BiAnnual = () => {
                               fullWidth={false}
                               error={touched.visitDate && !!errors.visitDate}
                               helperText={surveyText(touched.visitDate && errors.visitDate)}
-                              inputProps={{ max: values.visitDate || today }}
+                              inputProps={biannualVisitDateBounds()}
                             />
                           </Grid>
                           <Grid item xs={12} sm={7} className={{
