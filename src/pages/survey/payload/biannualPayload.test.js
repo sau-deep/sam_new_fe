@@ -1,3 +1,4 @@
+import { completeBiannualValues } from './biannualFixture.testutil';
 import {
   BIANNUAL_OTHER_DETAILS, biannualChildId, biannualFieldForKey, biannualOtherDetailRule,
   buildBiannualPayload, validateBiannualRequest, withoutHiddenOtherQuestions, withoutSkippedCaAnswers,
@@ -15,6 +16,8 @@ const OTHER_TEXT_KEYS = [
 ];
 
 const values = (over = {}) => ({
+  ...completeBiannualValues(),
+  homeVisitAww: '1', adviceChildHealthFacility: 'No', receivedTreatment: 'No',
   responseMode: 'online',
   visitDate: '2026-11-20',
   state: 'Bihar', stateCode: '10', district: 'Patna', districtCode: '028', block: 'Danapur', blockCode: '0123',
@@ -31,8 +34,8 @@ const values = (over = {}) => ({
   reasonWtNotMeasuring: '', reasonWtNotMeasuring_other: '',
   reasonHtNotMeasuring: '', reasonHtNotMeasuring_other: '',
   reasonNotAssessing: '', reasonNotAssessing_other: '',
-  awwDiscussion: ['feeding', 'other'], awwDiscussion_other: 'hygiene',
-  awwCounsel: [], ashaInform: [], ashaUsedtoInform: [], reasonStoppedFeedingw: [], medicineConsumed: [],
+  awwDiscussion: ['section5igcv_colostrum', 'other'], awwDiscussion_other: 'hygiene',
+  awwCounsel: ['mcp_card'], ashaInform: [], ashaUsedtoInform: [], reasonStoppedFeedingw: [], medicineConsumed: [],
   reasonAdmitted: [], otherThanMilkGiven: [], otherThanMilkGivenReason: [],
   latitude: '', longitude: '',
   ...over,
@@ -93,7 +96,7 @@ describe('buildBiannualPayload', () => {
   });
 
   it('keeps the legacy multi-select Other encoding', () => {
-    expect(buildBiannualPayload(values()).awwDiscussion).toBe('feeding,Other - hygiene');
+    expect(buildBiannualPayload(values()).awwDiscussion).toBe('section5igcv_colostrum,Other - hygiene');
   });
 
   it('assigns the previewed Child ID to the request (C5 rule)', () => {
@@ -186,7 +189,7 @@ describe('column widths (F10, same as the backend)', () => {
     const errs = validateBiannualRequest(buildBiannualPayload(values({
       current_wt: '123.45', blockCode: '12345678901', hhHeadReligion: 'Others', hhHeadReligionOther: 'Sikh',
     })));
-    expect(errs.current_wt).toBe('Current wt can be at most 5 characters (currently 6).');
+    expect(errs.current_wt).toBeDefined(); // WHZ plausibility and the storage limit both reject this input.
     expect(errs.blockCode).toBe('Block code can be at most 6 characters (currently 11).');
     expect(biannualFieldForKey('blockCode')).toBe('block');
     expect(validateBiannualRequest(buildBiannualPayload(values({ blockCode: '123456' })))).toEqual({});

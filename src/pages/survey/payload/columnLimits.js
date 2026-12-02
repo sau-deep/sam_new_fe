@@ -43,7 +43,7 @@ export const BIANNUAL_COLUMNS = Object.freeze({
   receivedThr: 25, receivedThrDays: 3, consumeThrDays: 3, likeConsumeThr: 4, hhProvidedThr: 4,
   weightLastMonthAww: 3, weightNotMeasuredReason: 40, heightLastMonthAww: 3, heightNotMeasuredReason: 40,
   childUndernourished: 4, childUndernourishedType: 20, adviceChildHealthFacility: 4,
-  childVisitHealthFacility: 4, receivedTreatment: 4,
+  childVisitHealthFacility: 4, childVisitHealthFacilityReason: TEXT, receivedTreatment: 4,
   vitA6Months: 15, medicineWorm: 15, iron6Months: 15, ironDoses: 3, homeVisitAww: 3, homeVisitAsha: 3,
   current_wt: 5, reasonWtNotMeasuring: 150, currentHt: 6, reasonHtNotMeasuring: 150,
   positionHtMeasured: 15, presentBilateralOedema: 15, reasonNotAssessing: 150,

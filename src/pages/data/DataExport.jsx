@@ -143,7 +143,7 @@ const FORM_CATEGORIES = [
       {
         key: "biannual",
         label: "Concurrent Assessment",
-        description: "All concurrent assessment records",
+        description: "All concurrent assessment records, with skipped questions blank and an Answer review sheet for missing or inconsistent saved answers",
         endpoint: "/form/biannuals",
         icon: "📅",
         color: "#3498db",
@@ -277,6 +277,11 @@ export default function DataExport({ defaultForm }) {
         const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, exportType.label.slice(0, 31));
+        const review = ExcelMappingService.generateBiAnnualAnswerReviewData(arr);
+        const reviewSheet = XLSX.utils.json_to_sheet(review, {
+          header: ['Record ID', 'Child ID', 'Question', 'Field', 'Status', 'Saved answer'],
+        });
+        XLSX.utils.book_append_sheet(wb, reviewSheet, 'Answer review');
         XLSX.writeFile(wb, `${exportType.key}_${dayjs().format("YYYYMMDD_HHmm")}.xlsx`);
         message.success(`${exportType.label} downloaded — ${arr.length.toLocaleString()} records`);
       } else {
