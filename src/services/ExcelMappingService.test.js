@@ -27,11 +27,11 @@ describe('Concurrent (bi-annual) template', () => {
   it('keeps every existing header in place and appends the address and nine Other details', () => {
     const [row] = ExcelMappingService.generateBiAnnualExcelData([base]);
     const headers = Object.keys(row);
-    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)',
-      'reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason'];
+    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)', 'App Version'];
     expect(headers.slice(-appended.length)).toEqual(appended);
     expect(headers[headers.length - appended.length - 2]).toBe('latitude');
     expect(headers[headers.length - appended.length - 1]).toBe('longitude');
+    expect(headers[headers.indexOf('careGiverInterview') + 1]).toBe('Submitted By (Email)');
     expect(headers.slice(0, 4)).toEqual(['id', 'visitDate', 'submittedBy', 'submissionTime']);
     expect(row.location).toBe('Ward 4, Patna');
     expect(row.primaryCaregiver).toBe('Other');
@@ -250,7 +250,7 @@ describe('Complete Response → Household / Follow-Up (stable headers)', () => {
       { id: 1, quantityThrEveryDay: 'Other', quantityThrEveryDayOtherText: 'Half packet', storeThrPacket: 'Other' },
     ], 'followup');
     const headers = Object.keys(row);
-    expect(headers.slice(-3)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)']);
+    expect(headers.slice(-4)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)', 'App Version']);
     expect(row.quantityThrEveryDayOtherText).toBe('Half packet');
     expect(row.storeThrPacketOtherText).toBe('');
   });
@@ -316,21 +316,55 @@ describe('Complete Response keeps the previous header order', () => {
     createdOn: '2026-11-27T04:31:00Z', createdBy: 's1@x.in',
   };
 
+  // The submitter email is the one column inserted mid-sheet (after the General Information questions).
+  const withoutEmail = (headers) => headers.filter((h) => h !== 'Submitted By (Email)');
+  const emailAfter = (headers) => headers[headers.indexOf('Submitted By (Email)') - 1];
+
   it('Household: same headers in the same order, new address column appended', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([household], 'household')[0]);
-    expect(headers.slice(0, PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual([...PREVIOUS_HOUSEHOLD_HEADERS]);
-    expect(headers.slice(PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual(['reverseGeocodedAddress', 'Fill Duration (min:sec)']);
+    expect(emailAfter(headers)).toBe('Child ID');
+    expect(withoutEmail(headers).slice(0, PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual([...PREVIOUS_HOUSEHOLD_HEADERS]);
+    expect(withoutEmail(headers).slice(PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual(['reverseGeocodedAddress', 'Fill Duration (min:sec)', 'App Version']);
   });
 
   it('Follow-Up: same headers in the same order, THR11/THR13 details appended', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([{ id: 1, storeThrPacket: 'x' }], 'followup')[0]);
-    expect(headers.slice(0, PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual([...PREVIOUS_FOLLOWUP_HEADERS]);
-    expect(headers.slice(PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)']);
+    expect(emailAfter(headers)).toBe('educationRespondent');
+    expect(withoutEmail(headers).slice(0, PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual([...PREVIOUS_FOLLOWUP_HEADERS]);
+    expect(withoutEmail(headers).slice(PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)', 'App Version']);
   });
 
   it('Routine Monitoring: same top-level headers (section statistics included), then the section columns', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([{ state: 'Bihar', aganwadiData: {} }], 'routine')[0]);
-    expect(headers.slice(0, PREVIOUS_RMC_HEADERS.length)).toEqual([...PREVIOUS_RMC_HEADERS]);
-    expect(headers[PREVIOUS_RMC_HEADERS.length]).toBe('AWC - samChildrenTotal');
+    expect(emailAfter(headers)).toBe('activityToObserve');
+    expect(withoutEmail(headers).slice(0, PREVIOUS_RMC_HEADERS.length)).toEqual([...PREVIOUS_RMC_HEADERS]);
+    expect(withoutEmail(headers)[PREVIOUS_RMC_HEADERS.length]).toBe('AWC - samChildrenTotal');
+  });
+});
+
+describe('submitter email and app version columns', () => {
+  const record = { id: 1, createdBy: 'surveyor1', submittedByEmail: 'surveyor1@example.org', appVersion: '1.0.16 (Android)', fillDurationSeconds: 90 };
+
+  it('Complete Response: email after the General Information questions, app version last', () => {
+    const lastGeneral = { household: 'Child ID', followup: 'educationRespondent', routine: 'activityToObserve' };
+    ['household', 'followup', 'routine'].forEach((formType) => {
+      const [row] = ExcelMappingService.generateCompleteResponseData([record, { id: 2 }], formType);
+      const headers = Object.keys(row);
+      expect(headers[headers.indexOf('Submitted By (Email)') - 1]).toBe(lastGeneral[formType]);
+      expect(headers[headers.length - 1]).toBe('App Version');
+      expect(row['Submitted By (Email)']).toBe('surveyor1@example.org');
+      expect(row['App Version']).toBe('1.0.16 (Android)');
+    });
+    const [, old] = ExcelMappingService.generateCompleteResponseData([record, { id: 2 }], 'household');
+    expect(old['App Version']).toBe('');
+  });
+
+  it('CA (Concurrent Assessment): email after the General Information step, app version last', () => {
+    const [row] = ExcelMappingService.generateBiAnnualExcelData([record]);
+    const headers = Object.keys(row);
+    expect(headers[headers.indexOf('Submitted By (Email)') - 1]).toBe('careGiverInterview');
+    expect(headers.slice(-2)).toEqual(['Fill Duration (min:sec)', 'App Version']);
+    expect(row['Submitted By (Email)']).toBe('surveyor1@example.org');
+    expect(row['App Version']).toBe('1.0.16 (Android)');
   });
 });

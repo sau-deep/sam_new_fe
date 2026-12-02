@@ -78,6 +78,37 @@ export const isAnth5Asked = v => isBiannualFieldApplicable('childEnrollCmam', v)
 export const CA_DEPENDENT_FIELDS = [...BIANNUAL_RULE_FIELDS, ...Object.keys(BIANNUAL_FIELD_ALIASES)];
 export const withoutSkippedCaAnswers = normalizeBiannualAnswers;
 
+// ── Child age ─────────────────────────────────────────────────────────────────
+
+const toDate = (value) => {
+  if (!value) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  return m ? { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) } : null;
+};
+
+/**
+ * Age in completed months from the date of birth to the visit date (WHO convention):
+ * a month counts only once its day has been reached. Returns null when either date
+ * is missing or the birth is after the visit.
+ */
+export function caChildAgeMonths(childDob, visitDate) {
+  const dob = toDate(childDob);
+  const visit = toDate(visitDate);
+  if (!dob || !visit) return null;
+  let months = (visit.y - dob.y) * 12 + (visit.m - dob.m);
+  if (visit.d < dob.d) months -= 1;
+  return months >= 0 ? months : null;
+}
+
+/** Age in days from the date of birth to the visit date; null when a date is missing or the birth is later. */
+export function caChildAgeDays(childDob, visitDate) {
+  const dob = toDate(childDob);
+  const visit = toDate(visitDate);
+  if (!dob || !visit) return null;
+  const days = Math.round((Date.UTC(visit.y, visit.m - 1, visit.d) - Date.UTC(dob.y, dob.m - 1, dob.d)) / 86400000);
+  return days >= 0 ? days : null;
+}
+
 /** Multi-select answer → "a,b,Other - <text>" (unchanged legacy encoding). */
 export function processArrayWithOther(array, otherValue) {
   if (!Array.isArray(array)) return array || '';

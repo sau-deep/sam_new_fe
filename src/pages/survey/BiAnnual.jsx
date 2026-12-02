@@ -40,8 +40,8 @@ import { filterNumberKeyDown } from 'utils'
 import { saveOfflineForm, stableDraftKey, newClientId } from 'utils/indexDB'
 import useNetworkStatus from 'utils/networkState';
 import {
-  BIANNUAL_URL, biannualChildId, biannualFieldForKey,
-  buildBiannualPayload, isAnth5Asked, validateBiannualRequest,
+  BIANNUAL_LIMITS, BIANNUAL_URL, CA_DEPENDENT_FIELDS, biannualChildId, biannualFieldForKey,
+  biannualOtherDetailRule, buildBiannualPayload, caChildAgeDays, caChildAgeMonths, isAnth5Asked, validateBiannualRequest, withoutSkippedCaAnswers,
 } from './payload/biannualPayload';
 import { ageMonthsAtVisit, biannualNutritionState, isBiannualFieldApplicable, normalizeBiannualAnswers } from './payload/biannualRules';
 import { step0ValidationSchema, step1ValidationSchema } from './payload/biannualSchemas';
@@ -1654,6 +1654,17 @@ const BiAnnual = () => {
                               inputProps={{ max: values.visitDate || today }}
                             />
                           </Grid>
+                          {/* CQ4.1 / CQ4.2: age at the visit date, calculated from the DOB (read only) */}
+                          {caChildAgeMonths(values.childDob, values.visitDate) != null && (
+                            <Grid item xs={12} sm={7} data-testid="ca-child-age">
+                              <Typography variant="body2">
+                                {t('cq4_1_age_of_child_days')}: <strong>{caChildAgeDays(values.childDob, values.visitDate)}</strong>
+                              </Typography>
+                              <Typography variant="body2">
+                                {t('cq4_2_age_of_child_months')}: <strong>{caChildAgeMonths(values.childDob, values.visitDate)}</strong>
+                              </Typography>
+                            </Grid>
+                          )}
                           {/* CQ3a: Birth order of the child */}
                           <Grid item xs={12} sm={7} className={{
                             [styles.invalid]: touched.childBirthOrder && !!errors.childBirthOrder,

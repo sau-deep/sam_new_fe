@@ -250,6 +250,15 @@ function exportCell(key, value) {
   return value;
 }
 
+// Who submitted the record (email, looked up by the backend from createdBy) and the app
+// version it was filled with ("1.0.16 (Android)"; blank for apps that did not report it).
+// The email column follows the form's General Information questions; the app version is last.
+export const SUBMITTER_EMAIL_TITLE = 'Submitted By (Email)';
+export const APP_VERSION_TITLE = 'App Version';
+// Last General Information column of each Complete Response download.
+const LAST_GENERAL_KEY = Object.freeze({ household: 'childId', followup: 'educationRespondent', routine: 'activityToObserve' });
+const TRAILING_KEYS = new Set(['fillDurationSeconds', 'submittedByEmail', 'appVersion']);
+
 // Keys, in first-seen order, that records carry beyond the known list.
 function extraKeys(objects, known, excluded = new Set()) {
   const knownSet = new Set(known);
@@ -291,11 +300,14 @@ class ExcelMappingService {
       return h;
     };
 
-    const columns = [...known, ...extraKeys(rows, known, excluded).filter((k) => k !== 'fillDurationSeconds')].map((key) => ({
+    const columns = [...known, ...extraKeys(rows, known, excluded).filter((k) => !TRAILING_KEYS.has(k))].map((key) => ({
       key,
       header: headerFor(titles[key], key),
       get: (record) => exportCell(key, record?.[key]),
     }));
+    const emailColumn = { key: 'submittedByEmail', header: SUBMITTER_EMAIL_TITLE, get: (record) => record?.submittedByEmail || '' };
+    const lastGeneral = columns.findIndex((c) => c.key === LAST_GENERAL_KEY[formType]);
+    columns.splice(lastGeneral >= 0 ? lastGeneral + 1 : columns.length, 0, emailColumn);
 
     if (formType === 'routine') {
       RMC_SECTIONS.forEach((section) => {
@@ -321,6 +333,7 @@ class ExcelMappingService {
       });
     }
     columns.push({ key: 'fillDurationSeconds', header: durationTitle, get: (record) => formatDuration(record?.fillDurationSeconds) });
+    columns.push({ key: 'appVersion', header: APP_VERSION_TITLE, get: (record) => record?.appVersion || '' });
     return columns;
   }
 
@@ -1040,13 +1053,12 @@ class ExcelMappingService {
       const orderedRow = {};
       BI_ANNUAL_COLUMNS.forEach((col) => {
         orderedRow[col] = safe(excelRow[col]);
+        // After the General Information questions (GI1–GI8b, Child ID, primary caregiver).
+        if (col === 'careGiverInterview') orderedRow[SUBMITTER_EMAIL_TITLE] = safe(record.submittedByEmail);
       });
 
       orderedRow[durationTitle] = formatDuration(record.fillDurationSeconds);
-      // New columns are appended after every existing template column.
-      orderedRow.reasonWtNotMeasuring = safe(record.reasonWtNotMeasuring);
-      orderedRow.reasonHtNotMeasuring = safe(record.reasonHtNotMeasuring);
-      orderedRow.childVisitHealthFacilityReason = safe(record.childVisitHealthFacilityReason);
+      orderedRow[APP_VERSION_TITLE] = safe(record.appVersion);
       return orderedRow;
     });
   }
