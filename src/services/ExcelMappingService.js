@@ -1058,6 +1058,10 @@ class ExcelMappingService {
       });
 
       orderedRow[durationTitle] = formatDuration(record.fillDurationSeconds);
+      // New columns are appended after every existing template column.
+      orderedRow.reasonWtNotMeasuring = safe(record.reasonWtNotMeasuring);
+      orderedRow.reasonHtNotMeasuring = safe(record.reasonHtNotMeasuring);
+      orderedRow.childVisitHealthFacilityReason = safe(record.childVisitHealthFacilityReason);
       orderedRow[APP_VERSION_TITLE] = safe(record.appVersion);
       return orderedRow;
     });

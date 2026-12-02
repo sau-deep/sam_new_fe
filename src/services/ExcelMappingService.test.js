@@ -27,7 +27,8 @@ describe('Concurrent (bi-annual) template', () => {
   it('keeps every existing header in place and appends the address and nine Other details', () => {
     const [row] = ExcelMappingService.generateBiAnnualExcelData([base]);
     const headers = Object.keys(row);
-    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)', 'App Version'];
+    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)',
+      'reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason', 'App Version'];
     expect(headers.slice(-appended.length)).toEqual(appended);
     expect(headers[headers.length - appended.length - 2]).toBe('latitude');
     expect(headers[headers.length - appended.length - 1]).toBe('longitude');
@@ -363,7 +364,8 @@ describe('submitter email and app version columns', () => {
     const [row] = ExcelMappingService.generateBiAnnualExcelData([record]);
     const headers = Object.keys(row);
     expect(headers[headers.indexOf('Submitted By (Email)') - 1]).toBe('careGiverInterview');
-    expect(headers.slice(-2)).toEqual(['Fill Duration (min:sec)', 'App Version']);
+    expect(headers.slice(-5)).toEqual(['Fill Duration (min:sec)',
+      'reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason', 'App Version']);
     expect(row['Submitted By (Email)']).toBe('surveyor1@example.org');
     expect(row['App Version']).toBe('1.0.16 (Android)');
   });
