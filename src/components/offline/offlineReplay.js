@@ -174,6 +174,8 @@ const defaultPost = record =>
       clientSubmissionId: record.clientSubmissionId,
       // The schema the record was SAVED with, even if this build uses a newer one.
       formSchemaVersion: record.formSchemaVersion ?? LEGACY_FORM_SCHEMA_VERSION,
+      // The app build the record was SAVED with ("App Version" in the exports).
+      appBuild: record.createdWithRelease || undefined,
     },
     timeout: REPLAY_TIMEOUT_MS,
   });
