@@ -43,7 +43,7 @@ const FORM_OPTIONS = [
     endpoint: "/form/biannuals",
     formKey: "BI_ANNUAL",
     color: "#3498db",
-    description: "Bi-annual / concurrent assessment records",
+    description: "Concurrent assessment records. Skipped questions stay blank; the Answer review sheet identifies missing or inconsistent saved answers.",
   },
   {
     label: "Followup Assessment",
@@ -74,6 +74,13 @@ function exportToExcel(data, formLabel, formType) {
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, formLabel.slice(0, 31));
+  if (formType === 'biannual') {
+    const review = ExcelMappingService.generateBiAnnualAnswerReviewData(data);
+    const reviewSheet = XLSX.utils.json_to_sheet(review, {
+      header: ['Record ID', 'Child ID', 'Question', 'Field', 'Status', 'Saved answer'],
+    });
+    XLSX.utils.book_append_sheet(wb, reviewSheet, 'Answer review');
+  }
   XLSX.writeFile(wb, `Complete_Response_${formLabel.replace(/\s+/g, "_")}_${dayjs().format("YYYYMMDD_HHmm")}.xlsx`);
   message.success(`Excel downloaded — ${data.length.toLocaleString()} records`);
 }

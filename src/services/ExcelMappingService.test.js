@@ -27,10 +27,12 @@ describe('Concurrent (bi-annual) template', () => {
   it('keeps every existing header in place and appends the address and nine Other details', () => {
     const [row] = ExcelMappingService.generateBiAnnualExcelData([base]);
     const headers = Object.keys(row);
-    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)'];
+    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)',
+      'reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason', 'App Version'];
     expect(headers.slice(-appended.length)).toEqual(appended);
     expect(headers[headers.length - appended.length - 2]).toBe('latitude');
     expect(headers[headers.length - appended.length - 1]).toBe('longitude');
+    expect(headers[headers.indexOf('careGiverInterview') + 1]).toBe('Submitted By (Email)');
     expect(headers.slice(0, 4)).toEqual(['id', 'visitDate', 'submittedBy', 'submissionTime']);
     expect(row.location).toBe('Ward 4, Patna');
     expect(row.primaryCaregiver).toBe('Other');
@@ -55,6 +57,99 @@ describe('Concurrent (bi-annual) template', () => {
     const col = (name) => XLSX.utils.encode_col(headers.indexOf(name));
     expect(sheet[`${col('childId')}2`]).toMatchObject({ t: 's', v: '00501233450102' });
     expect(sheet[`${col('districtCode')}2`]).toMatchObject({ t: 's', v: '005' });
+  });
+});
+
+describe('Concurrent skip rules and answer review', () => {
+  const interviewed = { id: 15, careGiverInterview: 'Yes', childAgeMonths: '10' };
+  const row = data => ExcelMappingService.generateBiAnnualExcelData([data])[0];
+
+  it('leaves every interview-dependent option blank when the caregiver was unavailable', () => {
+    const result = row({ careGiverInterview: 'No' });
+    ['bf5_animal_milk', 'bf7_mother_sick', 'bf10_mother_sick', 'ors',
+      'hv2_giv_col_new', 'hv3_mcp_card', 'hv5_imp_giv_col_new', 'hv6_mcp_card']
+      .forEach(key => expect(result[key]).toBe(''));
+  });
+
+  it('does not invent No for an applicable but unanswered multiselect', () => {
+    const input = { ...interviewed, childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: '' };
+    expect(row(input).bf5_animal_milk).toBe('');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'otherThanMilkGiven', Status: 'Missing required answer' }),
+    ]));
+  });
+
+  it('keeps answered option indicators Yes/No for an applicable question', () => {
+    const result = row({ ...interviewed, childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: 'Animal Milk' });
+    expect(result.bf5_animal_milk).toBe('Yes');
+    expect(result.bf5_honey).toBe('No');
+  });
+
+  it('separates stale hidden answers from the main sheet without changing stored data', () => {
+    const input = { ...interviewed, receivedThr: 'No', receivedThrDays: '20', consumeThrDays: '15', likeConsumeThr: 'Yes', hhProvidedThr: 'Yes' };
+    expect(row(input)).toMatchObject({ thr1: 'No', thr2: '', thr3: '', thr4: '', thr5: '' });
+    expect(input.receivedThrDays).toBe('20');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'receivedThrDays', 'Saved answer': '20', Status: 'Skipped question: saved answer excluded from main sheet' }),
+    ]));
+  });
+
+  it('preserves historical answers when the parent needed to determine applicability is unknown', () => {
+    const input = { id: 19, receivedThrDays: '12' };
+    expect(row(input).thr2).toBe('12');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'receivedThrDays', Status: 'Applicability unknown: saved answer retained' }),
+    ]));
+  });
+
+  it('retains the recorded age path and flags historical age calculation differences', () => {
+    const input = { ...interviewed, childDob: '2024-11-30', visitDate: '2026-11-29', childAgeMonths: '24',
+      childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: 'Animal Milk' };
+    expect(row(input).bf5_animal_milk).toBe('');
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ Field: 'childAgeMonths', 'Saved answer': '24',
+        Status: 'Saved age differs from completed age on visit date (23); saved questionnaire path retained' }),
+      expect.objectContaining({ Field: 'otherThanMilkGiven', Status: 'Skipped question: saved answer excluded from main sheet' }),
+    ]));
+  });
+
+  it('retains a historical nutritional-category path even when the saved measurements cannot reproduce it', () => {
+    const input = { ...interviewed, current_wt: '999', currentHt: '999', presentBilateralOedema: 'No',
+      nutritionalCategory: 'SAM', samIdentifiedByAww: 'Yes', childEnrollCmam: 'No' };
+    expect(row(input)).toMatchObject({ anth4: 'SAM', anth4_1: 'Yes', anth5: 'No' });
+    expect(ExcelMappingService.generateBiAnnualAnswerReviewData([input]).some(item =>
+      ['nutritionalCategory', 'samIdentifiedByAww', 'childEnrollCmam'].includes(item.Field))).toBe(false);
+  });
+
+  it('preserves commas in the full typed Other detail and does not mistake it for an option', () => {
+    const result = row({ ...interviewed, childBreastfeed: 'Yes', otherThanMilk: 'Yes', otherThanMilkGiven: 'Other - Rice water, homemade, Tea' });
+    expect(result.bf5_other_text).toBe('Rice water, homemade, Tea');
+    expect(result.bf5_other).toBe('Yes');
+    expect(result.bf5_tea).toBe('No');
+  });
+
+  it('puts current-measurement reasons in separate appended columns, never in GMT1.1/GMT2.1', () => {
+    const result = row({ ...interviewed, weightLastMonthAww: 'Yes', heightLastMonthAww: 'Yes', current_wt: '999', currentHt: '999',
+      reasonWtNotMeasuring: 'Sick', reasonHtNotMeasuring: 'Not willing to be measured' });
+    expect(result).toMatchObject({ gmt1_1: '', gmt2_1: '', reasonWtNotMeasuring: 'Sick', reasonHtNotMeasuring: 'Not willing to be measured' });
+  });
+
+  it('exports the newly persisted health-facility reason only when applicable', () => {
+    const input = { ...interviewed, weightLastMonthAww: 'Yes', childUndernourished: 'Yes', adviceChildHealthFacility: 'Yes',
+      childVisitHealthFacility: 'No', childVisitHealthFacilityReason: 'Transport unavailable' };
+    expect(row(input).childVisitHealthFacilityReason).toBe('Transport unavailable');
+    expect(row({ ...input, adviceChildHealthFacility: 'No' }).childVisitHealthFacilityReason).toBe('');
+  });
+
+  it('keeps numeric zero as a genuine answer and blanks a legacy height alias when skipped', () => {
+    expect(row({ ...interviewed, givingFluids: 'Yes', foodYesterdayPorridge: 0 }).cf2_porridge).toBe(0);
+    expect(row({ careGiverInterview: 'No', current_ht: '80' }).anth2_1).toBe('');
+  });
+
+  it('distinguishes a skipped illness list from an unanswered applicable one', () => {
+    expect(row({ ...interviewed, childIllnessPast2Weeks: 'No', childIllnessType: 'ARI' }).cq6_1_ari).toBe('');
+    expect(row({ ...interviewed, childIllnessPast2Weeks: 'Yes', childIllnessType: '' }).cq6_1_ari).toBe('');
+    expect(row({ ...interviewed, childIllnessPast2Weeks: 'Yes', childIllnessType: 'ARI' })).toMatchObject({ cq6_1_ari: 'Yes', cq6_1_fever: 'No' });
   });
 });
 
@@ -156,7 +251,7 @@ describe('Complete Response → Household / Follow-Up (stable headers)', () => {
       { id: 1, quantityThrEveryDay: 'Other', quantityThrEveryDayOtherText: 'Half packet', storeThrPacket: 'Other' },
     ], 'followup');
     const headers = Object.keys(row);
-    expect(headers.slice(-3)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)']);
+    expect(headers.slice(-4)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)', 'App Version']);
     expect(row.quantityThrEveryDayOtherText).toBe('Half packet');
     expect(row.storeThrPacketOtherText).toBe('');
   });
@@ -222,21 +317,56 @@ describe('Complete Response keeps the previous header order', () => {
     createdOn: '2026-11-27T04:31:00Z', createdBy: 's1@x.in',
   };
 
+  // The submitter email is the one column inserted mid-sheet (after the General Information questions).
+  const withoutEmail = (headers) => headers.filter((h) => h !== 'Submitted By (Email)');
+  const emailAfter = (headers) => headers[headers.indexOf('Submitted By (Email)') - 1];
+
   it('Household: same headers in the same order, new address column appended', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([household], 'household')[0]);
-    expect(headers.slice(0, PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual([...PREVIOUS_HOUSEHOLD_HEADERS]);
-    expect(headers.slice(PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual(['reverseGeocodedAddress', 'Fill Duration (min:sec)']);
+    expect(emailAfter(headers)).toBe('Child ID');
+    expect(withoutEmail(headers).slice(0, PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual([...PREVIOUS_HOUSEHOLD_HEADERS]);
+    expect(withoutEmail(headers).slice(PREVIOUS_HOUSEHOLD_HEADERS.length)).toEqual(['reverseGeocodedAddress', 'Fill Duration (min:sec)', 'App Version']);
   });
 
   it('Follow-Up: same headers in the same order, THR11/THR13 details appended', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([{ id: 1, storeThrPacket: 'x' }], 'followup')[0]);
-    expect(headers.slice(0, PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual([...PREVIOUS_FOLLOWUP_HEADERS]);
-    expect(headers.slice(PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)']);
+    expect(emailAfter(headers)).toBe('educationRespondent');
+    expect(withoutEmail(headers).slice(0, PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual([...PREVIOUS_FOLLOWUP_HEADERS]);
+    expect(withoutEmail(headers).slice(PREVIOUS_FOLLOWUP_HEADERS.length)).toEqual(['quantityThrEveryDayOtherText', 'storeThrPacketOtherText', 'Fill Duration (min:sec)', 'App Version']);
   });
 
   it('Routine Monitoring: same top-level headers (section statistics included), then the section columns', () => {
     const headers = Object.keys(ExcelMappingService.generateCompleteResponseData([{ state: 'Bihar', aganwadiData: {} }], 'routine')[0]);
-    expect(headers.slice(0, PREVIOUS_RMC_HEADERS.length)).toEqual([...PREVIOUS_RMC_HEADERS]);
-    expect(headers[PREVIOUS_RMC_HEADERS.length]).toBe('AWC - samChildrenTotal');
+    expect(emailAfter(headers)).toBe('activityToObserve');
+    expect(withoutEmail(headers).slice(0, PREVIOUS_RMC_HEADERS.length)).toEqual([...PREVIOUS_RMC_HEADERS]);
+    expect(withoutEmail(headers)[PREVIOUS_RMC_HEADERS.length]).toBe('AWC - samChildrenTotal');
+  });
+});
+
+describe('submitter email and app version columns', () => {
+  const record = { id: 1, createdBy: 'surveyor1', submittedByEmail: 'surveyor1@example.org', appVersion: '1.0.16 (Android)', fillDurationSeconds: 90 };
+
+  it('Complete Response: email after the General Information questions, app version last', () => {
+    const lastGeneral = { household: 'Child ID', followup: 'educationRespondent', routine: 'activityToObserve' };
+    ['household', 'followup', 'routine'].forEach((formType) => {
+      const [row] = ExcelMappingService.generateCompleteResponseData([record, { id: 2 }], formType);
+      const headers = Object.keys(row);
+      expect(headers[headers.indexOf('Submitted By (Email)') - 1]).toBe(lastGeneral[formType]);
+      expect(headers[headers.length - 1]).toBe('App Version');
+      expect(row['Submitted By (Email)']).toBe('surveyor1@example.org');
+      expect(row['App Version']).toBe('1.0.16 (Android)');
+    });
+    const [, old] = ExcelMappingService.generateCompleteResponseData([record, { id: 2 }], 'household');
+    expect(old['App Version']).toBe('');
+  });
+
+  it('CA (Concurrent Assessment): email after the General Information step, app version last', () => {
+    const [row] = ExcelMappingService.generateBiAnnualExcelData([record]);
+    const headers = Object.keys(row);
+    expect(headers[headers.indexOf('Submitted By (Email)') - 1]).toBe('careGiverInterview');
+    expect(headers.slice(-5)).toEqual(['Fill Duration (min:sec)',
+      'reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason', 'App Version']);
+    expect(row['Submitted By (Email)']).toBe('surveyor1@example.org');
+    expect(row['App Version']).toBe('1.0.16 (Android)');
   });
 });

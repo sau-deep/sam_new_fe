@@ -11,6 +11,7 @@ import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 
 import BiAnnual from '../BiAnnual';
+import { biannualVisitDateBounds } from './biannualValidation';
 import apiService from '../../../services/api';
 import { deleteFormDraft, saveOfflineForm } from 'utils/indexDB';
 
@@ -123,6 +124,18 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   document.body.innerHTML = '';
+});
+
+it('keeps later permitted visit dates selectable after an earlier date is chosen', async () => {
+  await step(() => type('visitDate', '2026-11-01'));
+  const input = container.querySelector('input[name="visitDate"]');
+  const bounds = biannualVisitDateBounds();
+  expect(input.min).toBe(bounds.min);
+  expect(input.max).toBe(bounds.max);
+  expect(input.max > '2026-11-03').toBe(true);
+  await step(() => type('visitDate', '2026-11-03'));
+  expect(input.value).toBe('2026-11-03');
+  expect(input.max).toBe(bounds.max);
 });
 
 it('shows the C5 Child ID and sends it with the Other detail and the selected visit date', async () => {

@@ -3,7 +3,6 @@ import FormLanguageSelect from "../../components/survey/FormLanguageSelect";
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import styles from "./survey.module.css";
-import * as Yup from "yup";
 import {
   Button,
   TextField,
@@ -42,10 +41,13 @@ import { saveOfflineForm, stableDraftKey, newClientId } from 'utils/indexDB'
 import useNetworkStatus from 'utils/networkState';
 import {
   BIANNUAL_LIMITS, BIANNUAL_URL, CA_DEPENDENT_FIELDS, biannualChildId, biannualFieldForKey,
-  biannualOtherDetailRule, buildBiannualPayload, isAnth5Asked, validateBiannualRequest, withoutSkippedCaAnswers,
+  biannualOtherDetailRule, buildBiannualPayload, caChildAgeDays, caChildAgeMonths, isAnth5Asked, validateBiannualRequest, withoutSkippedCaAnswers,
 } from './payload/biannualPayload';
+import { ageMonthsAtVisit, biannualNutritionState, isBiannualFieldApplicable, normalizeBiannualAnswers } from './payload/biannualRules';
+import { step0ValidationSchema, step1ValidationSchema } from './payload/biannualSchemas';
+import { biannualVisitDateBounds } from './payload/biannualValidation';
 import {
-  SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors, maxCharsRule, requiredTextRule,
+  SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors,
   sendSurvey,
 } from './payload/common';
 import useFormAutoSave, { hasUserChanges } from 'hooks/useFormAutoSave';
@@ -55,7 +57,7 @@ import { sendSilentWhatsAppReport, createErrorMessage } from '../../utils/whatsa
 import { getConsentStatus } from '../../utils/consentManager';
 import { incrementDailyCount, isSurveyorUser, syncAfterSubmission } from '../../utils/dailySurveyCount';
 import { useFormikContext } from "formik";
-import { calculateWHZ, classifyWHZ } from 'utils/whoZScore';
+import { classifyWHZ } from 'utils/whoZScore';
 // import MapComponent from 'components/ui/StreetMap'; // Removed - using direct geolocation API instead
 
 const {
@@ -68,52 +70,6 @@ const {
   getVillageOptionsByBlockName,
 } = getFormLocationHelpers("BI_ANNUAL");
 
-/**
- * Watches ANTH1 (weight) / ANTH2 (height) / sex / age and auto-fills
- * ANTH4 (nutritionalCategory) using the WHO 2006 WHZ LMS method.
- * Must be rendered inside a <Formik> tree.
- */
-const WHZAutoCalculator = () => {
-  const { values, setFieldValue } = useFormikContext();
-  useEffect(() => {
-    // Bilateral oedema present → SAM regardless of WHZ (ANTH3=Yes → ANTH4=SAM)
-    if (values.presentBilateralOedema === 'Yes') {
-      setFieldValue('whzOutOfRange', false);
-      setFieldValue('nutritionalCategory', 'SAM');
-      return;
-    }
-    const wt = values.current_wt;
-    const ht = values.currentHt;
-    // 999 = not measured — no basis for a category. Clear any stale auto-selection
-    // (e.g. SAM previously forced by oedema=Yes) so it does not linger.
-    if (wt === '999' || String(wt) === '999' || ht === '999' || String(ht) === '999') {
-      setFieldValue('whzOutOfRange', false);
-      setFieldValue('nutritionalCategory', '');
-      return;
-    }
-    const whz = calculateWHZ(wt, ht, values.childAgeMonths, values.childSex);
-    if (whz !== null && (whz < -6 || whz > 6)) {
-      // Out of valid range — flag error, clear auto-selection
-      setFieldValue('whzOutOfRange', true);
-      setFieldValue('nutritionalCategory', '');
-    } else if (whz !== null) {
-      setFieldValue('whzOutOfRange', false);
-      const cls = classifyWHZ(whz);
-      if (cls) setFieldValue('nutritionalCategory', cls);
-    } else {
-      // WHZ can't be computed (measurements missing/incomplete) and oedema is not
-      // 'Yes' — clear any stale auto-selection (the category is always derived).
-      setFieldValue('whzOutOfRange', false);
-      setFieldValue('nutritionalCategory', '');
-    }
-  }, [ // eslint-disable-line react-hooks/exhaustive-deps
-    values.current_wt, values.currentHt,
-    values.childAgeMonths, values.childSex,
-    values.presentBilateralOedema,
-  ]);
-  return null;
-};
-
 /** CQ6.1 options: English values are stored (", "-joined), labels are translated. */
 const CQ6_1_ILLNESS_OPTIONS = [
   { value: 'ARI', label: 'illness_ari' },
@@ -122,704 +78,18 @@ const CQ6_1_ILLNESS_OPTIONS = [
   { value: 'Fever', label: 'illness_fever' },
 ];
 
-// isAnth5Asked, CA_DEPENDENT_FIELDS and withoutSkippedCaAnswers live in
-// ./payload/biannualPayload so the request builder applies the same skip logic.
-
-/**
- * Clears dependent answers as soon as their condition fails, so stale answers are
- * neither shown nor validated. Must be rendered inside a <Formik> tree.
- */
+/** Keep every dependent answer, derived age and category in sync in one update. */
 const CaSkipLogicCleaner = () => {
-  const { values, setFieldValue } = useFormikContext();
+  const { values, setValues } = useFormikContext();
   useEffect(() => {
-    const cleaned = withoutSkippedCaAnswers(values);
-    CA_DEPENDENT_FIELDS.forEach((field) => {
-      if ((values[field] || '') !== cleaned[field]) setFieldValue(field, cleaned[field]);
-    });
-  }, [ // eslint-disable-line react-hooks/exhaustive-deps
-    values.hhHeadReligion, values.childIllnessPast2Weeks,
-    values.nutritionalCategory, values.samIdentifiedByAww,
-  ]);
+    const cleaned = normalizeBiannualAnswers(values);
+    const changed = Object.keys(cleaned).some(field => Array.isArray(cleaned[field])
+      ? JSON.stringify(cleaned[field]) !== JSON.stringify(values[field])
+      : cleaned[field] !== values[field]);
+    if (changed) setValues(cleaned, false);
+  }, [values, setValues]);
   return null;
 };
-
-/** Conditional "required" rule: required only while `isAsked(parent)` is true. */
-const requiredWhen = (isAsked) => Yup.string().test(
-  'conditional-required',
-  'This is a required field',
-  function (value) {
-    return !isAsked(this.parent) || (value != null && String(value).trim() !== '');
-  }
-);
-
-// Validation schemas for each step
-const step1ValidationSchema = Yup.object({
-  // CQ3a–CQ6.1
-  childBirthOrder: Yup.string()
-    .required("This is required field")
-    .test('birth-order-range', 'Must be between 1 and 20',
-      value => !value || (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 20)),
-  childRegisteredPoshanTracker: Yup.string().required("This is required field"),
-  childAgeAppropriateImmunization: Yup.string().required("This is required field"),
-  childIllnessPast2Weeks: Yup.string().required("This is required field"),
-  childIllnessType: requiredWhen((p) => p.childIllnessPast2Weeks === 'Yes'),
-  // ANTH4.1 / ANTH4.2
-  samIdentifiedByAww: requiredWhen((p) => p.nutritionalCategory === 'SAM'),
-  mamIdentifiedByAww: requiredWhen((p) => p.nutritionalCategory === 'MAM'),
-  // F07: required, whitespace-only rejected, at most 80 characters (column width)
-  caregiverName: requiredTextRule(BIANNUAL_LIMITS.caregiverName, 'Caregiver name'),
-  childName: maxCharsRule(BIANNUAL_LIMITS.childName, 'Child name'),
-  caregiversex: Yup.string().required("This is required field"),
-  caregiverAge: Yup.string()
-    .required("This is a required field")
-    .test(
-      'max-3-digits',
-      'Must be at most 3 digits',
-      value => !value || /^\d{1,3}$/.test(value)
-    ),
-  caregiverEducation: Yup.string().required("This is required field"),
-  childSex: Yup.string().required("This is required field"),
-  childDob: Yup.string().required("This is required field"),
-  childBreastfeed: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && (!value || value.trim() === ''));
-    }
-  ),
-  childBreastfeedFirstTime: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childBreastfeed, childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && childBreastfeed === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  noOfDays: Yup.string()
-    .test(
-      'conditional-required',
-      'This is a required field',
-      function (value) {
-        const { childBreastfeedFirstTime } = this.parent;
-        return !(
-          (childBreastfeedFirstTime === 'On second day after birth or later') &&
-          (!value || value.trim() === '')
-        );
-      }
-    )
-    .test(
-      'max-2-digits',
-      'Must be at most 2 digits',
-      value => !value || /^\d{1,2}$/.test(value)
-    ),
-  noOfHours: Yup.string()
-    .test(
-      'conditional-required',
-      'This is a required field',
-      function (value) {
-        const { childBreastfeedFirstTime } = this.parent;
-        return !(
-          (childBreastfeedFirstTime === 'On the day of birth' ||
-            childBreastfeedFirstTime === 'On second day after birth or later') &&
-          (!value || value.trim() === '')
-        );
-      }
-    )
-    .test(
-      'max-hours',
-      'Hours cannot be more than 24',
-      value => !value || (/^\d+$/.test(value) && parseInt(value, 10) <= 24)
-    ),
-  noOfMins: Yup.string()
-    .test(
-      'conditional-required',
-      'This is a required field',
-      function (value) {
-        const { childBreastfeedFirstTime } = this.parent;
-        return !(
-          (childBreastfeedFirstTime === 'On the day of birth' ||
-            childBreastfeedFirstTime === 'On second day after birth or later') &&
-          (!value || value.trim() === '')
-        );
-      }
-    )
-    .test(
-      'max-minutes',
-      'Minutes cannot be more than 59',
-      value => !value || (/^\d+$/.test(value) && parseInt(value, 10) <= 59)
-    ),
-  firstMilk: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childBreastfeed, childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && childBreastfeed === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  otherThanMilk: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childBreastfeed, childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && childBreastfeed === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  otherThanMilkGiven: Yup.array().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { otherThanMilk, childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && otherThanMilk === 'Yes') || (value && value.length >= 1);
-    }
-  ),
-  receivedThr: Yup.string().required("This is required field"),
-  receivedThrDays: Yup.string()
-  .test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { receivedThr } = this.parent;
-      return !(receivedThr === 'Yes' && (!value|| value.trim() === ''));
-    }
-  ).test(
-    'max-receivedThrDays',
-    'Value cannot be greater than 30 days',
-    function (value) {
-      const { receivedThr } = this.parent;
-      return !(receivedThr === 'Yes' && value && Number(value) > 30);
-    }
-  ),
-  consumeThrDays: Yup.string()
-  .test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { receivedThr } = this.parent;
-      return !(receivedThr === 'Yes' && (!value || value.trim() === ''));
-    }
-  )
-  .test(
-    'min-required',
-    'Value should not be in negative (-)',
-    function (value) {
-      const { receivedThr } = this.parent;
-      return !(receivedThr === 'Yes' && (value && value.trim() && Number(value) < 0));
-    }
-  )
-  .test(
-    'max-receivedThrDays',
-    'THR3 cannot be greater than THR2',
-    function (value) {
-      const { receivedThr, receivedThrDays } = this.parent;
-      return !(receivedThr === 'Yes' && value && Number(value) > Number(receivedThrDays));
-    }
-  ),
-  likeConsumeThr: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { receivedThr } = this.parent;
-      return !((receivedThr === 'Yes') && (!value || value.trim() === ''));
-    }
-  ),
-  hhProvidedThr: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { receivedThr } = this.parent;
-      return !((receivedThr === 'Yes') && (!value || value.trim() === ''));
-    }
-  ),
-  vitA6Months: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childAgeMonths } = this.parent;
-      return !(childAgeMonths >= 9 && (!value || value.trim() === ''));
-    }
-  ),
-  medicineWorm: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childAgeMonths } = this.parent;
-      return !(childAgeMonths >= 12 && (!value || value.trim() === ''));
-    }
-  ),
-  iron6Months: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childAgeMonths } = this.parent;
-      return !(childAgeMonths >= 6 && (!value || value.trim() === ''));
-    }
-  ),
-  ironDoses: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childAgeMonths, iron6Months } = this.parent;
-      return !(childAgeMonths >= 6 && iron6Months === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  homeVisitAww: Yup.string()
-    .required("This is required field")
-    .test(
-      'max-2-digits',
-      'Must be at most 2 digits',
-      value => !value || /^\d{1,2}$/.test(value)
-    ),
-  homeVisitAsha: Yup.string()
-    .required("This is required field")
-    .test(
-      'max-2-digits',
-      'Must be at most 2 digits',
-      value => !value || /^\d{1,2}$/.test(value)
-    ),
-    current_wt: Yup.string()
-        .test(
-            'is-number-or-999',
-            'upto 2 decimal number or 999',
-            value => !value || value === '999' || /^\d+(\.\d{1,2})?$/.test(value)
-        )
-        .test(
-            'min-value',
-            'Must be at least 1 or 999',
-            value => !value || value === '999' || parseFloat(value) >= 1
-        )
-        .test(
-            'max-value',
-            'Must be less than 999 or exactly 999',
-            value => !value || value === '999' || parseFloat(value) < 999
-        )
-        .required("This is a required field"),
-  currentHt: Yup.string()
-        .test(
-            'is-number-or-999',
-            'upto 2 decimal number or 999',
-            value => !value || value === '999' || /^\d+(\.\d{1,2})?$/.test(value)
-        )
-        .test(
-            'min-value',
-            'Must be at least 40 or 999',
-            value => !value || value === '999' || parseFloat(value) >= 40
-        )
-        .test(
-            'max-value',
-            'Must be less than 999 or exactly 999',
-            value => !value || value === '999' || parseFloat(value) < 999
-        )
-        .required("This is a required field"),
-  presentBilateralOedema: Yup.string().required("This is required field"),
-  nutritionalCategory: Yup.string().required("This is required field"),
-  whzOutOfRange: Yup.boolean().test(
-    'whz-range-check',
-    'WHZ is out of valid range (−6 to +6). Please enter correct weight and height values.',
-    value => !value
-  ),
-  // ANTH5: only when ANTH4 = SAM and ANTH4.1 = Yes
-  childEnrollCmam: requiredWhen(isAnth5Asked),
-  // F02: Other details are required when Other is chosen and stored in their own column (max 200)
-  caregiversex_other: biannualOtherDetailRule('caregiversex_other'),
-  childSex_other: biannualOtherDetailRule('childSex_other'),
-  awwCounsel: Yup.array().test(
-    'conditional-required',
-    'At least one option must be selected',
-    function (value) {
-      const { homeVisitAww } = this.parent;
-      return !(Number(homeVisitAww) > 0 && (!value || value.length === 0));
-    }
-  ),
-  ashaUsedtoInform: Yup.array().test(
-    'conditional-required',
-    'At least one option must be selected',
-    function (value) {
-      const { homeVisitAsha } = this.parent;
-      return !(Number(homeVisitAsha) > 0 && (!value || value.length === 0));
-    }
-  ),
-  ageGivingFluids: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { givingFluids, childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === ''));
-    }
-  ).test(
-    'valid-age',
-    'Age must be between 0 and 24 months',
-    function (value) {
-      const { givingFluids, childAgeMonths } = this.parent;
-      if (childAgeMonths < 24 && givingFluids === 'Yes' && value) {
-        if (value === '99') return true;
-        const age = Number(value);
-        return age >= 0 && age <= 24;
-      }
-      return true;
-    }
-  ),
-  ageGivingSemisolid: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { givingFluids, childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === ''));
-    }
-  ).test(
-    'valid-age',
-    'Age must be between 0 and 24 months',
-    function (value) {
-      const { givingFluids, childAgeMonths } = this.parent;
-      if (childAgeMonths < 24 && givingFluids === 'Yes' && value) {
-        if (value === '99') return true;
-        const age = Number(value);
-        return age >= 0 && age <= 24;
-      }
-      return true;
-    }
-  ),
-  ageGivingSolid: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { givingFluids, childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === ''));
-    }
-  ).test(
-    'valid-age',
-    'Age must be between 0 and 24 months',
-    function (value) {
-      const { givingFluids, childAgeMonths } = this.parent;
-      if (childAgeMonths < 24 && givingFluids === 'Yes' && value) {
-        if (value === '99') return true;
-        const age = Number(value);
-        return age >= 0 && age <= 24;
-      }
-      return true;
-    }
-  ),
-  weightLastMonthAww: Yup.string().required("This is a required field"),
-  heightLastMonthAww: Yup.string().required("This is a required field"),
-  childUndernourished: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { weightLastMonthAww, heightLastMonthAww } = this.parent;
-      return !((weightLastMonthAww === 'Yes' || heightLastMonthAww === 'Yes') && (!value || value.trim() === ''));
-    }
-  ),
-  givingFluids: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childAgeMonths } = this.parent;
-      return !(childAgeMonths < 24 && (!value || value.trim() === ''));
-    }
-  ),
-  weightNotMeasuredReason: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { weightLastMonthAww } = this.parent;
-      return !(weightLastMonthAww === 'No' && (!value || value.trim() === ''));
-    }
-  ),
-  heightNotMeasuredReason: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { heightLastMonthAww } = this.parent;
-      return !(heightLastMonthAww === 'No' && (!value || value.trim() === ''));
-    }
-  ),
-  positionHtMeasured: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { currentHt } = this.parent;
-      return !(currentHt && currentHt !== '999' && String(currentHt) !== '999' && (!value || value.trim() === ''));
-    }
-  ),
-  reasonWtNotMeasuring: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { current_wt } = this.parent;
-      return !((current_wt === '999' || String(current_wt) === '999') && (!value || value.trim() === ''));
-    }
-  ),
-  reasonHtNotMeasuring: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { currentHt } = this.parent;
-      return !((currentHt === '999' || String(currentHt) === '999') && (!value || value.trim() === ''));
-    }
-  ),
-  reasonNotAssessing: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { presentBilateralOedema } = this.parent;
-      return !(presentBilateralOedema === 'Not assessed' && (!value || value.trim() === ''));
-    }
-  ),
-  adviceChildHealthFacility: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childUndernourished } = this.parent;
-      return !(childUndernourished === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  receivedTreatment: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childUndernourished } = this.parent;
-      return !(childUndernourished === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  childUndernourishedType: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childUndernourished } = this.parent;
-      return !(childUndernourished === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  childVisitHealthFacility: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { adviceChildHealthFacility } = this.parent;
-      return !(adviceChildHealthFacility === 'Yes' && (!value || value.trim() === ''));
-    }
-  ),
-  childVisitHealthFacility_reason: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childVisitHealthFacility } = this.parent;
-      return !(childVisitHealthFacility === 'No' && (!value || value.trim() === ''));
-    }
-  ),
-  medicineConsumed: Yup.array().test(
-    'conditional-required',
-    'At least one option must be selected',
-    function (value) {
-      const { receivedTreatment } = this.parent;
-      return !(receivedTreatment === 'Yes' && (!value || value.length === 0));
-    }
-  ),
-  ashaInform: Yup.array().test(
-    'conditional-required',
-    'At least one option must be selected',
-    function (value) {
-      const { homeVisitAsha } = this.parent;
-      return !(Number(homeVisitAsha) > 0 && (!value || value.length === 0));
-    }
-  ),
-  awwDiscussion: Yup.array().test(
-    'conditional-required',
-    'At least one option must be selected',
-    function (value) {
-      const { homeVisitAww } = this.parent;
-      return !(Number(homeVisitAww) > 0 && (!value || value.length === 0));
-    }
-  ),
-  otherThanMilkGivenPreviousDay: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childBreastfeed, childAgeMonths } = this.parent;
-      return !(childBreastfeed === 'Yes' && childAgeMonths < 6 && (!value || value.trim() === ''));
-    }
-  ),
-  otherThanMilkGivenReason: Yup.array().test(
-    'conditional-required',
-    'At least one option must be selected',
-    function (value) {
-      const { childBreastfeed, childAgeMonths, otherThanMilkGivenPreviousDay } = this.parent;
-      return !(childBreastfeed === 'Yes' && childAgeMonths < 6 && otherThanMilkGivenPreviousDay === 'Yes' && (!value || value.length === 0));
-    }
-  ),
-  stillBreastfeeding: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childBreastfeed, childAgeMonths } = this.parent;
-      return !(childBreastfeed === 'Yes' && childAgeMonths >= 6 && (!value || value.trim() === ''));
-    }
-  ),
-  breastFeedMonth: Yup.string().test(
-    'conditional-required',
-    'This is a required field',
-    function (value) {
-      const { childBreastfeed, childAgeMonths, stillBreastfeeding } = this.parent;
-      return !(childBreastfeed === 'Yes' && childAgeMonths >= 6 && stillBreastfeeding === 'No' && (!value || value.trim() === ''));
-    }
-  ),
-  reasonStoppedFeedingw: Yup.array().test(
-    'conditional-required',
-    'At least one option must be selected',
-    function (value) {
-      const { childBreastfeed, childAgeMonths, stillBreastfeeding } = this.parent;
-      const isVisible = childBreastfeed === 'No' ||
-        (childBreastfeed === 'Yes' && childAgeMonths >= 6 && stillBreastfeeding === 'No');
-      return !(isVisible && (!value || value.length === 0));
-    }
-  ),
-  foodYesterdayBreastmilk: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayPorridge: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayFortifiedFood: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayGrain: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayYellow: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayRoots: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayLeafy: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayFruits: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayOtherFruits: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayDryFruits: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayOrganMeat: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayChicken: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayEggs: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayFish: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayBeans: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayNuts: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayCheese: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayOil: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdaySugar: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  foodYesterdayOtherSweetened: Yup.string().test('conditional-required', 'This is a required field',
-    function (value) { const { childAgeMonths, givingFluids } = this.parent;
-      return !(childAgeMonths < 24 && givingFluids === 'Yes' && (!value || value.trim() === '')); }),
-  otherThanMilkGiven_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { otherThanMilkGiven } = this.parent;
-      return !(Array.isArray(otherThanMilkGiven) && otherThanMilkGiven.includes('Other') && (!value || value.trim() === ''));
-    }
-  ),
-  otherThanMilkGivenReason_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { otherThanMilkGivenReason } = this.parent;
-      return !(Array.isArray(otherThanMilkGivenReason) && otherThanMilkGivenReason.includes('Other') && (!value || value.trim() === ''));
-    }
-  ),
-  reasonStoppedFeedingw_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { reasonStoppedFeedingw } = this.parent;
-      return !(Array.isArray(reasonStoppedFeedingw) && reasonStoppedFeedingw.includes('Other') && (!value || value.trim() === ''));
-    }
-  ),
-  medicineConsumed_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { medicineConsumed } = this.parent;
-      return !(Array.isArray(medicineConsumed) && medicineConsumed.includes('Other') && (!value || value.trim() === ''));
-    }
-  ),
-  awwDiscussion_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { awwDiscussion } = this.parent;
-      return !(Array.isArray(awwDiscussion) && awwDiscussion.includes('other') && (!value || value.trim() === ''));
-    }
-  ),
-  awwCounsel_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { awwCounsel } = this.parent;
-      return !(Array.isArray(awwCounsel) && awwCounsel.includes('other') && (!value || value.trim() === ''));
-    }
-  ),
-  ashaInform_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { ashaInform } = this.parent;
-      return !(Array.isArray(ashaInform) && ashaInform.includes('other') && (!value || value.trim() === ''));
-    }
-  ),
-  ashaUsedtoInform_other: Yup.string().test(
-    'conditional-required', 'This is a required field',
-    function (value) {
-      const { ashaUsedtoInform, homeVisitAsha } = this.parent;
-      return !(Number(homeVisitAsha) > 0 && Array.isArray(ashaUsedtoInform) && ashaUsedtoInform.includes('other') && (!value || value.trim() === ''));
-    }
-  ),
-  weightNotMeasuredReason_other: biannualOtherDetailRule('weightNotMeasuredReason_other'),
-  heightNotMeasuredReason_other: biannualOtherDetailRule('heightNotMeasuredReason_other'),
-  childUndernourishedType_other: biannualOtherDetailRule('childUndernourishedType_other'),
-  reasonWtNotMeasuring_other: biannualOtherDetailRule('reasonWtNotMeasuring_other'),
-  reasonHtNotMeasuring_other: biannualOtherDetailRule('reasonHtNotMeasuring_other'),
-  reasonNotAssessing_other: biannualOtherDetailRule('reasonNotAssessing_other'),
-});
-
-const step0ValidationSchema = Yup.object({
-  visitDate: Yup.string().required("This is required field"),
-  state: Yup.string().required("This is required field"),
-  district: Yup.string().required("This is required field"),
-  placeOfResidence: Yup.string().required("This is required field"), // GI3a
-  hhHeadReligion: Yup.string().required("This is required field"), // GI8a
-  hhHeadReligionOther: requiredWhen((p) => p.hhHeadReligion === 'Others'),
-  hhHeadCaste: Yup.string().required("This is required field"), // GI8b
-  block: Yup.string().required("This is required field"),
-  village: Yup.string().required("This is required field"),
-  villageCode: Yup.string()
-    .required("This is a required field"),
-  clusterCode: Yup.string().min(1, 'Max 2 digit allowed')
-    .max(2, 'Max 2 digit allowed')
-    .required("This is required field"),
-  structureCode: Yup.string().min(1, 'Max 2 digit allowed')
-    .max(2, 'Max 2 digit allowed')
-    .required("This is required field"),
-  householdNumber: Yup.number()
-    .max(300, 'Max value 300 allowed')
-    .required("This is a required field"),
-  primaryCaregiver: Yup.string().required("This is required field"),
-  careGiverInterview: Yup.string().required("This is required field"),
-  primaryCaregiver_other: biannualOtherDetailRule('primaryCaregiver_other'),
-});
 
 /** Fields shown on step 0 (General Information); errors on them are shown there. */
 const STEP0_FIELDS = new Set([
@@ -1137,7 +407,7 @@ const BiAnnual = () => {
     childName: '',
     childSex: '',
     childDob: '',
-    childAgeMonths: 0,
+    childAgeMonths: '',
     childBirthOrder: '', // CQ3a
     childRegisteredPoshanTracker: '', // CQ4
     childAgeAppropriateImmunization: '', // CQ5
@@ -1458,19 +728,6 @@ const BiAnnual = () => {
   // Child ID preview: the same C5 rule the request uses (biannualChildId), built
   // from the form's own codes so it also works after a draft restore.
 
-  // Calculate child age in months from date of birth
-  const getDobMonths = date => {
-    if (date) {
-      const selectedDate = new Date(date);
-      const today = new Date();
-      const months = today.getMonth() - selectedDate.getMonth() +
-        (12 * (today.getFullYear() - selectedDate.getFullYear()));
-
-      return months;
-    }
-    return 0;
-  }
-
   // ----- Local component to safely use hooks with Formik values -----
   const FormObserver = () => {
     const { values, initialValues, setFieldValue } = useFormikContext();
@@ -1619,8 +876,7 @@ const BiAnnual = () => {
             <Formik
               initialValues={initialValues}
               enableReinitialize={false}
-              validationSchema={(values) =>
-                step === 0 ? step0ValidationSchema : step1ValidationSchema}
+              validationSchema={step === 0 ? step0ValidationSchema : step1ValidationSchema}
               innerRef={formikRef}
               onSubmit={async (values, actions) => {
                 if (step === 1 || values.careGiverInterview === 'No') {
@@ -1635,8 +891,7 @@ const BiAnnual = () => {
                 
                 return (
                 <Form>
-                  {/* WHZ auto-calculator: watches ANTH1/ANTH2/sex/age → auto-sets ANTH4 */}
-                  <WHZAutoCalculator />
+                  {/* Shared question rules keep hidden answers, age and ANTH4 in sync. */}
                   <CaSkipLogicCleaner />
                   {/* Auto-save indicator */}
                   <AutoSaveIndicator
@@ -1686,7 +941,7 @@ const BiAnnual = () => {
                               fullWidth={false}
                               error={touched.visitDate && !!errors.visitDate}
                               helperText={surveyText(touched.visitDate && errors.visitDate)}
-                              inputProps={{ max: today }}
+                              inputProps={biannualVisitDateBounds()}
                             />
                           </Grid>
                           <Grid item xs={12} sm={7} className={{
@@ -2004,7 +1259,7 @@ const BiAnnual = () => {
                               <div className={styles.error}>{surveyText(errors.hhHeadReligion)}</div>
                             )}
                           </Grid>
-                          {values.hhHeadReligion === 'Others' && (
+                          {isBiannualFieldApplicable('hhHeadReligionOther', values) && (
                             <Grid item xs={12} sm={7} className={{
                               [styles.invalid]: touched.hhHeadReligionOther && !!errors.hhHeadReligionOther,
                             }}>
@@ -2082,7 +1337,7 @@ const BiAnnual = () => {
                               <FormControlLabel value="Other" control={<Radio />} label={t('other')} />
                             </RadioGroup>
                           </Grid>
-                          {values.primaryCaregiver === 'Other' && (
+                          {isBiannualFieldApplicable('primaryCaregiverOtherText', values) && (
                             <Grid item xs={12} sm={7} className={{
                               [styles.invalid]: touched.primaryCaregiver_other && !!errors.primaryCaregiver_other,
                             }}>
@@ -2248,7 +1503,7 @@ const BiAnnual = () => {
                               <div className={styles.error}>{surveyText(errors.caregiversex)}</div>
                             )}
                           </Grid>
-                          {values.caregiversex === 'Other' && (
+                          {isBiannualFieldApplicable('caregiversexOtherText', values) && (
                             <Grid item xs={7} className={{
                               [styles.invalid]: touched.caregiversex_other && !!errors.caregiversex_other,
                             }}>
@@ -2353,7 +1608,7 @@ const BiAnnual = () => {
                               <div className={styles.error}>{surveyText(errors.childSex)}</div>
                             )}
                           </Grid>
-                          {values.childSex === 'Other' && (
+                          {isBiannualFieldApplicable('childSexOtherText', values) && (
                             <Grid item xs={7} className={{
                               [styles.invalid]: touched.childSex_other && !!errors.childSex_other,
                             }}>
@@ -2390,15 +1645,26 @@ const BiAnnual = () => {
                               onChange={(event) => {
                                 const selectedDate = event.target.value;
                                 setFieldValue('childDob', selectedDate);
-                                setFieldValue('childAgeMonths', getDobMonths(selectedDate));
+                                setFieldValue('childAgeMonths', ageMonthsAtVisit(selectedDate, values.visitDate) ?? '');
                               }}
                               onBlur={handleBlur}
                               fullWidth={false}
                               error={surveyText(touched.childDob && errors.childDob)}
                               helperText={surveyText(touched.childDob && errors.childDob)}
-                              inputProps={{ max: today }}
+                              inputProps={{ max: values.visitDate || today }}
                             />
                           </Grid>
+                          {/* CQ4.1 / CQ4.2: age at the visit date, calculated from the DOB (read only) */}
+                          {caChildAgeMonths(values.childDob, values.visitDate) != null && (
+                            <Grid item xs={12} sm={7} data-testid="ca-child-age">
+                              <Typography variant="body2">
+                                {t('cq4_1_age_of_child_days')}: <strong>{caChildAgeDays(values.childDob, values.visitDate)}</strong>
+                              </Typography>
+                              <Typography variant="body2">
+                                {t('cq4_2_age_of_child_months')}: <strong>{caChildAgeMonths(values.childDob, values.visitDate)}</strong>
+                              </Typography>
+                            </Grid>
+                          )}
                           {/* CQ3a: Birth order of the child */}
                           <Grid item xs={12} sm={7} className={{
                             [styles.invalid]: touched.childBirthOrder && !!errors.childBirthOrder,
@@ -2483,7 +1749,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* CQ6.1: Which illness (only if CQ6 = Yes); multiple selections, stored as "ARI, Fever" */}
-                          {values.childIllnessPast2Weeks === 'Yes' && (
+                          {isBiannualFieldApplicable('childIllnessType', values) && (
                             <Grid item xs={12} className={{
                               [styles.invalid]: touched.childIllnessType && !!errors.childIllnessType,
                             }}>
@@ -2526,7 +1792,7 @@ const BiAnnual = () => {
                           )}
 
                           {/* BF section: Only show for children under 24 months */}
-                          {values.childAgeMonths < 24 && (
+                          {isBiannualFieldApplicable('childBreastfeed', values) && (
                             <>
                               {/* BF1 */}
                               <Grid item xs={12} className={{
@@ -2546,7 +1812,7 @@ const BiAnnual = () => {
                                   <div className={styles.error}>{surveyText(errors.childBreastfeed)}</div>
                                 )}
                               </Grid>
-                              {values.childBreastfeed === 'Yes' && (
+                              {isBiannualFieldApplicable('childBreastfeedFirstTime', values) && (
                                 <>
                                   <Grid item xs={12} className={{
                                     [styles.invalid]: touched.childBreastfeedFirstTime && !!errors.childBreastfeedFirstTime,
@@ -2566,7 +1832,7 @@ const BiAnnual = () => {
                                       <div className={styles.error}>{surveyText(errors.childBreastfeedFirstTime)}</div>
                                     )}
                                   </Grid>
-                                  {(values.childBreastfeedFirstTime === 'On second day after birth or later') && (
+                                  {isBiannualFieldApplicable('noOfDays', values) && (
                                     <Grid item xs={7} className={{
                                       [styles.invalid]: touched.noOfDays && !!errors.noOfDays,
                                     }}>
@@ -2587,7 +1853,7 @@ const BiAnnual = () => {
                                       />
                                     </Grid>
                                   )}
-                                  {(values.childBreastfeedFirstTime === 'On the day of birth' || values.childBreastfeedFirstTime === 'On second day after birth or later') && (
+                                  {isBiannualFieldApplicable('noOfHours', values) && (
                                     <Grid item xs={7} className={{
                                       [styles.invalid]: touched.noOfHours && !!errors.noOfHours,
                                     }}>
@@ -2608,7 +1874,7 @@ const BiAnnual = () => {
                                       />
                                     </Grid>
                                   )}
-                                  {(values.childBreastfeedFirstTime === 'On the day of birth' || values.childBreastfeedFirstTime === 'On second day after birth or later') && (
+                                  {isBiannualFieldApplicable('noOfMins', values) && (
                                     <Grid item xs={7} className={{
                                       [styles.invalid]: touched.noOfMins && !!errors.noOfMins,
                                     }}>
@@ -2663,7 +1929,7 @@ const BiAnnual = () => {
                                       <div className={styles.error}>{surveyText(errors.otherThanMilk)}</div>
                                     )}
                                   </Grid>
-                                  {values.otherThanMilk === 'Yes' && (
+                                  {isBiannualFieldApplicable('otherThanMilkGiven', values) && (
                                     <>
                                       <Grid item xs={12} className={{
                                         [styles.invalid]: touched.otherThanMilkGiven && !!errors.otherThanMilkGiven,
@@ -2712,7 +1978,7 @@ const BiAnnual = () => {
                                         )}
                                       </Grid>
 
-                                      {values.otherThanMilkGiven.includes('Other') && (
+                                      {isBiannualFieldApplicable('otherThanMilkGiven_other', values) && (
                                         <Grid item xs={7} className={{
                                           [styles.invalid]: touched.otherThanMilkGiven_other && !!errors.otherThanMilkGiven_other,
                                         }}>
@@ -2737,7 +2003,7 @@ const BiAnnual = () => {
                                 </>
                               )}
                               {/* BF6 - Only show for children under 6 months and if BF1 is Yes */}
-                              {values.childBreastfeed === 'Yes' && values.childAgeMonths < 6 && (
+                              {isBiannualFieldApplicable('otherThanMilkGivenPreviousDay', values) && (
                                 <Grid item xs={12} className={{
                                   [styles.invalid]: touched.otherThanMilkGivenPreviousDay && !!errors.otherThanMilkGivenPreviousDay,
                                 }}>
@@ -2758,7 +2024,7 @@ const BiAnnual = () => {
                               )}
 
                               {/* BF7 - Only show if BF6 is Yes and BF1 is Yes */}
-                              {values.childBreastfeed === 'Yes' && values.childAgeMonths < 6 && values.otherThanMilkGivenPreviousDay === 'Yes' && (
+                              {isBiannualFieldApplicable('otherThanMilkGivenReason', values) && (
                                 <>
                                   <Grid item xs={12} className={{
                                     [styles.invalid]: touched.otherThanMilkGivenReason && !!errors.otherThanMilkGivenReason,
@@ -2806,7 +2072,7 @@ const BiAnnual = () => {
                                     )}
                                   </Grid>
 
-                                  {values.otherThanMilkGivenReason.includes('Other') && (
+                                  {isBiannualFieldApplicable('otherThanMilkGivenReason_other', values) && (
                                     <Grid item xs={7} className={{
                                       [styles.invalid]: touched.otherThanMilkGivenReason_other && !!errors.otherThanMilkGivenReason_other,
                                     }}>
@@ -2829,7 +2095,7 @@ const BiAnnual = () => {
                                 </>
                               )}
                               {/* BF8 - Only show for children above 6 months and older and if BF1 is Yes */}
-                              {values.childBreastfeed === 'Yes' && values.childAgeMonths >= 6 && (
+                              {isBiannualFieldApplicable('stillBreastfeeding', values) && (
                                 <Grid item xs={12} className={{
                                   [styles.invalid]: touched.stillBreastfeeding && !!errors.stillBreastfeeding,
                                 }}>
@@ -2849,7 +2115,7 @@ const BiAnnual = () => {
                                 </Grid>
                               )}
                               {/* BF9 - Only show for children 6 months and older when stillBreastfeeding is No and BF1 is Yes */}
-                              {values.childBreastfeed === 'Yes' && values.childAgeMonths >= 6 && values.stillBreastfeeding === 'No' && (
+                              {isBiannualFieldApplicable('breastFeedMonth', values) && (
                                 <Grid item xs={12} className={{
                                   [styles.invalid]: touched.breastFeedMonth && !!errors.breastFeedMonth,
                                 }}>
@@ -2880,7 +2146,7 @@ const BiAnnual = () => {
                               )}
                               
                               {/* BF10 - Show when BF1 is No OR when BF1 is Yes and stillBreastfeeding is No */}
-                              {(values.childBreastfeed === 'No' || (values.childBreastfeed === 'Yes' && values.childAgeMonths >= 6 && values.stillBreastfeeding === 'No')) && (
+                              {isBiannualFieldApplicable('reasonStoppedFeedingw', values) && (
                                 <>
                                   <Grid item xs={12} className={{
                                     [styles.invalid]: touched.reasonStoppedFeedingw && !!errors.reasonStoppedFeedingw,
@@ -2928,7 +2194,7 @@ const BiAnnual = () => {
                                     )}
                                   </Grid>
 
-                                  {values.reasonStoppedFeedingw.includes('Other') && (
+                                  {isBiannualFieldApplicable('reasonStoppedFeedingw_other', values) && (
                                     <Grid item xs={7} className={{
                                       [styles.invalid]: touched.reasonStoppedFeedingw_other && !!errors.reasonStoppedFeedingw_other,
                                     }}>
@@ -2951,7 +2217,7 @@ const BiAnnual = () => {
                                 </>
                               )}
                               {/* CF1 - Show for all children under 24 months */}
-                              {values.childAgeMonths < 24 && (
+                              {isBiannualFieldApplicable('givingFluids', values) && (
                                 <Grid item xs={12} className={{
                                   [styles.invalid]: touched.givingFluids && !!errors.givingFluids,
                                 }}>
@@ -2971,7 +2237,7 @@ const BiAnnual = () => {
                                 </Grid>
                               )}
                               {/* CF1.1, CF1.2, CF1.3 - Show if CF1 is Yes */}
-                              {values.childAgeMonths < 24 && values.givingFluids === 'Yes' && (
+                              {isBiannualFieldApplicable('ageGivingFluids', values) && (
                                 <>
                                   <Grid item xs={7} className={{
                                     [styles.invalid]: touched.ageGivingFluids && !!errors.ageGivingFluids,
@@ -3039,7 +2305,7 @@ const BiAnnual = () => {
                                 </>
                               )}
                               {/* CF2 - Show if CF1 is Yes */}
-                              {values.childAgeMonths < 24 && values.givingFluids === 'Yes' && (
+                              {isBiannualFieldApplicable('foodYesterdayBreastmilk', values) && (
                                 <>
                                   <Grid item xs={12}>
                                     <label className={styles.label}>
@@ -3461,7 +2727,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* THR2-THR5 - Only show if THR1 is Yes */}
-                          {values.receivedThr === 'Yes' && (
+                          {isBiannualFieldApplicable('receivedThrDays', values) && (
                             <>
                               {/* THR2 */}
                               <Grid item xs={12} sm={7} className={{
@@ -3597,7 +2863,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* GMT1.1 - Only show if GMT1 is No */}
-                          {values.weightLastMonthAww === 'No' && (
+                          {isBiannualFieldApplicable('weightNotMeasuredReason', values) && (
                             <>
                               <Grid item xs={12} className={{
                                 [styles.invalid]: touched.weightNotMeasuredReason && !!errors.weightNotMeasuredReason,
@@ -3619,7 +2885,7 @@ const BiAnnual = () => {
                                 )}
                               </Grid>
 
-                              {values.weightNotMeasuredReason === 'Other' && (
+                              {isBiannualFieldApplicable('weightNotMeasuredReasonOtherText', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.weightNotMeasuredReason_other && !!errors.weightNotMeasuredReason_other,
                                 }}>
@@ -3662,7 +2928,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* GMT2.1 - Only show if GMT2 is No */}
-                          {values.heightLastMonthAww === 'No' && (
+                          {isBiannualFieldApplicable('heightNotMeasuredReason', values) && (
                             <>
                               <Grid item xs={12} className={{
                                 [styles.invalid]: touched.heightNotMeasuredReason && !!errors.heightNotMeasuredReason,
@@ -3684,7 +2950,7 @@ const BiAnnual = () => {
                                 )}
                               </Grid>
 
-                              {values.heightNotMeasuredReason === 'Other' && (
+                              {isBiannualFieldApplicable('heightNotMeasuredReasonOtherText', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.heightNotMeasuredReason_other && !!errors.heightNotMeasuredReason_other,
                                 }}>
@@ -3710,7 +2976,7 @@ const BiAnnual = () => {
                       </Box>
 
                       {/* GMT3-GMT8 - Only show if GMT1 or GMT2 is Yes */}
-                      {(values.weightLastMonthAww === 'Yes' || values.heightLastMonthAww === 'Yes') && (
+                      {isBiannualFieldApplicable('childUndernourished', values) && (
                         <Box className={styles.formSection}>
                           <Box className={styles.sectionHeader}>
                             <Box className={styles.sectionIcon}>
@@ -3746,7 +3012,7 @@ const BiAnnual = () => {
                             </Grid>
 
                             {/* GMT4-GMT8 - Only show if GMT3 is Yes */}
-                            {values.childUndernourished === 'Yes' && (
+                            {isBiannualFieldApplicable('childUndernourishedType', values) && (
                               <>
                                 {/* GMT4 */}
                                 <Grid item xs={12} className={{
@@ -3772,7 +3038,7 @@ const BiAnnual = () => {
                                   )}
                                 </Grid>
 
-                                {values.childUndernourishedType === 'Other' && (
+                                {isBiannualFieldApplicable('childUndernourishedTypeOtherText', values) && (
                                   <Grid item xs={7} className={{
                                     [styles.invalid]: touched.childUndernourishedType_other && !!errors.childUndernourishedType_other,
                                   }}>
@@ -3813,7 +3079,7 @@ const BiAnnual = () => {
                                 </Grid>
 
                                 {/* GMT6 - Only show if GMT5 is Yes */}
-                                {values.adviceChildHealthFacility === 'Yes' && (
+                                {isBiannualFieldApplicable('childVisitHealthFacility', values) && (
                                   <>
                                     <Grid item xs={12} className={{
                                       [styles.invalid]: touched.childVisitHealthFacility && !!errors.childVisitHealthFacility,
@@ -3833,7 +3099,7 @@ const BiAnnual = () => {
                                       )}
                                     </Grid>
 
-                                    {values.childVisitHealthFacility === 'No' && (
+                                    {isBiannualFieldApplicable('childVisitHealthFacilityReason', values) && (
                                       <Grid item xs={7} className={{
                                         [styles.invalid]: touched.childVisitHealthFacility_reason && !!errors.childVisitHealthFacility_reason,
                                       }}>
@@ -3876,7 +3142,7 @@ const BiAnnual = () => {
                                 </Grid>
 
                                 {/* GMT8 - Only show if GMT7 is Yes */}
-                                {values.receivedTreatment === 'Yes' && (
+                                {isBiannualFieldApplicable('medicineConsumed', values) && (
                                   <>
                                     <Grid item xs={12} className={{
                                       [styles.invalid]: touched.medicineConsumed && !!errors.medicineConsumed,
@@ -3921,7 +3187,7 @@ const BiAnnual = () => {
                                       )}
                                     </Grid>
 
-                                    {values.medicineConsumed.includes('Other') && (
+                                    {isBiannualFieldApplicable('medicineConsumed_other', values) && (
                                       <Grid item xs={7} className={{
                                         [styles.invalid]: touched.medicineConsumed_other && !!errors.medicineConsumed_other,
                                       }}>
@@ -3970,7 +3236,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* MN1 */}
-                          {values.childAgeMonths >= 9 && (
+                          {isBiannualFieldApplicable('vitA6Months', values) && (
                             <Grid item xs={12} className={{
                               [styles.invalid]: touched.vitA6Months && !!errors.vitA6Months,
                             }}>
@@ -3993,7 +3259,7 @@ const BiAnnual = () => {
                           )}
 
                           {/* MN2 */}
-                          {values.childAgeMonths >= 12 && (
+                          {isBiannualFieldApplicable('medicineWorm', values) && (
                             <Grid item xs={12} className={{
                               [styles.invalid]: touched.medicineWorm && !!errors.medicineWorm,
                             }}>
@@ -4016,7 +3282,7 @@ const BiAnnual = () => {
                           )}
 
                           {/* MN3 */}
-                          {values.childAgeMonths >= 6 && (
+                          {isBiannualFieldApplicable('iron6Months', values) && (
                             <Grid item xs={12} className={{
                               [styles.invalid]: touched.iron6Months && !!errors.iron6Months,
                             }}>
@@ -4039,7 +3305,7 @@ const BiAnnual = () => {
                           )}
 
                           {/* MN4 - Only show if MN3 is Yes */}
-                          {values.childAgeMonths >= 6 && values.iron6Months === 'Yes' && (
+                          {isBiannualFieldApplicable('ironDoses', values) && (
                             <Grid item xs={12} sm={7} className={{
                               [styles.invalid]: touched.ironDoses && !!errors.ironDoses,
                             }}>
@@ -4116,7 +3382,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* HV2 - Only show if HV1 is not 0 */}
-                          {values.homeVisitAww > 0 && (
+                          {isBiannualFieldApplicable('awwDiscussion', values) && (
                             <>
                               {/* HV2 */}
                               <Grid item xs={12} className={{
@@ -4191,7 +3457,7 @@ const BiAnnual = () => {
                                 )}
                               </Grid>
 
-                              {values.awwDiscussion?.includes('other') && (
+                              {isBiannualFieldApplicable('awwDiscussion_other', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.awwDiscussion_other && !!errors.awwDiscussion_other,
                                 }}>
@@ -4266,7 +3532,7 @@ const BiAnnual = () => {
                                 )}
                               </Grid>
 
-                              {values.awwCounsel?.includes('other') && (
+                              {isBiannualFieldApplicable('awwCounsel_other', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.awwCounsel_other && !!errors.awwCounsel_other,
                                 }}>
@@ -4337,7 +3603,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* HV5 - Only show if HV4 is not 0 */}
-                          {values.homeVisitAsha > 0 && (
+                          {isBiannualFieldApplicable('ashaInform', values) && (
                             <>
                               <Grid item xs={12} className={{
                                 [styles.invalid]: touched.ashaInform && !!errors.ashaInform,
@@ -4411,7 +3677,7 @@ const BiAnnual = () => {
                                 )}
                               </Grid>
 
-                              {values.ashaInform?.includes('other') && (
+                              {isBiannualFieldApplicable('ashaInform_other', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.ashaInform_other && !!errors.ashaInform_other,
                                 }}>
@@ -4486,7 +3752,7 @@ const BiAnnual = () => {
                                 )}
                               </Grid>
 
-                              {values.ashaUsedtoInform.includes('other') && (
+                              {isBiannualFieldApplicable('ashaUsedtoInform_other', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.ashaUsedtoInform_other && !!errors.ashaUsedtoInform_other,
                                 }}>
@@ -4550,7 +3816,7 @@ const BiAnnual = () => {
                             />
                           </Grid>
                           {/* ANTH1.1: Reason for not measuring weight */}
-                          {values.current_wt === 999 || values.current_wt === '999' ? (
+                          {isBiannualFieldApplicable('reasonWtNotMeasuring', values) ? (
                             <>
                               <Grid item xs={12} sm={7} className={{
                                 [styles.invalid]: touched.reasonWtNotMeasuring && !!errors.reasonWtNotMeasuring,
@@ -4571,7 +3837,7 @@ const BiAnnual = () => {
                                   <div className={styles.error}>{surveyText(errors.reasonWtNotMeasuring)}</div>
                                 )}
                               </Grid>
-                              {values.reasonWtNotMeasuring === 'Other' && (
+                              {isBiannualFieldApplicable('reasonWtNotMeasuringOtherText', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.reasonWtNotMeasuring_other && !!errors.reasonWtNotMeasuring_other,
                                 }}>
@@ -4618,7 +3884,7 @@ const BiAnnual = () => {
                             />
                           </Grid>
                           {/* ANTH2.1: Reason for not measuring height */}
-                          {values.currentHt === 999 || values.currentHt === '999' ? (
+                          {isBiannualFieldApplicable('reasonHtNotMeasuring', values) ? (
                             <>
                               <Grid item xs={12} sm={7} className={{
                                 [styles.invalid]: touched.reasonHtNotMeasuring && !!errors.reasonHtNotMeasuring,
@@ -4639,7 +3905,7 @@ const BiAnnual = () => {
                                   <div className={styles.error}>{surveyText(errors.reasonHtNotMeasuring)}</div>
                                 )}
                               </Grid>
-                              {values.reasonHtNotMeasuring === 'Other' && (
+                              {isBiannualFieldApplicable('reasonHtNotMeasuringOtherText', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.reasonHtNotMeasuring_other && !!errors.reasonHtNotMeasuring_other,
                                 }}>
@@ -4661,7 +3927,7 @@ const BiAnnual = () => {
                                 </Grid>
                               )}
                             </>
-                          ) : (
+                          ) : isBiannualFieldApplicable('positionHtMeasured', values) ? (
                             // ANTH2.2: Position height/length measured (if not 999)
                             <Grid item xs={12} sm={7} className={{
                               [styles.invalid]: touched.positionHtMeasured && !!errors.positionHtMeasured,
@@ -4680,7 +3946,7 @@ const BiAnnual = () => {
                                 <div className={styles.error}>{surveyText(errors.positionHtMeasured)}</div>
                               )}
                             </Grid>
-                          )}
+                          ) : null}
 
                           {/* ANTH3: Presence of bilateral pitting oedema */}
                           <Grid item xs={12} sm={7} className={{
@@ -4703,7 +3969,7 @@ const BiAnnual = () => {
                             )}
                           </Grid>
                           {/* ANTH3.1: Reason for not assessing oedema */}
-                          {values.presentBilateralOedema === 'Not assessed' && (
+                          {isBiannualFieldApplicable('reasonNotAssessing', values) && (
                             <>
                               <Grid item xs={12} sm={7} className={{
                                 [styles.invalid]: touched.reasonNotAssessing && !!errors.reasonNotAssessing,
@@ -4724,7 +3990,7 @@ const BiAnnual = () => {
                                   <div className={styles.error}>{surveyText(errors.reasonNotAssessing)}</div>
                                 )}
                               </Grid>
-                              {values.reasonNotAssessing === 'Other' && (
+                              {isBiannualFieldApplicable('reasonNotAssessingOtherText', values) && (
                                 <Grid item xs={7} className={{
                                   [styles.invalid]: touched.reasonNotAssessing_other && !!errors.reasonNotAssessing_other,
                                 }}>
@@ -4753,7 +4019,7 @@ const BiAnnual = () => {
                             [styles.invalid]: touched.nutritionalCategory && !!errors.nutritionalCategory,
                           }}>
                             <label className={styles.label} htmlFor="nutritionalCategory">
-                              {t('anth4')} <span className={styles.requiredStar}>*</span>
+                              {t('anth4')} {isBiannualFieldApplicable('nutritionalCategory', values) && <span className={styles.requiredStar}>*</span>}
                             </label>
                             <em>{t('anth4_note')}</em>
                             {(() => {
@@ -4761,12 +4027,7 @@ const BiAnnual = () => {
                               const skip =
                                 values.current_wt === '999' || String(values.current_wt) === '999' ||
                                 values.currentHt === '999' || String(values.currentHt) === '999';
-                              const whz = (skip || oedemaYes) ? null : calculateWHZ(
-                                values.current_wt, values.currentHt,
-                                values.childAgeMonths, values.childSex
-                              );
-                              const outOfRange = whz !== null && (whz < -6 || whz > 6);
-                              const autoSet = oedemaYes || (whz !== null && !outOfRange);
+                              const { whz, outOfRange, category, assessable: autoSet } = biannualNutritionState(values);
                               return (
                                 <>
                                   {/* WHZ could not be calculated — measurements present but age/sex missing or out of range */}
@@ -4774,7 +4035,7 @@ const BiAnnual = () => {
                                     parseFloat(values.current_wt) > 0 && parseFloat(values.currentHt) > 0 && (
                                     <Box sx={{ mb: 1.5, p: 1.5, backgroundColor: '#fff8e1', borderRadius: 1, border: '1px solid #ffb300' }}>
                                       <Typography variant="body2" sx={{ color: '#e65100', fontWeight: 600 }}>{surveyText("⚠ WHZ score could not be calculated")} </Typography>
-                                      <Typography variant="caption" sx={{ color: '#e65100', display: 'block', mt: 0.25 }}>{surveyText("Please ensure the child's sex and date of birth are correctly entered (valid age: 0–60 months).")} </Typography>
+                                      <Typography variant="caption" sx={{ color: '#e65100', display: 'block', mt: 0.25 }}>{surveyText("Check the recorded sex, date of birth, weight and height. A category is available only when these values are covered by the growth reference.")} </Typography>
                                     </Box>
                                   )}
                                   {/* Out-of-range error */}
@@ -4810,18 +4071,21 @@ const BiAnnual = () => {
                                       <Typography variant="caption" sx={{ color: '#555', fontStyle: 'italic' }}>{surveyText("— auto-selected")} </Typography>
                                     </Box>
                                   )}
+                                  {!autoSet && !outOfRange && (
+                                    <Typography variant="body2" sx={{ mb: 1 }}>{surveyText("Not assessable from the recorded measurements. No nutritional category is assigned.")}</Typography>
+                                  )}
                                   <RadioGroup aria-label={surveyText("Nutritional category")} name="nutritionalCategory" size="small"
-                                    id="nutritionalCategory" value={values.nutritionalCategory}
+                                    id="nutritionalCategory" value={category}
                                     onChange={handleChange}
                                     onBlur={handleBlur} error={touched.nutritionalCategory && !!errors.nutritionalCategory}
                                     sx={{ pointerEvents: 'none' }}>
-                                    <FormControlLabel value="SAM" control={<Radio />} label={
+                                    <FormControlLabel value="SAM" control={<Radio disabled />} label={
                                       <Typography variant="body2">{t('sam')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(WHZ < -3)")}</Typography></Typography>
                                     } />
-                                    <FormControlLabel value="MAM" control={<Radio />} label={
+                                    <FormControlLabel value="MAM" control={<Radio disabled />} label={
                                       <Typography variant="body2">{t('mam')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(-3 ≤ WHZ < -2)")}</Typography></Typography>
                                     } />
-                                    <FormControlLabel value="Normal" control={<Radio />} label={
+                                    <FormControlLabel value="Normal" control={<Radio disabled />} label={
                                       <Typography variant="body2">{t('normal')} <Typography component="span" variant="caption" sx={{ color: '#888' }}>{surveyText("(WHZ ≥ -2)")}</Typography></Typography>
                                     } />
                                   </RadioGroup>
@@ -4831,7 +4095,7 @@ const BiAnnual = () => {
                           </Grid>
 
                           {/* ANTH4.1: Identified as SAM by AWW (only if ANTH4 = SAM) */}
-                          {values.nutritionalCategory === 'SAM' && (
+                          {isBiannualFieldApplicable('samIdentifiedByAww', values) && (
                             <Grid item xs={12} className={{
                               [styles.invalid]: touched.samIdentifiedByAww && !!errors.samIdentifiedByAww,
                             }}>
@@ -4851,7 +4115,7 @@ const BiAnnual = () => {
                           )}
 
                           {/* ANTH4.2: Identified as MAM by AWW (only if ANTH4 = MAM) */}
-                          {values.nutritionalCategory === 'MAM' && (
+                          {isBiannualFieldApplicable('mamIdentifiedByAww', values) && (
                             <Grid item xs={12} className={{
                               [styles.invalid]: touched.mamIdentifiedByAww && !!errors.mamIdentifiedByAww,
                             }}>
