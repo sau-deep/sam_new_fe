@@ -1476,7 +1476,7 @@ const RoutineMonitoring = () => {
                                             {isOnline && (
                                                 <Grid item xs={12}>
                                                     <label className={styles.label} htmlFor="mapLocation">
-                                                        {t('selectLocation') || 'Auto Location Capture'} <span style={{color: '#666', fontSize: '0.9em'}}>{surveyText("(Optional - fallback coordinates will be used if unavailable)")}</span>
+                                                        {t('selectLocation') || 'Auto Location Capture'}
                                                     </label>
                                                     <MapComponent
                                                         surveyPosition={coordinates}
@@ -1487,35 +1487,6 @@ const RoutineMonitoring = () => {
                                                     />
                                                 </Grid>
                                             )}
-
-
-                                                                        <Grid item xs={12}>
-                                {coordinates && (
-                                    <Box sx={{ 
-                                        p: 2, 
-                                        backgroundColor: coordinates.lat !== 0 && coordinates.lng !== 0 ? '#e8f5e8' : '#fff3e0', 
-                                        borderRadius: 1, 
-                                        border: coordinates.lat !== 0 && coordinates.lng !== 0 ? '1px solid #4caf50' : '1px solid #ff9800',
-                                        position: 'relative',
-                                        zIndex: 1000,
-                                        marginTop: 2,
-                                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                                    }}>
-                                        <Typography variant="body2" sx={{ fontWeight: 'bold', color: coordinates.lat !== 0 && coordinates.lng !== 0 ? '#2e7d32' : '#f57c00', mb: 1 }}>
-                                            {coordinates.lat !== 0 && coordinates.lng !== 0 ? surveyText('✅ Location Captured Successfully') : surveyText('📍 Using Fallback Coordinates')}
-                                        </Typography>
-                                        <Typography variant="body2" sx={{ color: coordinates.lat !== 0 && coordinates.lng !== 0 ? '#2e7d32' : '#f57c00' }}>
-                                            <strong>{surveyText("Latitude:")}</strong> {coordinates.lat}
-                                        </Typography>
-                                        <Typography variant="body2" sx={{ color: coordinates.lat !== 0 && coordinates.lng !== 0 ? '#2e7d32' : '#f57c00' }}>
-                                            <strong>{surveyText("Longitude:")}</strong> {coordinates.lng}
-                                        </Typography>
-                                        {coordinates.lat === 0 && coordinates.lng === 0 && (
-                                            <Typography variant="body2" sx={{ color: '#f57c00', mt: 1, fontSize: '0.85em' }}>{surveyText("Location services unavailable. Form can still be submitted with fallback coordinates.")} </Typography>
-                                        )}
-                                    </Box>
-                                )}
-                            </Grid>
 
                                             <Grid item xs={12} className={
                                                 touched.activityToObserve && !!errors.activityToObserve ? styles.invalid : ''
