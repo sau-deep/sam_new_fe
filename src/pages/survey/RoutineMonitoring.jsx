@@ -1453,7 +1453,7 @@ const RoutineMonitoring = () => {
                                                         touched.location && !!errors.location ? styles.invalid : ''
                                                     }>
                                                     <label className={styles.label} htmlFor="location">
-                                                        {t('geoCoordinatesLocation')} <span style={{color: '#666', fontSize: '0.9em'}}>{surveyText("(Optional - will use coordinates if available)")}</span>
+                                                        {t('geoCoordinatesLocation')}
                                                     </label>
                                                     <TextField
                                                         size="small"
