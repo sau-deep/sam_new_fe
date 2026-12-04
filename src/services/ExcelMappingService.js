@@ -1,4 +1,5 @@
 import { durationTitle, formatDuration } from '../utils/surveyDuration';
+import caEnglishLabels from '../assets/i18n/biannual/en.json';
 import {
   BIANNUAL_RULE_FIELDS, BIANNUAL_REQUIRED_FIELDS, BIANNUAL_FIELD_ALIASES,
   ageMonthsAtVisit, biannualAnswer, getBiannualFieldState, isBiannualAnswerBlank,
@@ -429,6 +430,9 @@ class ExcelMappingService {
     if (!Array.isArray(rows)) return [];
 
     // Canonical concurrent-export header row: column order and spellings must match the official template exactly.
+    // 2026-12: each typed "Other" detail sits right after its question; GMT1.1/GMT2.1 hold only the AWW
+    // reasons and the survey's own ANTH1.1/ANTH2.1 reasons have their own columns (anth1_1, anth2_1_reason;
+    // the legacy anth2_1 header holds the ANTH2 height); GMT6 reason added. Share the new layout with the client.
     const BI_ANNUAL_COLUMNS = [
       'id',
       'visitDate',
@@ -451,13 +455,16 @@ class ExcelMappingService {
       'gi8b',
       'childId',
       'primaryCaregiver',
+      'primaryCaregiverOtherText',
       'careGiverInterview',
       'caregiverName',
       'caregiversex',
+      'caregiversexOtherText',
       'caregiverAge',
       'caregiverEducation',
       'childName',
       'childSex',
+      'childSexOtherText',
       'childDob',
       'childAgeDays',
       'childAgeMonths',
@@ -549,12 +556,16 @@ class ExcelMappingService {
       'thr5',
       'gmt1',
       'gmt1_1',
+      'weightNotMeasuredReasonOtherText',
       'gmt2',
       'gmt2_1',
+      'heightNotMeasuredReasonOtherText',
       'gmt3',
       'gmt4',
+      'childUndernourishedTypeOtherText',
       'gmt5',
       'gmt6',
+      'gmt6_reason',
       'gmt7',
       'gmt8',
       'ors',
@@ -649,10 +660,15 @@ class ExcelMappingService {
       'hv6_other',
       'hv6_other_text',
       'anth1',
+      'anth1_1',
+      'reasonWtNotMeasuringOtherText',
       'anth2_1',
+      'anth2_1_reason',
+      'reasonHtNotMeasuringOtherText',
       'anth2_2',
       'anthr3',
       'anth3_1',
+      'reasonNotAssessingOtherText',
       'anth4',
       'anth4_1',
       'anth4_2',
@@ -662,17 +678,7 @@ class ExcelMappingService {
       'whz06',
       'latitude',
       'longitude',
-      // Appended (survey audit E05/F02): keep everything above unchanged for existing reports.
-      'location',
-      'primaryCaregiverOtherText',
-      'caregiversexOtherText',
-      'childSexOtherText',
-      'weightNotMeasuredReasonOtherText',
-      'heightNotMeasuredReasonOtherText',
-      'childUndernourishedTypeOtherText',
-      'reasonWtNotMeasuringOtherText',
-      'reasonHtNotMeasuringOtherText',
-      'reasonNotAssessingOtherText'
+      'location'
     ];
 
     const safe = (val) => (val === null || val === undefined ? '' : val);
@@ -701,6 +707,30 @@ class ExcelMappingService {
       return `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())} `
         + `${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}:${pad(ist.getUTCSeconds())}`;
     };
+
+    /**
+     * A calendar date as YYYY-MM-DD. The DOB arrives as an instant: midnight UTC (records saved by the
+     * production server) or local midnight (a server in IST), so use the UTC date when the time is
+     * exactly midnight UTC and the browser's local date otherwise.
+     */
+    const caDateOnly = (val) => {
+      if (val === null || val === undefined || val === '') return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      if (Array.isArray(val)) return `${val[0]}-${pad(val[1])}-${pad(val[2])}`;
+      if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return String(val);
+      const utcMidnight = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0;
+      return utcMidnight
+        ? `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+        : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+
+    // HV2/HV3/HV5/HV6 store option keys (section5igcv_colostrum, mcp_card, nothing, …): show the English
+    // labels, joined with "; " because some labels contain commas. "Other - text" is kept as typed.
+    const caOptionLabels = (csvValue) => csvToList(csvValue)
+      .map((v) => (/^other - /i.test(v) ? v : (caEnglishLabels[v] || v)))
+      .join('; ');
 
     const csvToList = (value) => {
       if (!value) return [];
@@ -782,12 +812,13 @@ class ExcelMappingService {
       excelRow.caregiverEducation = safe(record.caregiverEducation);
       excelRow.childName = safe(record.childName);
       excelRow.childSex = safe(record.childSex);
-      excelRow.childDob = formatMaybeDate(record.childDob);
+      excelRow.childDob = caDateOnly(record.childDob);
+      // Calendar dates (DOB, visit date) as local dates, so age arithmetic is not shifted by the timezone.
       const parseAnyDate = (val) => {
-        if (!val && val !== 0) return null;
-        if (Array.isArray(val)) return new Date(val[0], val[1] - 1, val[2]);
-        const d = new Date(val);
-        return isNaN(d.getTime()) ? null : d;
+        const ymd = caDateOnly(val);
+        if (!ymd) return null;
+        const [y, m, d] = ymd.split('-').map(Number);
+        return new Date(y, m - 1, d);
       };
       const computeAgeDays = (dob, visit) => {
         const d1 = parseAnyDate(dob);
@@ -799,7 +830,19 @@ class ExcelMappingService {
       excelRow.childAgeDays = record.childAgeDays
         ? safe(record.childAgeDays)
         : computeAgeDays(record.childDob, record.visitDate);
-      excelRow.childAgeMonths = safe(record.childAgeMonths);
+      // Completed months from DOB to the visit date (older app versions stored a calendar-month count).
+      const completedMonths = (dob, visit) => {
+        const a = parseAnyDate(dob);
+        const b = parseAnyDate(visit);
+        if (!a || !b) return null;
+        let months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+        if (b.getDate() < a.getDate()) months -= 1;
+        return months >= 0 ? months : null;
+      };
+      const ageAtVisit = completedMonths(record.childDob, record.visitDate);
+      // No DOB → age unknown: a stored 0 (caregiver not interviewed, older app versions) is shown blank.
+      const ageUnknown = !record.childDob && String(record.childAgeMonths ?? '').trim() === '0';
+      excelRow.childAgeMonths = ageAtVisit != null ? ageAtVisit : (ageUnknown ? '' : safe(record.childAgeMonths));
 
       // CQ3a–CQ6.1
       excelRow.cq3a = safe(record.childBirthOrder);
@@ -909,6 +952,7 @@ class ExcelMappingService {
       excelRow.gmt4 = safe(record.childUndernourishedType);
       excelRow.gmt5 = safe(record.adviceChildHealthFacility);
       excelRow.gmt6 = safe(record.childVisitHealthFacility);
+      excelRow.gmt6_reason = safe(record.childVisitHealthFacilityReason);
       excelRow.gmt7 = safe(record.receivedTreatment);
       excelRow.gmt8 = safe(record.medicineConsumed);
 
@@ -927,7 +971,7 @@ class ExcelMappingService {
 
       // Home visits
       excelRow.hv1 = safe(record.homeVisitAww);
-      excelRow.hv2 = safe(record.awwDiscussion);
+      excelRow.hv2 = caOptionLabels(record.awwDiscussion);
       excelRow.hv2__bf_fre = indicatorYesNo(hv2List.includes('section5igcv_breastfeeding_frequency'), 'awwDiscussion');
       excelRow.hv2_cor_pos_and_attach = indicatorYesNo(hv2List.includes('section5igcv_breastfeeding_position'), 'awwDiscussion');
       excelRow.hv2_com_feed_wh_start = indicatorYesNo(hv2List.includes('section5igcv_complementary_start'), 'awwDiscussion');
@@ -956,7 +1000,7 @@ class ExcelMappingService {
       excelRow.hv2_other      = indicatorYesNo(hv2List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')), 'awwDiscussion');
       excelRow.hv2_other_text = getOtherText(record.awwDiscussion);
 
-      excelRow.hv3 = safe(record.awwCounsel);
+      excelRow.hv3 = caOptionLabels(record.awwCounsel);
       excelRow.hv3_counselling_card = indicatorYesNo(hv3List.includes('counselling_card'), 'awwCounsel');
       excelRow.hv3_flipbook_flipchart = indicatorYesNo(hv3List.includes('flipbook_flipchart'), 'awwCounsel');
       excelRow.hv3_mcp_card = indicatorYesNo(hv3List.includes('mcp_card'), 'awwCounsel');
@@ -968,7 +1012,7 @@ class ExcelMappingService {
 
       excelRow.hv4_home_visit_by_Asha = safe(record.homeVisitAsha);
 
-      excelRow.hv5 = safe(record.ashaInform);
+      excelRow.hv5 = caOptionLabels(record.ashaInform);
       excelRow.hv5_bf_fre = indicatorYesNo(hv5List.includes('section5igcv_breastfeeding_frequency'), 'ashaInform');
       excelRow.hv5_corr_pos_and_attach = indicatorYesNo(hv5List.includes('section5igcv_breastfeeding_position'), 'ashaInform');
       excelRow.hv5_comp_feed_when_start = indicatorYesNo(hv5List.includes('section5igcv_complementary_start'), 'ashaInform');
@@ -1000,7 +1044,7 @@ class ExcelMappingService {
       excelRow.hv5_other      = indicatorYesNo(hv5List.some((v) => v.toLowerCase() === 'other' || v.toLowerCase().startsWith('other - ')), 'ashaInform');
       excelRow.hv5_other_text = getOtherText(record.ashaInform);
 
-      excelRow.hv6 = safe(record.ashaUsedtoInform);
+      excelRow.hv6 = caOptionLabels(record.ashaUsedtoInform);
       excelRow.hv6_mcp_card               = indicatorYesNo(hv6List.includes('mcp_card'), 'ashaUsedtoInform');
       excelRow.hv6_flipbook_flipchart     = indicatorYesNo(hv6List.includes('flipbook_flipchart'), 'ashaUsedtoInform');
       excelRow.hv6_posters                = indicatorYesNo(hv6List.includes('posters'), 'ashaUsedtoInform');
@@ -1018,6 +1062,8 @@ class ExcelMappingService {
 
       // Anthropometry (anth2_1 = current height cm; template column aligns with concurrent form currentHt)
       excelRow.anth1 = safe(record.current_wt);
+      excelRow.anth1_1 = safe(record.reasonWtNotMeasuring);
+      excelRow.anth2_1_reason = safe(record.reasonHtNotMeasuring);
       const currentHtRaw = [record.currentHt, record.current_ht].find(
         (v) => v != null && String(v).trim() !== ''
       );
@@ -1037,7 +1083,7 @@ class ExcelMappingService {
       excelRow.latitude = safe(record.latitude);
       excelRow.longitude = safe(record.longitude);
 
-      // Appended columns: persisted address and the nine typed "Other" details (contract C3).
+      // Persisted address and the nine typed "Other" details (placed next to their questions above).
       excelRow.location = safe(record.location);
       excelRow.primaryCaregiverOtherText = safe(record.primaryCaregiverOtherText);
       excelRow.caregiversexOtherText = safe(record.caregiversexOtherText);
@@ -1058,10 +1104,7 @@ class ExcelMappingService {
       });
 
       orderedRow[durationTitle] = formatDuration(record.fillDurationSeconds);
-      // New columns are appended after every existing template column.
-      orderedRow.reasonWtNotMeasuring = safe(record.reasonWtNotMeasuring);
-      orderedRow.reasonHtNotMeasuring = safe(record.reasonHtNotMeasuring);
-      orderedRow.childVisitHealthFacilityReason = safe(record.childVisitHealthFacilityReason);
+      // ANTH1.1 / ANTH2.1 / GMT6 reasons are inline (anth1_1, anth2_1_reason, gmt6_reason), not repeated here.
       orderedRow[APP_VERSION_TITLE] = safe(record.appVersion);
       return orderedRow;
     });

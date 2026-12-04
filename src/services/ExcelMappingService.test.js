@@ -24,21 +24,98 @@ describe('Concurrent (bi-annual) template', () => {
     reasonNotAssessingOtherText: 'Child asleep',
   };
 
-  it('keeps every existing header in place and appends the address and nine Other details', () => {
+  it('puts each Other detail right after its question and ends with the address', () => {
     const [row] = ExcelMappingService.generateBiAnnualExcelData([base]);
     const headers = Object.keys(row);
-    const appended = ['location', ...OTHER_TEXT_COLUMNS, 'Fill Duration (min:sec)',
-      'reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason', 'App Version'];
-    expect(headers.slice(-appended.length)).toEqual(appended);
-    expect(headers[headers.length - appended.length - 2]).toBe('latitude');
-    expect(headers[headers.length - appended.length - 1]).toBe('longitude');
-    expect(headers[headers.indexOf('careGiverInterview') + 1]).toBe('Submitted By (Email)');
+    const after = (col) => headers[headers.indexOf(col) + 1];
+    expect(headers.slice(-5)).toEqual(['latitude', 'longitude', 'location', 'Fill Duration (min:sec)', 'App Version']);
+    ['reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason']
+      .forEach((col) => expect(headers).not.toContain(col));
+    expect(after('careGiverInterview')).toBe('Submitted By (Email)');
     expect(headers.slice(0, 4)).toEqual(['id', 'visitDate', 'submittedBy', 'submissionTime']);
+    OTHER_TEXT_COLUMNS.forEach((col) => expect(headers).toContain(col));
+    expect(after('primaryCaregiver')).toBe('primaryCaregiverOtherText');
+    expect(after('caregiversex')).toBe('caregiversexOtherText');
+    expect(after('childSex')).toBe('childSexOtherText');
+    expect(after('gmt1_1')).toBe('weightNotMeasuredReasonOtherText');
+    expect(after('gmt2_1')).toBe('heightNotMeasuredReasonOtherText');
+    expect(after('gmt4')).toBe('childUndernourishedTypeOtherText');
+    expect(after('gmt6')).toBe('gmt6_reason');
+    expect(headers.slice(headers.indexOf('anth1'), headers.indexOf('anth1') + 10)).toEqual([
+      'anth1', 'anth1_1', 'reasonWtNotMeasuringOtherText', 'anth2_1', 'anth2_1_reason', 'reasonHtNotMeasuringOtherText',
+      'anth2_2', 'anthr3', 'anth3_1', 'reasonNotAssessingOtherText',
+    ]);
     expect(row.location).toBe('Ward 4, Patna');
     expect(row.primaryCaregiver).toBe('Other');
     expect(row.primaryCaregiverOtherText).toBe('Grandmother, maternal');
     expect(row.reasonNotAssessingOtherText).toBe('Child asleep');
     expect(row.childSexOtherText).toBe('');
+  });
+
+  it('keeps the AWW reasons (GMT1.1/GMT2.1) apart from the survey reasons (ANTH1.1/ANTH2.1)', () => {
+    const [row] = ExcelMappingService.generateBiAnnualExcelData([{
+      ...base, weightNotMeasuredReason: 'Sick', reasonWtNotMeasuring: 'Other', heightNotMeasuredReason: '',
+      reasonHtNotMeasuring: 'Not willing to be measured', current_wt: '999', currentHt: '999',
+      childVisitHealthFacility: 'No', childVisitHealthFacilityReason: 'Too far',
+    }]);
+    expect(row).toMatchObject({
+      gmt1_1: 'Sick', anth1_1: 'Other', gmt2_1: '', anth2_1_reason: 'Not willing to be measured',
+      anth1: '999', anth2_1: '999', gmt6: 'No', gmt6_reason: 'Too far',
+    });
+  });
+
+  it('leaves option columns blank when the multi-select was not asked', () => {
+    const [notAsked, asked] = ExcelMappingService.generateBiAnnualExcelData([
+      { ...base },
+      { ...base, otherThanMilkGiven: 'Honey,Other - ghutti', awwCounsel: 'posters', medicineConsumed: 'ORS' },
+    ]);
+    expect(notAsked).toMatchObject({ bf5_honey: '', bf5_other: '', hv3_posters: '', hv3_other: '', ors: '', gmt8_other: '' });
+    expect(asked).toMatchObject({
+      bf5_honey: 'Yes', bf5_tea: 'No', bf5_other: 'Yes', bf5_other_text: 'ghutti',
+      hv3_posters: 'Yes', hv3_nothing: 'No', ors: 'Yes', zinc: 'No', hv6_posters: '',
+    });
+  });
+
+  it('shows the age in completed months at the visit date', () => {
+    const [row, noDob] = ExcelMappingService.generateBiAnnualExcelData([
+      { ...base, childDob: '2021-07-17', visitDate: '2026-07-07', childAgeMonths: '60' },
+      { ...base, childDob: null, visitDate: '2026-07-07', childAgeMonths: '12' },
+    ]);
+    expect(row.childAgeMonths).toBe(59);
+    expect(noDob.childAgeMonths).toBe('12');
+  });
+
+  it('shows a blank age, not 0, when there is no DOB', () => {
+    const [notInterviewed] = ExcelMappingService.generateBiAnnualExcelData([
+      { ...base, careGiverInterview: 'No', childDob: null, childAgeMonths: '0', visitDate: '2026-12-01' },
+    ]);
+    expect(notInterviewed.childAgeMonths).toBe('');
+  });
+
+  it('writes the DOB as a plain date whether the server sent UTC or IST midnight', () => {
+    const [utc, ist, plain] = ExcelMappingService.generateBiAnnualExcelData([
+      { ...base, childDob: '2026-08-01T00:00:00.000+00:00', visitDate: '2026-12-01' },
+      { ...base, childDob: '2026-07-31T18:30:00.000+00:00', visitDate: '2026-12-01' },
+      { ...base, childDob: '2026-08-01', visitDate: '2026-12-01' },
+    ]);
+    expect(utc.childDob).toBe('2026-08-01');
+    expect(plain.childDob).toBe('2026-08-01');
+    expect(utc.childAgeMonths).toBe(4);
+    // IST midnight is the same calendar date for a browser in India.
+    if (new Date('2026-07-31T18:30:00.000+00:00').getDate() === 1) expect(ist.childDob).toBe('2026-08-01');
+  });
+
+  it('shows the home-visit answers as labels, keeping the Other text', () => {
+    const [row] = ExcelMappingService.generateBiAnnualExcelData([{
+      ...base, homeVisitAww: '2', homeVisitAsha: '1',
+      awwDiscussion: 'section5igcv_colostrum,section5igcv_sick_child,Other - hygiene',
+      awwCounsel: 'nothing', ashaInform: 'section5igcv_ifa', ashaUsedtoInform: 'mcp_card,Other - doll',
+    }]);
+    expect(row.hv2).toBe('Importance of giving colostrum to newborn; Care of sick child (diarrhea, fever etc.); Other - hygiene');
+    expect(row.hv3).toBe('Nothing');
+    expect(row.hv5).toBe('IFA supplementation for children');
+    expect(row.hv6).toBe('MCP card; Other - doll');
+    expect(row).toMatchObject({ hv2_giv_col_new: 'Yes', hv2_care_sick_child: 'Yes', hv2_other_text: 'hygiene', hv3_nothing: 'Yes', hv6_other_text: 'doll' });
   });
 
   it('shows the stored Child ID and never fabricates one when it is blank', () => {
@@ -128,17 +205,17 @@ describe('Concurrent skip rules and answer review', () => {
     expect(result.bf5_tea).toBe('No');
   });
 
-  it('puts current-measurement reasons in separate appended columns, never in GMT1.1/GMT2.1', () => {
+  it('puts current-measurement reasons in their own ANTH columns, never in GMT1.1/GMT2.1', () => {
     const result = row({ ...interviewed, weightLastMonthAww: 'Yes', heightLastMonthAww: 'Yes', current_wt: '999', currentHt: '999',
       reasonWtNotMeasuring: 'Sick', reasonHtNotMeasuring: 'Not willing to be measured' });
-    expect(result).toMatchObject({ gmt1_1: '', gmt2_1: '', reasonWtNotMeasuring: 'Sick', reasonHtNotMeasuring: 'Not willing to be measured' });
+    expect(result).toMatchObject({ gmt1_1: '', gmt2_1: '', anth1_1: 'Sick', anth2_1_reason: 'Not willing to be measured' });
   });
 
   it('exports the newly persisted health-facility reason only when applicable', () => {
     const input = { ...interviewed, weightLastMonthAww: 'Yes', childUndernourished: 'Yes', adviceChildHealthFacility: 'Yes',
       childVisitHealthFacility: 'No', childVisitHealthFacilityReason: 'Transport unavailable' };
-    expect(row(input).childVisitHealthFacilityReason).toBe('Transport unavailable');
-    expect(row({ ...input, adviceChildHealthFacility: 'No' }).childVisitHealthFacilityReason).toBe('');
+    expect(row(input).gmt6_reason).toBe('Transport unavailable');
+    expect(row({ ...input, adviceChildHealthFacility: 'No' }).gmt6_reason).toBe('');
   });
 
   it('keeps numeric zero as a genuine answer and blanks a legacy height alias when skipped', () => {
@@ -364,8 +441,7 @@ describe('submitter email and app version columns', () => {
     const [row] = ExcelMappingService.generateBiAnnualExcelData([record]);
     const headers = Object.keys(row);
     expect(headers[headers.indexOf('Submitted By (Email)') - 1]).toBe('careGiverInterview');
-    expect(headers.slice(-5)).toEqual(['Fill Duration (min:sec)',
-      'reasonWtNotMeasuring', 'reasonHtNotMeasuring', 'childVisitHealthFacilityReason', 'App Version']);
+    expect(headers.slice(-2)).toEqual(['Fill Duration (min:sec)', 'App Version']);
     expect(row['Submitted By (Email)']).toBe('surveyor1@example.org');
     expect(row['App Version']).toBe('1.0.16 (Android)');
   });
