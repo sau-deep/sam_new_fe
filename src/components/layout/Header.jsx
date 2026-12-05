@@ -9,6 +9,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { profileAccess } from "../../utils/profileAccess";
 import { useEffectiveNetworkStatus, setForcedOffline } from "../../utils/networkState";
 
 import { ROLES } from "../../config";
@@ -189,22 +190,23 @@ function SurveyorMobileHeader({ user, userMenuItems }) {
 }
 
 export default function AppHeader({ collapsed, onToggle, notifCount = 0, hideSidebarToggle = false }) {
-  const { user, logout, getPrimaryRole } = useAuth();
+  const { user, logout, getPrimaryRole, isOfflineMode } = useAuth();
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   // Effective status: browser online AND backend /health reachable AND not forced offline
-  const { isOnline, serverDown } = useEffectiveNetworkStatus();
+  const network = useEffectiveNetworkStatus();
+  const { isOnline, serverDown } = network;
   const role = getPrimaryRole();
   const roleStyle = ROLE_COLORS[role] || { bg: "#F3F4F6", color: "#6B7280", label: "User" };
 
 
   const userMenuItems = [
-    {
+    ...(profileAccess(network, isOfflineMode()) === "online" ? [{
       key: "profile",
       icon: <UserOutlined />,
       label: surveyText("Profile"),
       onClick: () => navigate("/profile"),
-    },
+    }] : []),
     {
       key: "language",
       label: i18n.t("language"),

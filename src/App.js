@@ -1,3 +1,5 @@
+import { profileAccess } from "./utils/profileAccess";
+import { useEffectiveNetworkStatus } from "./utils/networkState";
 import { isSurveyorAccount } from "./utils/surveyorAccount";
 import { Suspense, lazy, useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -28,6 +30,14 @@ const BiAnnual = lazy(() => import("./pages/survey/BiAnnual"));
 const Followup = lazy(() => import("./pages/survey/Followup"));
 const MySubmissions = lazy(() => import("./pages/surveys/MySubmissions"));
 const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
+
+function OnlineProfile() {
+  const network = useEffectiveNetworkStatus();
+  const { isOfflineMode } = useAuth();
+  const access = profileAccess(network, isOfflineMode());
+  if (access === "offline") return <Navigate to="/surveys" replace />;
+  return access === "online" ? <Profile /> : null;
+}
 
 const PageLoader = () => (
   <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "60vh" }}>
@@ -190,7 +200,7 @@ function AppRoutes() {
 
           {/* Profile */}
           <Route path="/profile" element={
-            <ProtectedRoute roles={ALL_ROLES}><Profile /></ProtectedRoute>
+            <ProtectedRoute roles={ALL_ROLES}><OnlineProfile /></ProtectedRoute>
           } />
 
           {/* Catch-all */}
