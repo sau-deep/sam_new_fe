@@ -2,6 +2,9 @@
 // Bootstrap behaviour (plan §8): nothing is blocked — the banner informs and
 // offers the update; enforcement stays on the server and is currently "off".
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useAuth } from './AuthContext';
+import api from '../services/axiosInstance';
+import { useEffectiveNetworkStatus } from '../utils/networkState';
 import { RELEASE_INFO } from '../constants/releaseInfo';
 import { fetchReleasePolicy, readLastKnownPolicy } from '../services/releasePolicyService';
 import { computeUpdateVerdict } from '../utils/releaseVerdict';
@@ -37,6 +40,31 @@ export function UpdateProvider({ children }) {
     return { entry, verdict: verdictFor(entry), error: null };
   });
   const lastCheck = useRef(0);
+  const { user, isSurveyor } = useAuth();
+  const { isOnline, serverHealth } = useEffectiveNetworkStatus();
+
+  useEffect(() => {
+    if (!user || user.offline || !isSurveyor() || !isOnline || serverHealth !== 'up') return;
+    const controller = new AbortController();
+    const report = async () => {
+      if (document.hidden) return;
+      const native = isNativeApp();
+      const version = native ? (await loadNativeAppInfo())?.versionName : RELEASE_INFO.displayVersion;
+      if (!version || controller.signal.aborted) return;
+      try {
+        await api.post('/account/client-version', { version, platform: native ? 'Android' : 'Web' },
+          { signal: controller.signal });
+      } catch { /* Retry on foreground, reconnection, or the next periodic check. */ }
+    };
+    report();
+    document.addEventListener('visibilitychange', report);
+    const timer = setInterval(report, CHECK_EVERY_MS);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', report);
+    };
+  }, [user, isSurveyor, isOnline, serverHealth]);
 
   const checkNow = useCallback(async ({ force = false } = {}) => {
     if (!force && Date.now() - lastCheck.current < MIN_GAP_MS) return;
