@@ -302,4 +302,13 @@ describe('IndexedDB that never answers (some Android WebViews)', () => {
     const all = await getOfflineForms();
     expect(all.map(r => r.storage)).toEqual(['local']);
   });
+
+describe('draft coordinates', () => {
+  it('never stores a 0,0 placeholder location with a draft', async () => {
+    await saveFormDraft('zero-key', 'household', { a: 1 }, { lat: 0, lng: 0, fallback: true });
+    expect((await getFormDraft('zero-key')).coordinates).toBeNull();
+    await saveFormDraft('real-key', 'household', { a: 1 }, { lat: 20.3, lng: 85.8 });
+    expect((await getFormDraft('real-key')).coordinates).toEqual({ lat: 20.3, lng: 85.8 });
+  });
+});
 });

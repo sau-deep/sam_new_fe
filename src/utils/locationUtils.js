@@ -18,6 +18,19 @@ const LEGACY_KEYS = [
 ];
 
 /**
+ * A real GPS position: finite, in range, and not the 0,0 "no location" placeholder.
+ * Nothing that fails this check is ever written to (or read back from) storage.
+ */
+export function isUsableCoordinate(lat, lng) {
+  const la = Number(lat);
+  const lo = Number(lng);
+  if (lat === '' || lng === '' || lat == null || lng == null) return false;
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return false;
+  if (la === 0 && lo === 0) return false;
+  return Math.abs(la) <= 90 && Math.abs(lo) <= 180;
+}
+
+/**
  * Clean up old localStorage keys
  */
 const cleanupLegacyKeys = () => {
@@ -72,9 +85,11 @@ export const captureAndStoreLocation = async (options = {}) => {
           online: navigator.onLine
         };
 
-        // Store in localStorage
+        // Store in localStorage (never a 0,0 placeholder)
         try {
-          localStorage.setItem(LOCATION_KEY, JSON.stringify(locationData));
+          if (isUsableCoordinate(locationData.latitude, locationData.longitude)) {
+            localStorage.setItem(LOCATION_KEY, JSON.stringify(locationData));
+          }
           resolve(locationData);
         } catch (error) {
           console.error('Error storing location in localStorage:', error);
@@ -100,10 +115,11 @@ export const getLastLocation = () => {
     const stored = localStorage.getItem(LOCATION_KEY);
     if (stored) {
       const locationData = JSON.parse(stored);
-      // Ensure we have valid coordinates
-      if (locationData.latitude !== undefined && locationData.longitude !== undefined) {
+      // Ensure we have valid coordinates; a 0,0 left by an older build is dropped.
+      if (isUsableCoordinate(locationData?.latitude, locationData?.longitude)) {
         return locationData;
       }
+      localStorage.removeItem(LOCATION_KEY);
     }
     return null;
   } catch (error) {
@@ -191,14 +207,65 @@ export const getLocationWithFallback = async (maxAge = 300000) => {
   }
 };
 
-// Survey readings are scoped to the current visit and can be acquired offline.
+/**
+ * Remember a survey GPS reading as the device's last recorded location, so a
+ * later survey can still be saved when no fresh fix is possible (offline, no
+ * A-GPS, indoors). Best effort: storage failures never block a survey.
+ */
+export function saveLastSurveyLocation(reading) {
+  if (!reading || !isUsableCoordinate(reading.lat, reading.lng)) return false;
+  try {
+    localStorage.setItem(LOCATION_KEY, JSON.stringify({
+      latitude: reading.lat,
+      longitude: reading.lng,
+      accuracy: reading.accuracy ?? null,
+      timestamp: reading.timestamp || new Date().toISOString(),
+      purpose: 'survey',
+      online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+    }));
+    return true;
+  } catch (error) {
+    console.error('Error storing last survey location:', error);
+    return false;
+  }
+}
+
+/**
+ * The last recorded location as a survey reading, or null. Its timestamp is
+ * when it was really captured, so locationCapturedAt stays truthful.
+ */
+export function lastRecordedSurveyLocation() {
+  const stored = getLastLocation();
+  if (!stored) return null;
+  const lat = Number(stored.latitude);
+  const lng = Number(stored.longitude);
+  if (!isUsableCoordinate(lat, lng)) return null;
+  const accuracy = Number(stored.accuracy);
+  return {
+    lat,
+    lng,
+    accuracy: Number.isFinite(accuracy) && accuracy >= 0 ? accuracy : null,
+    timestamp: stored.timestamp || null,
+    cached: true,
+    source: 'last_recorded',
+  };
+}
+
+const NATIVE_PERMISSION_ERROR = /denied|permission|not authori[sz]ed|disabled/i;
+
+// Survey readings are scoped to the current visit. A fresh fix is stored as the
+// last recorded location; when no fresh fix arrives in the capture window (no
+// network for A-GPS, cold GPS), the last recorded location is used instead, so
+// a survey can still be saved offline. Only when neither exists is the result
+// { fallback: true }.
 export function captureSurveyLocation() {
   return new Promise((resolve) => {
     const native = Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('Geolocation');
     const geolocation = navigator.geolocation;
     const unavailable = { lat: 0, lng: 0, fallback: true };
+    const withoutFix = () => lastRecordedSurveyLocation() || unavailable;
     if (!native && !geolocation) {
-      resolve(unavailable);
+      resolve(withoutFix());
       return;
     }
 
@@ -209,7 +276,9 @@ export function captureSurveyLocation() {
     let watchId;
     let finished = false;
 
-    const finish = () => {
+    // allowLastRecorded=false when the user denied location: an old reading must
+    // not stand in for a location they refused to share.
+    const finish = (allowLastRecorded = true) => {
       if (finished) return;
       finished = true;
       clearTimeout(deadline);
@@ -217,14 +286,20 @@ export function captureSurveyLocation() {
         if (native) Geolocation.clearWatch({ id: watchId }).catch(console.error);
         else geolocation.clearWatch(watchId);
       }
-      resolve(best || unavailable);
+      if (best) {
+        saveLastSurveyLocation(best);
+        resolve(best);
+      } else {
+        resolve(allowLastRecorded ? withoutFix() : unavailable);
+      }
     };
 
-    const deadline = setTimeout(finish, captureWindowMs);
+    const deadline = setTimeout(() => finish(true), captureWindowMs);
     const receive = ({ coords, timestamp }) => {
       if (finished || !Number.isFinite(timestamp) || timestamp < startedAt ||
           !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude) ||
-          !Number.isFinite(coords.accuracy) || coords.accuracy < 0) return;
+          !Number.isFinite(coords.accuracy) || coords.accuracy < 0 ||
+          !isUsableCoordinate(coords.latitude, coords.longitude)) return;
       if (!best || coords.accuracy <= best.accuracy) {
         best = {
           lat: coords.latitude,
@@ -233,21 +308,23 @@ export function captureSurveyLocation() {
           timestamp: new Date(timestamp).toISOString()
         };
       }
-      if (best.accuracy <= targetAccuracyMeters) finish();
+      if (best.accuracy <= targetAccuracyMeters) finish(true);
     };
     if (native) {
-      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (position, error) => {
+      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: captureWindowMs }, (position, error) => {
         if (position) receive(position);
-        else if (error) finish();
+        // A timeout or "position unavailable" can recover within the capture
+        // window (cold GPS without A-GPS); only a permission problem ends it early.
+        else if (error && NATIVE_PERMISSION_ERROR.test(String(error.message || error))) finish(false);
       }).then(id => {
         watchId = id;
         if (finished) Geolocation.clearWatch({ id }).catch(console.error);
-      }).catch(finish);
+      }).catch(error => finish(!NATIVE_PERMISSION_ERROR.test(String(error?.message || error))));
       return;
     }
     watchId = geolocation.watchPosition(receive, (error) => {
       // Unavailable readings can recover during the capture window.
-      if (error.code === 1) finish();
+      if (error.code === 1) finish(false);
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: captureWindowMs });
   });
 }

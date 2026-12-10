@@ -12,6 +12,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useEffectiveNetworkStatus } from "../../utils/networkState";
 import api from "../../services/axiosInstance";
 import { ROLES } from "../../config";
+import { captureSurveyLocation } from "../../utils/locationUtils";
 import { DisconnectOutlined, EyeOutlined } from "@ant-design/icons";
 
 const { Content } = Layout;
@@ -47,6 +48,18 @@ export default function AppLayout() {
   const navigate = useNavigate();
 
   const isSurveyor = getPrimaryRole?.() === ROLES.SURVEYOR;
+
+  // Record a location as soon as a surveyor opens the app (usually while still
+  // in network range), so a survey saved later without a GPS fix can fall back to
+  // the last recorded location. Once per app session; failures are ignored.
+  useEffect(() => {
+    if (!isSurveyor) return;
+    try {
+      if (sessionStorage.getItem("samLocationPrimed")) return;
+      sessionStorage.setItem("samLocationPrimed", "1");
+    } catch { /* storage unavailable: still try once */ }
+    captureSurveyLocation().catch(() => {});
+  }, [isSurveyor]);
 
   // Fetch pending notification count
   useEffect(() => {

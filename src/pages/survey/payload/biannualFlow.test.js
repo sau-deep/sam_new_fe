@@ -148,7 +148,7 @@ it('shows the C5 Child ID and sends it with the Other detail and the selected vi
   expect(apiService.post).toHaveBeenCalledTimes(1);
   const [url, request, config] = apiService.post.mock.calls[0];
   expect(url).toBe('/form/biannual');
-  expect(config).toEqual({ params: { clientSubmissionId: 'cid-1' } });
+  expect(config).toEqual({ params: { clientSubmissionId: 'cid-1' }, timeout: 60000 });
   expect(request).toMatchObject({
     visitDate: '2026-11-03',
     childId: expectedId,
@@ -176,7 +176,7 @@ it('blocks submission until the Other detail is filled', async () => {
 });
 
 it('Retry re-sends the same request with the same submission id', async () => {
-  apiService.post.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValueOnce({ success: true, statusCode: 200 });
+  apiService.post.mockRejectedValueOnce(Object.assign(new Error('Service Unavailable'), { response: { status: 503, data: {} } })).mockResolvedValueOnce({ success: true, statusCode: 200 });
   await fillGeneralInformation();
   await step(() => container.querySelector('button[type="submit"]').click(), 60);
   expect(deleteFormDraft).not.toHaveBeenCalled(); // failed: the draft stays
@@ -188,13 +188,13 @@ it('Retry re-sends the same request with the same submission id', async () => {
   expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
 });
 
-it('Save Offline after a failed send queues the attempted request byte-identical under the same id (A08)', async () => {
-  apiService.post.mockRejectedValue(new Error('timeout of 30000ms exceeded'));
+it('a send that times out is saved offline automatically, byte-identical under the same id (A08)', async () => {
+  apiService.post.mockRejectedValue(new Error('timeout of 60000ms exceeded'));
   saveOfflineForm.mockResolvedValue(true);
   await fillGeneralInformation();
   await step(() => container.querySelector('button[type="submit"]').click(), 60);
   const [, sent, config] = apiService.post.mock.calls[0];
-  await step(() => buttonWithText(/^Save Offline$/).click(), 60);
+  expect(config.timeout).toBe(60000);
   expect(saveOfflineForm).toHaveBeenCalledTimes(1);
   const [queued] = saveOfflineForm.mock.calls[0];
   expect(queued).toEqual({ url: '/form/biannual', data: sent, clientSubmissionId: config.params.clientSubmissionId });
