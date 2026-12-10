@@ -35,8 +35,11 @@ jest.mock('hooks/useFormLocations', () => ({ __esModule: true, default: () => nu
 jest.mock('../../../utils/dailySurveyCount', () => ({
   isSurveyorUser: () => false, incrementDailyCount: () => {}, syncAfterSubmission: () => Promise.resolve(),
 }));
+const mockFix = { lat: 25.6, lng: 85.1, accuracy: 5, timestamp: '2026-11-28T10:00:00Z' };
+let mockLocation = mockFix;
 jest.mock('utils/locationUtils', () => ({
-  captureSurveyLocation: () => Promise.resolve({ lat: 25.6, lng: 85.1, accuracy: 5, timestamp: '2026-11-28T10:00:00Z' }),
+  resolveSubmissionLocation: c => c,
+  captureSurveyLocation: () => Promise.resolve(mockLocation),
   surveyLocationMetadata: c => ({ locationAccuracyMeters: c?.accuracy ?? null, locationCapturedAt: c?.timestamp ?? null }),
 }));
 jest.mock('components/ui/StreetMap', () => {
@@ -118,6 +121,7 @@ afterAll(() => jest.restoreAllMocks());
 
 beforeEach(async () => {
   mockOnline = true;
+  mockLocation = mockFix;
   mockNavigate.mockReset();
   apiService.post.mockReset();
   saveOfflineForm.mockReset();
@@ -250,4 +254,19 @@ it('keeps unsent text and consent when switching to Bengali offline', async () =
   expect(container.querySelector('input[name="verbalConsent"][value="Yes"]').checked).toBe(true);
   await step(() => changeLanguage('en'));
   expect(container.querySelector('input[name="nameParticipant"]').value).toBe('SITA');
+});
+
+it('never blocks on location: with no fix at all the survey is still saved offline', async () => {
+  await act(async () => root.unmount());
+  mockLocation = { lat: 0, lng: 0, fallback: true };
+  mockOnline = false;
+  saveOfflineForm.mockResolvedValue(true);
+  root = createRoot(container);
+  await act(async () => { root.render(<MemoryRouter><HouseHold /></MemoryRouter>); await sleep(20); });
+  await fillForm();
+  expect(container.querySelector('button[type="submit"]').disabled).toBe(false);
+  await submit();
+  expect(saveOfflineForm).toHaveBeenCalledTimes(1);
+  await act(async () => { await sleep(3100); });
+  expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
 });

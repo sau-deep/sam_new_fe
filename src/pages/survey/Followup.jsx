@@ -45,7 +45,7 @@ import {
   requiredTextRule, sendSurvey,
 } from './payload/common';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, surveyLocationMetadata } from 'utils/locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
 
 import { useFormikContext } from "formik";
 import ErrorReportingDialog from '../../components/ui/ErrorReportingDialog';
@@ -447,7 +447,8 @@ const Followup = () => {
   const preparedRef = useRef(null);
 
     const buildRequest = (values) => buildFollowupPayload(values, {
-      coordinates,
+      // Never blocked on location: fall back to the last recorded location.
+      coordinates: resolveSubmissionLocation(coordinates),
       enrichLocationCodes: enrichFollowupLocationCodes,
       locationMetadata: surveyLocationMetadata,
     });

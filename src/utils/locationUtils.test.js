@@ -4,7 +4,7 @@ jest.mock('@capacitor/geolocation', () => ({
   Geolocation: { watchPosition: jest.fn(), clearWatch: jest.fn() }
 }));
 
-import { captureSurveyLocation, surveyLocationMetadata, getLastLocation, refreshLastRecordedLocation, startLocationRefreshOnOpen, _resetLocationRefresh } from './locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, getLastLocation, refreshLastRecordedLocation, startLocationRefreshOnOpen, _resetLocationRefresh, resolveSubmissionLocation } from './locationUtils';
 
 describe('survey location capture', () => {
   let onPosition;
@@ -132,11 +132,22 @@ describe('survey location capture', () => {
     expect((await capture).fallback).toBe(true);
   });
 
-  it('does not substitute the recorded location when permission is denied', async () => {
+  it('uses the recorded location when permission is refused (e.g. after "Allow once")', async () => {
     localStorage.setItem('app_location', JSON.stringify({ latitude: 20.2961, longitude: 85.8245 }));
     const capture = captureSurveyLocation();
     onError({ code: 1 });
-    expect((await capture).fallback).toBe(true);
+    expect(await capture).toMatchObject({ lat: 20.2961, lng: 85.8245, source: 'last_recorded' });
+  });
+
+  it('resolveSubmissionLocation keeps a real reading and otherwise uses the recorded location', () => {
+    const real = { lat: 20.5, lng: 85.5, accuracy: 4 };
+    expect(resolveSubmissionLocation(real)).toBe(real);
+    const none = { lat: 0, lng: 0, fallback: true };
+    expect(resolveSubmissionLocation(none)).toBe(none);
+    expect(resolveSubmissionLocation(null)).toBeNull();
+    localStorage.setItem('app_location', JSON.stringify({ latitude: 20.2961, longitude: 85.8245, timestamp: '2026-12-10T05:00:00.000Z' }));
+    expect(resolveSubmissionLocation(none)).toMatchObject({ lat: 20.2961, lng: 85.8245, timestamp: '2026-12-10T05:00:00.000Z' });
+    expect(resolveSubmissionLocation(null)).toMatchObject({ lat: 20.2961 });
   });
 
   it('keeps waiting on Android after a native timeout instead of giving up', async () => {

@@ -37,6 +37,7 @@ jest.mock('../../../utils/dailySurveyCount', () => ({
   isSurveyorUser: () => false, incrementDailyCount: () => {}, syncAfterSubmission: () => Promise.resolve(),
 }));
 jest.mock('utils/locationUtils', () => ({
+  resolveSubmissionLocation: c => c,
   captureSurveyLocation: () => Promise.resolve({ lat: 25.6, lng: 85.1, accuracy: 5, timestamp: '2026-11-28T10:00:00Z' }),
   surveyLocationMetadata: c => ({ locationAccuracyMeters: c?.accuracy ?? null, locationCapturedAt: c?.timestamp ?? null }),
 }));

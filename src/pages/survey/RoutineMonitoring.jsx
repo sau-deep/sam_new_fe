@@ -44,7 +44,7 @@ import { saveOfflineForm, stableDraftKey, newClientId } from 'utils/indexDB'
 import useNetworkStatus from 'utils/networkState';
 import useFormAutoSave, { hasUserChanges } from 'hooks/useFormAutoSave';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, surveyLocationMetadata } from 'utils/locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
 import AwaRegistration from './AwaRegistration';
 import EquipmentAvailabilityAWC from './EquipmentAvailabilityAWC';
 import SkillAssessment from './SkillAssessment';
@@ -575,7 +575,8 @@ const RoutineMonitoring = () => {
 
         const request = buildRoutineRequest({
             values,
-            coordinates,
+            // Never blocked on location: fall back to the last recorded location.
+            coordinates: resolveSubmissionLocation(coordinates),
             sections,
             isTestData: canMarkTestSubmission() && isTestSubmission,
             enrichLocation: enrichRoutineMonitoringLocationCodes,
