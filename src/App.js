@@ -76,6 +76,9 @@ function FormGuard({ formKey, children }) {
     api
       .get("/bel/config/form_config", {
         noCache: true,
+        // Weak field signal must not hold the form behind a spinner: fall back to
+        // the stored config quickly (the shared client waits up to an hour).
+        timeout: 8000,
         headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
       })
       .then((res) => {

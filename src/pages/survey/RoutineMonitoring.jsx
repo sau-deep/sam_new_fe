@@ -67,6 +67,7 @@ import {
 } from '../../utils/routineMonitoringPreferences';
 import { incrementDailyCount, isSurveyorUser, syncAfterSubmission } from '../../utils/dailySurveyCount';
 import { isApiSuccess, apiErrorMessage, apiFieldErrors, isValidationFailure } from '../../utils/apiResult';
+import { SURVEY_POST_TIMEOUT_MS, isNetworkFailure } from './payload/common';
 import { makeToEnglish } from './rmc/rmcSerializer';
 import { collectSection, RMC_SECTION_FORM_IDS } from './rmc/collectSectionData';
 import { activeSectionIds, buildRoutineRequest, missingActivitySections } from './rmc/buildRoutineRequest';
@@ -724,7 +725,7 @@ const RoutineMonitoring = () => {
         try {
             // From here on the server may have this submission even if no answer arrives.
             snapshot.sent = true;
-            const res = await apiService.post('/form/routine', request, { params: { clientSubmissionId } });
+            const res = await apiService.post('/form/routine', request, { params: { clientSubmissionId }, timeout: SURVEY_POST_TIMEOUT_MS });
 
             if (isApiSuccess(res)) {
                 try {
@@ -771,6 +772,9 @@ const RoutineMonitoring = () => {
                 showServerValidationFailure(error);
                 return;
             }
+            // No response at all (offline, weak signal, timeout): save it on the device
+            // right away under the same submission id, so nothing is lost if the app is closed.
+            if (isNetworkFailure(error) && await queueRoutineRequest(request, reset, clientSubmissionId)) return;
 
             const backendMessage = apiErrorMessage(error, 'Network error');
             setShowSaveOfflineOption(true);

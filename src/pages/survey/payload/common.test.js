@@ -64,11 +64,18 @@ describe('yupErrorMap / mapRequestErrors', () => {
 });
 
 describe('sendSurvey', () => {
+  it('flags a request that got no response as a network error, but not a server error', async () => {
+    const net = await sendSurvey(jest.fn().mockRejectedValue(new Error('Network Error')), '/form/x', {});
+    expect(net).toMatchObject({ status: 'failed', networkError: true });
+    const server = await sendSurvey(jest.fn().mockRejectedValue(Object.assign(new Error('x'), { response: { status: 502, data: {} } })), '/form/x', {});
+    expect(server).toMatchObject({ status: 'failed', networkError: false });
+  });
+
   it('uses the shared success rule and passes the submission id', async () => {
     const post = jest.fn().mockResolvedValue({ success: true, statusCode: 200 });
     const out = await sendSurvey(post, '/form/x', { a: 1 }, 'id-1');
     expect(out.status).toBe('ok');
-    expect(post).toHaveBeenCalledWith('/form/x', { a: 1 }, { params: { clientSubmissionId: 'id-1' } });
+    expect(post).toHaveBeenCalledWith('/form/x', { a: 1 }, { params: { clientSubmissionId: 'id-1' }, timeout: 60000 });
   });
 
   it('treats success=true with an error status as a failure', async () => {

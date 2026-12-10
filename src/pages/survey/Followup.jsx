@@ -587,6 +587,9 @@ const Followup = () => {
         showFormErrors(fields, surveyText("Submission failed: {{part1}}", { part1: result.message }));
         return;
       }
+      // No response at all (offline, weak signal, timeout): save it on the device
+      // right away under the same submission id, so nothing is lost if the app is closed.
+      if (result.networkError && await queueOffline(attempt)) return;
       // Network / server problem: offer Retry and Save Offline with the same request.
       setShowSaveOfflineOption(true);
       setCurrentError({

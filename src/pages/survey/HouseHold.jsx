@@ -43,7 +43,8 @@ import { usePreventPageReload } from '../../hooks/usePreventPageReload';
 // Utils
 import { speak, stopSpeak } from "utils/TextToSpeech";
 import { filterNumberKeyDown } from 'utils';
-import { saveOfflineForm, newClientId } from 'utils/indexDB';
+import { saveOfflineForm, newClientId, stableDraftKey } from 'utils/indexDB';
+import useFormAutoSave, { hasUserChanges } from 'hooks/useFormAutoSave';
 import { captureSurveyLocation, surveyLocationMetadata } from 'utils/locationUtils';
 import { sendSilentWhatsAppReport, createErrorMessage } from '../../utils/whatsappUtils';
 import { getConsentStatus } from '../../utils/consentManager';
@@ -67,6 +68,19 @@ import { getFormLocationHelpers } from "utils/formLocations";
 import useFormLocations from "hooks/useFormLocations";
 const { getStateOptions, getDistrictOptions, getBlockOptions, getVillageOptions } =
   getFormLocationHelpers("HOUSE_HOLD");
+
+/** The deepest selected location entry, so dependent dropdowns work again after a draft restore. */
+function householdLocationEntryFor(v) {
+  if (!v?.state) return {};
+  const stateOpt = getStateOptions(v.state)?.[0];
+  if (!stateOpt) return {};
+  if (!v.district) return stateOpt;
+  const districtOpt = getDistrictOptions(stateOpt.state_code)?.find((d) => d.text === v.district);
+  if (!districtOpt) return stateOpt;
+  if (!v.block) return districtOpt;
+  const blockOpt = getBlockOptions(stateOpt.state_code, districtOpt.district_code)?.find((b) => b.text === v.block);
+  return blockOpt || districtOpt;
+}
 
 // Validation schemas for each step
 const step1ValidationSchema = Yup.object({
@@ -141,6 +155,9 @@ const HouseHold = () => {
   // Form state management
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [currentFormValues, setCurrentFormValues] = useState({});
+  const [formHasUserChanges, setFormHasUserChanges] = useState(false);
+  const [draftToRestore, setDraftToRestore] = useState(null);
+  const draftKey = useRef(stableDraftKey('household')).current;
   
   // Prevent accidental page reload
   const { confirmNavigation } = usePreventPageReload(
@@ -291,6 +308,8 @@ const HouseHold = () => {
     latitude: 0,
     longitude: 0,
   };
+  // First-render values: prefilled date/time don't count as the surveyor's input.
+  const initialValuesRef = useRef(initialValues);
 
 
   const handleNext = (values, actions) => {
@@ -585,6 +604,7 @@ const HouseHold = () => {
     }
     setLoadingStatus(false);
     preparedRef.current = null;
+    await autoSave.clearDraft(); // queued — the draft is no longer needed
     setHasUnsavedChanges(false);
     setShowSaveOfflineOption(false);
     startedAt.current = performance.now();
@@ -625,6 +645,7 @@ const HouseHold = () => {
         }
       }
       preparedRef.current = null;
+      await autoSave.clearDraft(); // submitted — don't offer it for restore next time
       setShowSnackBar(true);
       setSnackBarMessage({
         text: surveyText("Form submitted successfully!"),
@@ -651,6 +672,9 @@ const HouseHold = () => {
       showFormErrors(fields, surveyText("Submission failed: {{part1}}", { part1: result.message }));
       return;
     }
+    // No response at all (offline, weak signal, timeout): save it on the device
+    // right away under the same submission id, so nothing is lost if the app is closed.
+    if (result.networkError && await queueOffline(attempt)) return;
     // Network / server problem: offer Retry and Save Offline with the same request.
     setShowSaveOfflineOption(true);
     setCurrentError({
@@ -707,25 +731,58 @@ const HouseHold = () => {
     String(date.getMonth() + 1).padStart(2, '0') + '-' +
     String(date.getDate()).padStart(2, '0');
 
-  // Restore draft from IndexedDB - disabled
-  const restoreDraftIfExists = React.useCallback(async () => {
-    // Auto-save disabled
-    return null;
-  }, []);
+  // ── Draft auto-save ──────────────────────────────────────────────────────────
+  // Answers are kept on the device while the surveyor works, so a closed app,
+  // a crash or a hung request no longer loses a half-filled survey.
+  const autoSave = useFormAutoSave(
+    'household',
+    draftKey,
+    currentFormValues,
+    coordinates,
+    formHasUserChanges, // only save once the surveyor has entered something
+    3000
+  );
 
-  // Always check for a draft on mount
-  React.useEffect(() => {
-    // setFieldValue is not available here, so we restore in FormObserver
+  // Offer to restore a saved draft once on open (stable per-account key).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const draft = await autoSave.loadDraft(() => !cancelled);
+      if (cancelled || !draft || !draft.formData) return;
+      const restore = draft.recovered || window.confirm(
+        `Found a saved draft from ${new Date(draft.lastModified).toLocaleString()}. Do you want to restore it?`
+      );
+      if (restore) setDraftToRestore(draft);
+      else await autoSave.clearDraft();
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ----- Local component to safely use hooks with Formik values -----
   const FormObserver = () => {
-    const { values } = useFormikContext();
+    const { values, setFieldValue } = useFormikContext();
 
-    // Keep latest values for form tracking
+    // Keep latest values for form tracking and auto-save
     useEffect(() => {
       setCurrentFormValues(values);
+      setFormHasUserChanges(hasUserChanges(values, initialValuesRef.current));
     }, [values]);
+
+    // Restore a draft the surveyor accepted
+    useEffect(() => {
+      if (!draftToRestore?.formData) return;
+      const restored = draftToRestore.formData;
+      Object.keys(restored).forEach((k) => setFieldValue(k, restored[k]));
+      const entry = householdLocationEntryFor(restored);
+      setAddress(entry);
+      setSelectedVillage(
+        restored.village && entry.block_code != null
+          ? getVillageOptions(entry.state_code, entry.district_code, entry.block_code)?.find((v) => v.text === restored.village) || null
+          : null
+      );
+      setDraftToRestore(null);
+    }, [setFieldValue]);
 
     return null;
   };

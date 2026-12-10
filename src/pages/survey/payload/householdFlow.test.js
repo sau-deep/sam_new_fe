@@ -19,7 +19,16 @@ const mockNavigate = jest.fn();
 jest.mock('react-router-dom', () => ({ ...jest.requireActual('react-router-dom'), useNavigate: () => mockNavigate }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn() } }));
 // CRA resets jest.fn implementations before each test, so fixed behaviour uses plain functions.
-jest.mock('utils/indexDB', () => ({ saveOfflineForm: jest.fn(), newClientId: () => 'cid-1' }));
+jest.mock('utils/indexDB', () => ({
+  saveOfflineForm: jest.fn(),
+  newClientId: () => 'cid-1',
+  stableDraftKey: type => `${type}__tester`,
+  saveFormDraft: () => Promise.resolve(true),
+  getFormDraft: () => Promise.resolve(null),
+  deleteFormDraft: () => Promise.resolve(true),
+  recoverLegacyDraft: () => Promise.resolve(null),
+  getCurrentOwnerId: () => 'tester',
+}));
 let mockOnline = true;
 jest.mock('utils/networkState', () => ({ __esModule: true, default: () => mockOnline }));
 jest.mock('hooks/useFormLocations', () => ({ __esModule: true, default: () => null }));
@@ -132,7 +141,7 @@ it('posts one built request with the selected date/time and captured address, th
   expect(apiService.post).toHaveBeenCalledTimes(1);
   const [url, request, config] = apiService.post.mock.calls[0];
   expect(url).toBe('/form/household');
-  expect(config).toEqual({ params: { clientSubmissionId: 'cid-1' } });
+  expect(config).toEqual({ params: { clientSubmissionId: 'cid-1' }, timeout: 60000 });
   expect(request).toMatchObject({
     date: '2026-11-10', time: '09:45',
     locationHousehold: 'Ward 4, Danapur, Patna',
@@ -166,15 +175,13 @@ it('rejects a whitespace-only head of household before sending', async () => {
   expect(container.textContent).toContain('This is a required field');
 });
 
-it('after a sent attempt fails, Save Offline queues the byte-identical request under the same id (A08)', async () => {
+it('when a sent attempt gets no response, it is saved offline automatically under the same id (A08)', async () => {
   apiService.post.mockRejectedValue(new Error('Network Error'));
   saveOfflineForm.mockResolvedValue(true);
   await fillForm();
   await submit();
   const sent = apiService.post.mock.calls[0][1];
-  const dialogSave = buttonWithText(/Save Offline/i);
-  expect(dialogSave).toBeTruthy();
-  await step(() => dialogSave.click(), 50);
+  expect(saveOfflineForm).toHaveBeenCalledTimes(1);
   const [queued] = saveOfflineForm.mock.calls[0];
   // Same data object as the POST (responseMode untouched) and the same submission id,
   // so replaying a request the server already saved returns the original result.
@@ -185,13 +192,28 @@ it('after a sent attempt fails, Save Offline queues the byte-identical request u
   expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
 });
 
+it('a server error (with a response) offers Retry / Save Offline instead of queueing', async () => {
+  apiService.post.mockRejectedValue(Object.assign(new Error('Server error'), { response: { status: 500, data: {} } }));
+  saveOfflineForm.mockResolvedValue(true);
+  await fillForm();
+  await submit();
+  expect(saveOfflineForm).not.toHaveBeenCalled();
+  const dialogSave = buttonWithText(/Save Offline/i);
+  expect(dialogSave).toBeTruthy();
+  await step(() => dialogSave.click(), 50);
+  const [queued] = saveOfflineForm.mock.calls[0];
+  expect(queued).toMatchObject({ url: '/form/household', clientSubmissionId: 'cid-1' });
+  await act(async () => { await sleep(3100); });
+  expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
+});
+
 it('keeps the form on screen when the offline save fails', async () => {
   apiService.post.mockRejectedValue(new Error('Network Error'));
   saveOfflineForm.mockRejectedValue(new Error('quota'));
   await fillForm();
   await submit();
-  await step(() => buttonWithText(/Save Offline/i).click(), 50);
   expect(saveOfflineForm).toHaveBeenCalledTimes(1);
+  expect(buttonWithText(/Save Offline/i)).toBeTruthy();
   expect(container.querySelector('input[name="headOfHousehold"]').value).toBe('RAM');
   await act(async () => { await sleep(3100); });
   expect(mockNavigate).not.toHaveBeenCalled();

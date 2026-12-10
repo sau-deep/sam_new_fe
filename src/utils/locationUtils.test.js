@@ -4,7 +4,7 @@ jest.mock('@capacitor/geolocation', () => ({
   Geolocation: { watchPosition: jest.fn(), clearWatch: jest.fn() }
 }));
 
-import { captureSurveyLocation, surveyLocationMetadata } from './locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, getLastLocation } from './locationUtils';
 
 describe('survey location capture', () => {
   let onPosition;
@@ -13,6 +13,7 @@ describe('survey location capture', () => {
   let existingGeolocation;
 
   beforeEach(() => {
+    localStorage.clear();
     jest.useFakeTimers();
     existingGeolocation = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
     geolocation = {
@@ -94,5 +95,75 @@ describe('survey location capture', () => {
       locationCapturedAt: null
     });
     expect(geolocation.clearWatch).toHaveBeenCalledWith(0);
+  });
+
+  it('stores a fresh fix as the last recorded location', async () => {
+    const capture = captureSurveyLocation();
+    const capturedAt = Date.now();
+    onPosition(reading(12, capturedAt));
+    await capture;
+    expect(getLastLocation()).toMatchObject({
+      latitude: 21.1458,
+      longitude: 79.0882,
+      accuracy: 12,
+      timestamp: new Date(capturedAt).toISOString()
+    });
+  });
+
+  it('uses the last recorded location when no fresh fix arrives (offline)', async () => {
+    localStorage.setItem('app_location', JSON.stringify({
+      latitude: 20.2961, longitude: 85.8245, accuracy: 15, timestamp: '2026-12-09T08:00:00.000Z'
+    }));
+    const capture = captureSurveyLocation();
+    jest.advanceTimersByTime(20000);
+    const location = await capture;
+    expect(location).toMatchObject({ lat: 20.2961, lng: 85.8245, cached: true, source: 'last_recorded' });
+    expect(location.fallback).toBeUndefined();
+    expect(surveyLocationMetadata(location)).toEqual({
+      locationAccuracyMeters: 15,
+      locationCapturedAt: '2026-12-09T08:00:00.000Z'
+    });
+  });
+
+  it('reports no location when there is neither a fix nor a recorded location', async () => {
+    const capture = captureSurveyLocation();
+    jest.advanceTimersByTime(20000);
+    expect((await capture).fallback).toBe(true);
+  });
+
+  it('does not substitute the recorded location when permission is denied', async () => {
+    localStorage.setItem('app_location', JSON.stringify({ latitude: 20.2961, longitude: 85.8245 }));
+    const capture = captureSurveyLocation();
+    onError({ code: 1 });
+    expect((await capture).fallback).toBe(true);
+  });
+
+  it('keeps waiting on Android after a native timeout instead of giving up', async () => {
+    jest.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    jest.spyOn(Capacitor, 'isPluginAvailable').mockReturnValue(true);
+    Geolocation.watchPosition.mockResolvedValue('native-watch');
+    Geolocation.clearWatch.mockResolvedValue();
+    try {
+      const capture = captureSurveyLocation();
+      const callback = Geolocation.watchPosition.mock.calls[Geolocation.watchPosition.mock.calls.length - 1][1];
+      callback(null, { message: 'Timeout expired' });
+      jest.advanceTimersByTime(5000);
+      const capturedAt = Date.now();
+      callback(reading(9, capturedAt));
+      expect(await capture).toMatchObject({ accuracy: 9, timestamp: new Date(capturedAt).toISOString() });
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('never stores or returns a 0,0 location', async () => {
+    localStorage.setItem('app_location', JSON.stringify({ latitude: 0, longitude: 0 }));
+    expect(getLastLocation()).toBeNull();
+    expect(localStorage.getItem('app_location')).toBeNull();
+    const capture = captureSurveyLocation();
+    onPosition({ coords: { latitude: 0, longitude: 0, accuracy: 5 }, timestamp: Date.now() });
+    jest.advanceTimersByTime(20000);
+    expect((await capture).fallback).toBe(true);
+    expect(localStorage.getItem('app_location')).toBeNull();
   });
 });
