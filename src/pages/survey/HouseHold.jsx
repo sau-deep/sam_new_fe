@@ -45,7 +45,7 @@ import { speak, stopSpeak } from "utils/TextToSpeech";
 import { filterNumberKeyDown } from 'utils';
 import { saveOfflineForm, newClientId, stableDraftKey } from 'utils/indexDB';
 import useFormAutoSave, { hasUserChanges } from 'hooks/useFormAutoSave';
-import { captureSurveyLocation, surveyLocationMetadata } from 'utils/locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
 import { sendSilentWhatsAppReport, createErrorMessage } from '../../utils/whatsappUtils';
 import { getConsentStatus } from '../../utils/consentManager';
 import { incrementDailyCount, isSurveyorUser, syncAfterSubmission } from '../../utils/dailySurveyCount';
@@ -95,8 +95,8 @@ const step1ValidationSchema = Yup.object({
 // This was previously an accidental copy of step 1's schema, so at submit time only
 // the four consent fields — already filled on step 1 — were checked and the household
 // fields could be left blank. Location/coordinates are intentionally not listed here:
-// they're enforced separately by the `hasValidCoordinates` gate (the submit button
-// stays disabled and prepareSubmission re-checks before posting or queueing).
+// location never blocks a survey; prepareSubmission uses the captured reading, else
+// the last recorded location (resolveSubmissionLocation).
 const step2ValidationSchema = Yup.object({
   state: Yup.string().required("This is required field"),
   district: Yup.string().required("This is required field"),
@@ -377,7 +377,7 @@ const HouseHold = () => {
         if (locationData.fallback) {
           setLocationError(surveyText("Location unavailable. Enable device location and retry."));
         } else if (locationData.cached) {
-          setLocationError(surveyText("Using cached location data"));
+          setLocationError(''); // stored location used silently
         } else {
           setLocationError('');
         }
@@ -420,7 +420,7 @@ const HouseHold = () => {
       if (locationData.fallback) {
         setLocationError(surveyText("Location unavailable. Enable device location and retry."));
       } else if (locationData.cached) {
-        setLocationError(surveyText("Using cached location data"));
+        setLocationError(''); // stored location used silently
       } else {
         setLocationError('');
       }
@@ -448,7 +448,7 @@ const HouseHold = () => {
       if (locationData.fallback) {
         setLocationError(surveyText("Location unavailable. Enable device location and retry."));
       } else if (locationData.cached) {
-        setLocationError(surveyText("Using cached location data"));
+        setLocationError(''); // stored location used silently
       } else {
         setLocationError('');
       }
@@ -548,17 +548,11 @@ const HouseHold = () => {
 
   /** Validate both steps and the final request. Returns { request, clientSubmissionId } or null. */
   const prepareSubmission = async (values) => {
-    // Location is required for both submit and offline save.
-    if (!hasValidCoordinates) {
-      setShowSnackBar(true);
-      setSnackBarMessage({
-        text: `${t('locationRequired')} ${t('enableLocation')}.`,
-        type: "error",
-      });
-      return null;
-    }
+    // Location never blocks a survey: use the form's reading, else the last
+    // recorded location, else submit without one.
+    const submissionLocation = resolveSubmissionLocation(coordinates);
     const yupErrors = await collectYupErrors([step1ValidationSchema, step2ValidationSchema], values);
-    const request = buildHouseholdPayload(values, { coordinates, locationMetadata: surveyLocationMetadata });
+    const request = buildHouseholdPayload(values, { coordinates: submissionLocation, locationMetadata: surveyLocationMetadata });
     const { fields, unmatched } = mapRequestErrors(validateHouseholdRequest(request), householdFieldForKey, values);
     const errors = { ...fields, ...yupErrors };
     if (Object.keys(errors).length > 0) {
@@ -1724,13 +1718,11 @@ const HouseHold = () => {
                         <Button
                           className={styles.primaryButton}
                           type="submit"
-                          disabled={isSubmitting || loadingStatus || !hasValidCoordinates || submitButtonDisabled}
+                          disabled={isSubmitting || loadingStatus || submitButtonDisabled}
                           endIcon={<Check />}
-                          title={!hasValidCoordinates ? surveyText("Location coordinates are required before submission") : ""}
                         >
                           {(isSubmitting || loadingStatus) ? 
                             surveyText('Submitting...') :
-                            !hasValidCoordinates ? t('waitingForLocation') :
                             (isOnline ? t('submit') : t('save'))
                           }
                         </Button>
@@ -1738,10 +1730,9 @@ const HouseHold = () => {
                           <Button
                             className={styles.warningButton}
                             onClick={() => handleSaveOfflineClick(values)}
-                            disabled={isSubmitting || loadingStatus || !hasValidCoordinates || submitButtonDisabled}
-                            title={!hasValidCoordinates ? surveyText("Location coordinates are required even for offline save") : ""}
+                            disabled={isSubmitting || loadingStatus || submitButtonDisabled}
                           >
-                            {!hasValidCoordinates ? t('enableLocation') : surveyText('Save Offline')}
+                            {surveyText('Save Offline')}
                           </Button>
                         )}
                       </Box>

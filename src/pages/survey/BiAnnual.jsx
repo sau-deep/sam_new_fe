@@ -52,7 +52,7 @@ import {
 } from './payload/common';
 import useFormAutoSave, { hasUserChanges } from 'hooks/useFormAutoSave';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, surveyLocationMetadata } from 'utils/locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
 import { sendSilentWhatsAppReport, createErrorMessage } from '../../utils/whatsappUtils';
 import { getConsentStatus } from '../../utils/consentManager';
 import { incrementDailyCount, isSurveyorUser, syncAfterSubmission } from '../../utils/dailySurveyCount';
@@ -542,7 +542,8 @@ const BiAnnual = () => {
   const preparedRef = useRef(null);
 
   const buildRequest = (values) => buildBiannualPayload(values, {
-    coordinates,
+    // Never blocked on location: fall back to the last recorded location.
+    coordinates: resolveSubmissionLocation(coordinates),
     enrichLocationCodes: enrichBiannualLocationCodes,
     locationMetadata: surveyLocationMetadata,
   });

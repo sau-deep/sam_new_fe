@@ -276,9 +276,7 @@ export function captureSurveyLocation() {
     let watchId;
     let finished = false;
 
-    // allowLastRecorded=false when the user denied location: an old reading must
-    // not stand in for a location they refused to share.
-    const finish = (allowLastRecorded = true) => {
+    const finish = () => {
       if (finished) return;
       finished = true;
       clearTimeout(deadline);
@@ -290,11 +288,14 @@ export function captureSurveyLocation() {
         saveLastSurveyLocation(best);
         resolve(best);
       } else {
-        resolve(allowLastRecorded ? withoutFix() : unavailable);
+        // No fresh fix for any reason (offline, cold GPS, permission refused or
+        // revoked after "Allow once"): use the last recorded location so the
+        // survey is never blocked on location.
+        resolve(withoutFix());
       }
     };
 
-    const deadline = setTimeout(() => finish(true), captureWindowMs);
+    const deadline = setTimeout(finish, captureWindowMs);
     const receive = ({ coords, timestamp }) => {
       if (finished || !Number.isFinite(timestamp) || timestamp < startedAt ||
           !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude) ||
@@ -308,25 +309,35 @@ export function captureSurveyLocation() {
           timestamp: new Date(timestamp).toISOString()
         };
       }
-      if (best.accuracy <= targetAccuracyMeters) finish(true);
+      if (best.accuracy <= targetAccuracyMeters) finish();
     };
     if (native) {
       Geolocation.watchPosition({ enableHighAccuracy: true, timeout: captureWindowMs }, (position, error) => {
         if (position) receive(position);
         // A timeout or "position unavailable" can recover within the capture
         // window (cold GPS without A-GPS); only a permission problem ends it early.
-        else if (error && NATIVE_PERMISSION_ERROR.test(String(error.message || error))) finish(false);
+        else if (error && NATIVE_PERMISSION_ERROR.test(String(error.message || error))) finish();
       }).then(id => {
         watchId = id;
         if (finished) Geolocation.clearWatch({ id }).catch(console.error);
-      }).catch(error => finish(!NATIVE_PERMISSION_ERROR.test(String(error?.message || error))));
+      }).catch(() => finish());
       return;
     }
     watchId = geolocation.watchPosition(receive, (error) => {
       // Unavailable readings can recover during the capture window.
-      if (error.code === 1) finish(false);
+      if (error.code === 1) finish();
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: captureWindowMs });
   });
+}
+
+/**
+ * The location to put in a submission: the form's own reading when it is a real
+ * position, otherwise the last recorded location (which the app may have
+ * refreshed since the form opened), otherwise the form's reading unchanged.
+ */
+export function resolveSubmissionLocation(coordinates) {
+  if (coordinates && !coordinates.fallback && isUsableCoordinate(coordinates.lat, coordinates.lng)) return coordinates;
+  return lastRecordedSurveyLocation() || coordinates;
 }
 
 // ── Keeping the last recorded location current ───────────────────────────────
