@@ -45,7 +45,7 @@ import {
   requiredTextRule, sendSurvey,
 } from './payload/common';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, surveyLocationMetadata } from 'utils/locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
 
 import { useFormikContext } from "formik";
 import ErrorReportingDialog from '../../components/ui/ErrorReportingDialog';
@@ -447,7 +447,8 @@ const Followup = () => {
   const preparedRef = useRef(null);
 
     const buildRequest = (values) => buildFollowupPayload(values, {
-      coordinates,
+      // Never blocked on location: fall back to the last recorded location.
+      coordinates: resolveSubmissionLocation(coordinates),
       enrichLocationCodes: enrichFollowupLocationCodes,
       locationMetadata: surveyLocationMetadata,
     });
@@ -587,6 +588,9 @@ const Followup = () => {
         showFormErrors(fields, surveyText("Submission failed: {{part1}}", { part1: result.message }));
         return;
       }
+      // No response at all (offline, weak signal, timeout): save it on the device
+      // right away under the same submission id, so nothing is lost if the app is closed.
+      if (result.networkError && await queueOffline(attempt)) return;
       // Network / server problem: offer Retry and Save Offline with the same request.
       setShowSaveOfflineOption(true);
       setCurrentError({

@@ -19,15 +19,27 @@ const mockNavigate = jest.fn();
 jest.mock('react-router-dom', () => ({ ...jest.requireActual('react-router-dom'), useNavigate: () => mockNavigate }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn() } }));
 // CRA resets jest.fn implementations before each test, so fixed behaviour uses plain functions.
-jest.mock('utils/indexDB', () => ({ saveOfflineForm: jest.fn(), newClientId: () => 'cid-1' }));
+jest.mock('utils/indexDB', () => ({
+  saveOfflineForm: jest.fn(),
+  newClientId: () => 'cid-1',
+  stableDraftKey: type => `${type}__tester`,
+  saveFormDraft: () => Promise.resolve(true),
+  getFormDraft: () => Promise.resolve(null),
+  deleteFormDraft: () => Promise.resolve(true),
+  recoverLegacyDraft: () => Promise.resolve(null),
+  getCurrentOwnerId: () => 'tester',
+}));
 let mockOnline = true;
 jest.mock('utils/networkState', () => ({ __esModule: true, default: () => mockOnline }));
 jest.mock('hooks/useFormLocations', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../utils/dailySurveyCount', () => ({
   isSurveyorUser: () => false, incrementDailyCount: () => {}, syncAfterSubmission: () => Promise.resolve(),
 }));
+const mockFix = { lat: 25.6, lng: 85.1, accuracy: 5, timestamp: '2026-11-28T10:00:00Z' };
+let mockLocation = mockFix;
 jest.mock('utils/locationUtils', () => ({
-  captureSurveyLocation: () => Promise.resolve({ lat: 25.6, lng: 85.1, accuracy: 5, timestamp: '2026-11-28T10:00:00Z' }),
+  resolveSubmissionLocation: c => c,
+  captureSurveyLocation: () => Promise.resolve(mockLocation),
   surveyLocationMetadata: c => ({ locationAccuracyMeters: c?.accuracy ?? null, locationCapturedAt: c?.timestamp ?? null }),
 }));
 jest.mock('components/ui/StreetMap', () => {
@@ -109,6 +121,7 @@ afterAll(() => jest.restoreAllMocks());
 
 beforeEach(async () => {
   mockOnline = true;
+  mockLocation = mockFix;
   mockNavigate.mockReset();
   apiService.post.mockReset();
   saveOfflineForm.mockReset();
@@ -132,7 +145,7 @@ it('posts one built request with the selected date/time and captured address, th
   expect(apiService.post).toHaveBeenCalledTimes(1);
   const [url, request, config] = apiService.post.mock.calls[0];
   expect(url).toBe('/form/household');
-  expect(config).toEqual({ params: { clientSubmissionId: 'cid-1' } });
+  expect(config).toEqual({ params: { clientSubmissionId: 'cid-1' }, timeout: 60000 });
   expect(request).toMatchObject({
     date: '2026-11-10', time: '09:45',
     locationHousehold: 'Ward 4, Danapur, Patna',
@@ -166,15 +179,13 @@ it('rejects a whitespace-only head of household before sending', async () => {
   expect(container.textContent).toContain('This is a required field');
 });
 
-it('after a sent attempt fails, Save Offline queues the byte-identical request under the same id (A08)', async () => {
+it('when a sent attempt gets no response, it is saved offline automatically under the same id (A08)', async () => {
   apiService.post.mockRejectedValue(new Error('Network Error'));
   saveOfflineForm.mockResolvedValue(true);
   await fillForm();
   await submit();
   const sent = apiService.post.mock.calls[0][1];
-  const dialogSave = buttonWithText(/Save Offline/i);
-  expect(dialogSave).toBeTruthy();
-  await step(() => dialogSave.click(), 50);
+  expect(saveOfflineForm).toHaveBeenCalledTimes(1);
   const [queued] = saveOfflineForm.mock.calls[0];
   // Same data object as the POST (responseMode untouched) and the same submission id,
   // so replaying a request the server already saved returns the original result.
@@ -185,13 +196,28 @@ it('after a sent attempt fails, Save Offline queues the byte-identical request u
   expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
 });
 
+it('a server error (with a response) offers Retry / Save Offline instead of queueing', async () => {
+  apiService.post.mockRejectedValue(Object.assign(new Error('Server error'), { response: { status: 500, data: {} } }));
+  saveOfflineForm.mockResolvedValue(true);
+  await fillForm();
+  await submit();
+  expect(saveOfflineForm).not.toHaveBeenCalled();
+  const dialogSave = buttonWithText(/Save Offline/i);
+  expect(dialogSave).toBeTruthy();
+  await step(() => dialogSave.click(), 50);
+  const [queued] = saveOfflineForm.mock.calls[0];
+  expect(queued).toMatchObject({ url: '/form/household', clientSubmissionId: 'cid-1' });
+  await act(async () => { await sleep(3100); });
+  expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
+});
+
 it('keeps the form on screen when the offline save fails', async () => {
   apiService.post.mockRejectedValue(new Error('Network Error'));
   saveOfflineForm.mockRejectedValue(new Error('quota'));
   await fillForm();
   await submit();
-  await step(() => buttonWithText(/Save Offline/i).click(), 50);
   expect(saveOfflineForm).toHaveBeenCalledTimes(1);
+  expect(buttonWithText(/Save Offline/i)).toBeTruthy();
   expect(container.querySelector('input[name="headOfHousehold"]').value).toBe('RAM');
   await act(async () => { await sleep(3100); });
   expect(mockNavigate).not.toHaveBeenCalled();
@@ -228,4 +254,19 @@ it('keeps unsent text and consent when switching to Bengali offline', async () =
   expect(container.querySelector('input[name="verbalConsent"][value="Yes"]').checked).toBe(true);
   await step(() => changeLanguage('en'));
   expect(container.querySelector('input[name="nameParticipant"]').value).toBe('SITA');
+});
+
+it('never blocks on location: with no fix at all the survey is still saved offline', async () => {
+  await act(async () => root.unmount());
+  mockLocation = { lat: 0, lng: 0, fallback: true };
+  mockOnline = false;
+  saveOfflineForm.mockResolvedValue(true);
+  root = createRoot(container);
+  await act(async () => { root.render(<MemoryRouter><HouseHold /></MemoryRouter>); await sleep(20); });
+  await fillForm();
+  expect(container.querySelector('button[type="submit"]').disabled).toBe(false);
+  await submit();
+  expect(saveOfflineForm).toHaveBeenCalledTimes(1);
+  await act(async () => { await sleep(3100); });
+  expect(mockNavigate).toHaveBeenCalledWith('/surveys', { replace: true });
 });

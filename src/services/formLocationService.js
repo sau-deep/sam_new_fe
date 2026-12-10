@@ -63,7 +63,9 @@ export async function fetchFormLocations(formKey) {
     // Access-Control-Allow-Headers, so it fails the CORS preflight and the
     // request never reaches the server. The service worker no longer caches
     // this cross-origin call, so no extra cache-busting headers are needed.
-    const res = await api.get(`/form-location/${formKey}`, { noCache: true });
+    // Short timeout: on a weak connection serve the cached lists instead of
+    // leaving the dropdowns empty while the request hangs.
+    const res = await api.get(`/form-location/${formKey}`, { noCache: true, timeout: 8000 });
     const data = res?.data?.data;
     if (Array.isArray(data)) {
       setCachedFormLocations(formKey, data);

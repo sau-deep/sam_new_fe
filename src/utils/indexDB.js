@@ -399,13 +399,23 @@ export function stableDraftKey(formType, ownerId = getCurrentOwnerId()) {
   return `${formType}__${ownerId || 'anonymous'}`;
 }
 
+// Draft coordinates are kept only when they are a real position: a 0,0
+// "no location" placeholder is never stored (it would be restored as a location).
+function storableCoordinates(c) {
+  if (!c || typeof c !== 'object') return null;
+  const lat = Number(c.lat ?? c.latitude);
+  const lng = Number(c.lng ?? c.longitude);
+  if (c.fallback || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+  return c;
+}
+
 // Resolves true once the draft is durably stored; throws if neither store worked.
 export async function saveFormDraft(formKey, formType, formData, coordinates = null) {
   const draft = {
     formKey,
     formType,
     formData,
-    coordinates,
+    coordinates: storableCoordinates(coordinates),
     ownerId: getCurrentOwnerId(),
     formSchemaVersion: formSchemaVersionFor(formType),
     lastModified: Date.now(),
