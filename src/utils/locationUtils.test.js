@@ -4,7 +4,7 @@ jest.mock('@capacitor/geolocation', () => ({
   Geolocation: { watchPosition: jest.fn(), clearWatch: jest.fn() }
 }));
 
-import { captureSurveyLocation, surveyLocationMetadata, getLastLocation } from './locationUtils';
+import { captureSurveyLocation, surveyLocationMetadata, getLastLocation, refreshLastRecordedLocation, startLocationRefreshOnOpen, _resetLocationRefresh } from './locationUtils';
 
 describe('survey location capture', () => {
   let onPosition;
@@ -14,6 +14,7 @@ describe('survey location capture', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    _resetLocationRefresh();
     jest.useFakeTimers();
     existingGeolocation = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
     geolocation = {
@@ -165,5 +166,45 @@ describe('survey location capture', () => {
     jest.advanceTimersByTime(20000);
     expect((await capture).fallback).toBe(true);
     expect(localStorage.getItem('app_location')).toBeNull();
+  });
+
+  it('a later form open replaces the stored location with the new fix', async () => {
+    const first = captureSurveyLocation();
+    onPosition({ coords: { latitude: 20.1, longitude: 85.1, accuracy: 5 }, timestamp: Date.now() });
+    await first;
+    jest.advanceTimersByTime(60000);
+    const second = captureSurveyLocation();
+    onPosition({ coords: { latitude: 20.9, longitude: 85.9, accuracy: 5 }, timestamp: Date.now() });
+    await second;
+    expect(getLastLocation()).toMatchObject({ latitude: 20.9, longitude: 85.9 });
+  });
+
+  it('refreshes the stored location on app open and again when the app returns to the foreground', async () => {
+    const stop = startLocationRefreshOnOpen();
+    expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
+    onPosition({ coords: { latitude: 20.1, longitude: 85.1, accuracy: 5 }, timestamp: Date.now() });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(getLastLocation()).toMatchObject({ latitude: 20.1 });
+
+    // Back to the foreground soon after: no second capture (throttled).
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
+
+    // Reopened later: a new capture replaces the stored location.
+    jest.advanceTimersByTime(61000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+    onPosition({ coords: { latitude: 20.7, longitude: 85.7, accuracy: 5 }, timestamp: Date.now() });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(getLastLocation()).toMatchObject({ latitude: 20.7, longitude: 85.7 });
+    stop();
+  });
+
+  it('runs one refresh at a time', () => {
+    refreshLastRecordedLocation({ force: true });
+    refreshLastRecordedLocation({ force: true });
+    expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
   });
 });

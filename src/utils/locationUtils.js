@@ -329,6 +329,53 @@ export function captureSurveyLocation() {
   });
 }
 
+// ── Keeping the last recorded location current ───────────────────────────────
+// Every survey form captures on open (and stores the fix). On top of that the app
+// refreshes the stored location when it is opened and each time it comes back to
+// the foreground, so a later offline save falls back to a recent position instead
+// of the first one ever captured.
+const REFRESH_MIN_INTERVAL_MS = 60000;
+let refreshInFlight = null;
+let lastRefreshStartedAt = 0;
+
+/**
+ * Capture a fresh fix and store it as the last recorded location. One capture at
+ * a time; a call within minIntervalMs of the previous start reuses that result.
+ */
+export function refreshLastRecordedLocation({ minIntervalMs = REFRESH_MIN_INTERVAL_MS, force = false } = {}) {
+  if (refreshInFlight) return refreshInFlight;
+  if (!force && Date.now() - lastRefreshStartedAt < minIntervalMs) return Promise.resolve(null);
+  lastRefreshStartedAt = Date.now();
+  refreshInFlight = captureSurveyLocation()
+    .catch(() => null)
+    .finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
+}
+
+/** Test hook: forget the previous refresh. */
+export function _resetLocationRefresh() {
+  refreshInFlight = null;
+  lastRefreshStartedAt = 0;
+}
+
+/**
+ * Refresh the stored location now (app opened) and whenever the app or tab comes
+ * back to the foreground (app reopened from the background). Returns a cleanup.
+ */
+export function startLocationRefreshOnOpen() {
+  refreshLastRecordedLocation({ force: true });
+  if (typeof document === 'undefined') return () => {};
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') refreshLastRecordedLocation();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('pageshow', onVisible);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('pageshow', onVisible);
+  };
+}
+
 export function surveyLocationMetadata(coordinates) {
   return {
     locationAccuracyMeters: coordinates?.timestamp ? coordinates.accuracy ?? null : null,
