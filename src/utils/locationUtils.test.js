@@ -4,7 +4,7 @@ jest.mock('@capacitor/geolocation', () => ({
   Geolocation: { watchPosition: jest.fn(), clearWatch: jest.fn() }
 }));
 
-import { captureSurveyLocation, surveyLocationMetadata } from './locationUtils';
+import { captureSurveyLocation, isValidSurveyFix, surveyLocationMetadata } from './locationUtils';
 
 describe('survey location capture', () => {
   let onPosition;
@@ -89,10 +89,63 @@ describe('survey location capture', () => {
     onError({ code: 1 });
     const location = await capture;
     expect(location.fallback).toBe(true);
+    expect(location.reason).toBe('denied');
+    expect(isValidSurveyFix(location)).toBe(false);
     expect(surveyLocationMetadata(location)).toEqual({
       locationAccuracyMeters: null,
       locationCapturedAt: null
     });
     expect(geolocation.clearWatch).toHaveBeenCalledWith(0);
+  });
+
+  it('keeps waiting through a timeout error and reports "unavailable" when no fix arrives', async () => {
+    const capture = captureSurveyLocation();
+    onError({ code: 3 });
+    expect(geolocation.clearWatch).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(5000);
+    onPosition(reading(12, Date.now()));
+    expect(await capture).toMatchObject({ accuracy: 12 });
+
+    const none = captureSurveyLocation();
+    onError({ code: 2 });
+    jest.advanceTimersByTime(20000);
+    expect(await none).toMatchObject({ lat: 0, lng: 0, fallback: true, reason: 'unavailable' });
+  });
+
+  it('keeps the Android capture alive after a native timeout error', async () => {
+    jest.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    jest.spyOn(Capacitor, 'isPluginAvailable').mockReturnValue(true);
+    Geolocation.watchPosition.mockResolvedValue('w');
+    Geolocation.clearWatch.mockResolvedValue();
+    try {
+      const capture = captureSurveyLocation();
+      const callback = Geolocation.watchPosition.mock.calls[Geolocation.watchPosition.mock.calls.length - 1][1];
+      callback(null, { message: 'Timeout expired' });
+      callback(reading(10, Date.now()));
+      expect(await capture).toMatchObject({ accuracy: 10 });
+
+      const denied = captureSurveyLocation();
+      const cb2 = Geolocation.watchPosition.mock.calls[Geolocation.watchPosition.mock.calls.length - 1][1];
+      cb2(null, { message: 'Location permission was denied' });
+      expect(await denied).toMatchObject({ fallback: true, reason: 'denied' });
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+});
+
+describe('isValidSurveyFix', () => {
+  it('accepts real coordinates and rejects 0,0, blanks and out-of-range values', () => {
+    expect(isValidSurveyFix({ lat: 23.25, lng: 77.41 })).toBe(true);
+    expect(isValidSurveyFix('23.25', '77.41')).toBe(true);
+    expect(isValidSurveyFix(0, 0)).toBe(false);
+    expect(isValidSurveyFix('0', '0')).toBe(false);
+    expect(isValidSurveyFix({ lat: 0, lng: 0, fallback: true })).toBe(false);
+    expect(isValidSurveyFix(null)).toBe(false);
+    expect(isValidSurveyFix('', '')).toBe(false);
+    expect(isValidSurveyFix('abc', '77')).toBe(false);
+    expect(isValidSurveyFix(95, 77)).toBe(false);
+    expect(isValidSurveyFix(23, 181)).toBe(false);
+    expect(isValidSurveyFix(0, 77.41)).toBe(true);
   });
 });

@@ -992,5 +992,16 @@
   "Next month": "আগামী মাসে",
   "Next year": "আগামী বছর",
   "Previous month": "আগের মাস",
-  "Previous year": "আগের বছর"
+  "Previous year": "আগের বছর",
+  "Location (GPS) was not captured. Turn on Location on the phone, go outside if needed, and tap \"Try Again\" before saving.": "লোকেশন (GPS) পাওয়া যায়নি। ফোনে লোকেশন চালু করুন, দরকার হলে বাইরে যান, এবং সেভ করার আগে \"Try Again\" চাপুন।",
+  "Getting the location (GPS)...": "লোকেশন (GPS) নেওয়া হচ্ছে...",
+  "Getting the location (GPS)... please wait.": "লোকেশন (GPS) নেওয়া হচ্ছে... অনুগ্রহ করে অপেক্ষা করুন।",
+  "Location permission is off. Allow location for this app, then tap Try Again. The form cannot be saved without a location.": "লোকেশনের অনুমতি বন্ধ আছে। এই অ্যাপকে লোকেশনের অনুমতি দিন, তারপর Try Again চাপুন। লোকেশন ছাড়া ফর্ম সেভ হবে না।",
+  "No GPS location yet. Make sure Location is on, step outside if possible, and tap Try Again. The form cannot be saved without a location.": "এখনও GPS লোকেশন পাওয়া যায়নি। লোকেশন চালু রাখুন, সম্ভব হলে বাইরে যান, এবং Try Again চাপুন। লোকেশন ছাড়া ফর্ম সেভ হবে না।",
+  "The village list could not be loaded. Check the internet connection and reopen this form.": "গ্রামের তালিকা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন এবং ফর্মটি আবার খুলুন।",
+  "The village list has not been downloaded on this phone yet. Connect to the internet once and open this form; after that it works offline.": "এই ফোনে গ্রামের তালিকা এখনও ডাউনলোড হয়নি। একবার ইন্টারনেটে যুক্ত হয়ে ফর্মটি খুলুন; তারপর এটি অফলাইনেও চলবে।",
+  "Weight must be between 1 and 35 kg (999 if not measured)": "ওজন 1 থেকে 35 কেজির মধ্যে হতে হবে (মাপা না হলে 999)",
+  "Height/length must be between 40 and 130 cm (999 if not measured)": "দৈর্ঘ্য/উচ্চতা 40 থেকে 130 সেমির মধ্যে হতে হবে (মাপা না হলে 999)",
+  "Location captured": "অবস্থান পাওয়া গেছে",
+  "Not calculated: weight or height was not measured (999)": "গণনা করা হয়নি: ওজন বা দৈর্ঘ্য/উচ্চতা মাপা হয়নি (999)"
 }

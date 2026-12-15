@@ -1,7 +1,8 @@
 import { completeBiannualValues } from './biannualFixture.testutil';
 import {
   BIANNUAL_OTHER_DETAILS, biannualChildId, biannualFieldForKey, biannualOtherDetailRule,
-  buildBiannualPayload, validateBiannualRequest, withoutHiddenOtherQuestions, withoutSkippedCaAnswers,
+  buildBiannualPayload, caMeasurementError, GPS_REQUIRED_MESSAGE, validateBiannualRequest, withoutHiddenOtherQuestions,
+  withoutSkippedCaAnswers,
 } from './biannualPayload';
 import { collectYupErrors } from './common';
 import * as Yup from 'yup';
@@ -37,7 +38,7 @@ const values = (over = {}) => ({
   awwDiscussion: ['section5igcv_colostrum', 'other'], awwDiscussion_other: 'hygiene',
   awwCounsel: ['mcp_card'], ashaInform: [], ashaUsedtoInform: [], reasonStoppedFeedingw: [], medicineConsumed: [],
   reasonAdmitted: [], otherThanMilkGiven: [], otherThanMilkGivenReason: [],
-  latitude: '', longitude: '',
+  latitude: '23.25', longitude: '77.41',
   ...over,
 });
 
@@ -127,7 +128,31 @@ describe('buildBiannualPayload', () => {
       locationMetadata: c => ({ locationAccuracyMeters: c.accuracy, locationCapturedAt: c.timestamp }),
     });
     expect(req).toMatchObject({ latitude: '25.6', longitude: '85.1', locationAccuracyMeters: 9, locationCapturedAt: 'T' });
-    expect(buildBiannualPayload(values())).toMatchObject({ latitude: '0', longitude: '0' });
+    expect(buildBiannualPayload(values())).toMatchObject({ latitude: '23.25', longitude: '77.41' });
+  });
+
+  it('never sends 0,0: no fix becomes null and fails validation', () => {
+    const noFix = buildBiannualPayload(values({ latitude: '', longitude: '' }), {
+      coordinates: { lat: 0, lng: 0, fallback: true },
+      locationMetadata: c => ({ locationAccuracyMeters: c ? 5 : null, locationCapturedAt: null }),
+    });
+    expect(noFix).toMatchObject({ latitude: null, longitude: null, locationAccuracyMeters: null });
+    expect(validateBiannualRequest(noFix)).toEqual({ latitude: GPS_REQUIRED_MESSAGE });
+    const zeros = buildBiannualPayload(values({ latitude: '0', longitude: '0' }));
+    expect(zeros.latitude).toBeNull();
+    expect(validateBiannualRequest(zeros)).toHaveProperty('latitude', GPS_REQUIRED_MESSAGE);
+  });
+
+  it('rejects implausible weight and height but accepts 999', () => {
+    expect(caMeasurementError('current_wt', '120')).toMatch(/between 1 and 35 kg/);
+    expect(caMeasurementError('current_wt', '0.5')).toMatch(/between 1 and 35 kg/);
+    expect(caMeasurementError('current_wt', 'abc')).toMatch(/between 1 and 35 kg/);
+    expect(caMeasurementError('currentHt', '300')).toMatch(/between 40 and 130 cm/);
+    expect(caMeasurementError('current_wt', '999')).toBeNull();
+    expect(caMeasurementError('currentHt', '87.5')).toBeNull();
+    expect(caMeasurementError('current_wt', '')).toBeNull();
+    const bad = buildBiannualPayload(values({ careGiverInterview: 'Yes', current_wt: '120', currentHt: '300' }));
+    expect(validateBiannualRequest(bad)).toMatchObject({ current_wt: expect.stringMatching(/35 kg/), currentHt: expect.stringMatching(/130 cm/) });
   });
 
   it('blanks skipped dependent answers', () => {

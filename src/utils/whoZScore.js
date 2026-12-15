@@ -298,19 +298,19 @@ function lmsZScore(y, l, m, s) {
 }
 
 /**
- * Linear interpolation between two LMS knots, clamped to the table range.
- * Mirrors backend LmsInterpolation.interpolateByHeightClamped().
+ * Linear interpolation between two LMS knots. Outside the table's height range WHO gives
+ * no WHZ, so this returns null instead of extrapolating.
+ * Mirrors backend LmsInterpolation.interpolateByHeight().
  *
  * @param {number} heightCm
  * @param {Array<[number, number, number, number]>} table  [heightCm, L, M, S]
  * @returns {{ l: number, m: number, s: number } | null}
  */
-function interpolateByHeightClamped(heightCm, table) {
+function interpolateByHeight(heightCm, table) {
   if (!table || table.length === 0) return null;
 
-  const minH = table[0][0];
-  const maxH = table[table.length - 1][0];
-  const h = Math.min(Math.max(heightCm, minH), maxH);
+  const h = heightCm;
+  if (h < table[0][0] || h > table[table.length - 1][0]) return null;
 
   for (let i = 0; i < table.length - 1; i++) {
     const [hA, lA, mA, sA] = table[i];
@@ -341,6 +341,7 @@ function interpolateByHeightClamped(heightCm, table) {
  * @param {string|number} ageMonths  Child's age in completed months (0–60)
  * @param {string}        sex        'Male' or 'Female'
  * @returns {number|null}  WHZ value, or null if inputs are insufficient/out of range
+ *   (age above 60 months, or height outside 45–110 cm under 24 months / 65–120 cm from 24 months)
  */
 export function calculateWHZ(weightKg, heightCm, ageMonths, sex) {
   const w = parseFloat(weightKg);
@@ -358,7 +359,7 @@ export function calculateWHZ(weightKg, heightCm, ageMonths, sex) {
       ? isMale ? WHZ_MALE_0_TO_2 : WHZ_FEMALE_0_TO_2
       : isMale ? WHZ_MALE_2_TO_5 : WHZ_FEMALE_2_TO_5;
 
-  const lms = interpolateByHeightClamped(h, table);
+  const lms = interpolateByHeight(h, table);
   if (!lms) return null;
 
   const z = lmsZScore(w, lms.l, lms.m, lms.s);

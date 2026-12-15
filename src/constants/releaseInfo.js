@@ -10,7 +10,7 @@ import generated from '../generated/releaseInfo.json';
 export const FORM_SCHEMA_VERSIONS = Object.freeze({
   routine: 2,
   household: 2,
-  biannual: 2,
+  biannual: 3, // 3: CA needs a real GPS fix (server rejects 0,0)
   followup: 2,
 });
 

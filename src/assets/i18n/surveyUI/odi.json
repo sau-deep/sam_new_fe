@@ -992,5 +992,16 @@
   "Next month": "ଆସନ୍ତା ମାସରେ",
   "Next year": "ଆସନ୍ତା ବର୍ଷ",
   "Previous month": "ଗତ ମାସ",
-  "Previous year": "ବିଗତ ବର୍ଷ"
+  "Previous year": "ବିଗତ ବର୍ଷ",
+  "Location (GPS) was not captured. Turn on Location on the phone, go outside if needed, and tap \"Try Again\" before saving.": "ଲୋକେସନ (GPS) ମିଳିଲା ନାହିଁ। ଫୋନରେ ଲୋକେସନ ଚାଲୁ କରନ୍ତୁ, ଆବଶ୍ୟକ ହେଲେ ବାହାରକୁ ଯାଆନ୍ତୁ, ଏବଂ ସେଭ କରିବା ପୂର୍ବରୁ \"Try Again\" ଦବାନ୍ତୁ।",
+  "Getting the location (GPS)...": "ଲୋକେସନ (GPS) ନିଆଯାଉଛି...",
+  "Getting the location (GPS)... please wait.": "ଲୋକେସନ (GPS) ନିଆଯାଉଛି... ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ।",
+  "Location permission is off. Allow location for this app, then tap Try Again. The form cannot be saved without a location.": "ଲୋକେସନ ଅନୁମତି ବନ୍ଦ ଅଛି। ଏହି ଆପକୁ ଲୋକେସନ ଅନୁମତି ଦିଅନ୍ତୁ, ତାପରେ Try Again ଦବାନ୍ତୁ। ଲୋକେସନ ବିନା ଫର୍ମ ସେଭ ହେବ ନାହିଁ।",
+  "No GPS location yet. Make sure Location is on, step outside if possible, and tap Try Again. The form cannot be saved without a location.": "ଏପର୍ଯ୍ୟନ୍ତ GPS ଲୋକେସନ ମିଳିନାହିଁ। ଲୋକେସନ ଚାଲୁ ରଖନ୍ତୁ, ସମ୍ଭବ ହେଲେ ବାହାରକୁ ଯାଆନ୍ତୁ, ଏବଂ Try Again ଦବାନ୍ତୁ। ଲୋକେସନ ବିନା ଫର୍ମ ସେଭ ହେବ ନାହିଁ।",
+  "The village list could not be loaded. Check the internet connection and reopen this form.": "ଗାଁ ତାଲିକା ଲୋଡ ହୋଇପାରିଲା ନାହିଁ। ଇଣ୍ଟରନେଟ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ଫର୍ମଟି ପୁଣି ଖୋଲନ୍ତୁ।",
+  "The village list has not been downloaded on this phone yet. Connect to the internet once and open this form; after that it works offline.": "ଏହି ଫୋନରେ ଗାଁ ତାଲିକା ଏପର୍ଯ୍ୟନ୍ତ ଡାଉନଲୋଡ ହୋଇନାହିଁ। ଥରେ ଇଣ୍ଟରନେଟ ସହ ଯୋଡି ଫର୍ମଟି ଖୋଲନ୍ତୁ; ତାପରେ ଏହା ଅଫଲାଇନରେ ମଧ୍ୟ ଚାଲିବ।",
+  "Weight must be between 1 and 35 kg (999 if not measured)": "ଓଜନ 1 ରୁ 35 କିଲୋ ମଧ୍ୟରେ ହେବା ଜରୁରୀ (ମାପ ହୋଇନଥିଲେ 999)",
+  "Height/length must be between 40 and 130 cm (999 if not measured)": "ଲମ୍ବ/ଉଚ୍ଚତା 40 ରୁ 130 ସେମି ମଧ୍ୟରେ ହେବା ଜରୁରୀ (ମାପ ହୋଇନଥିଲେ 999)",
+  "Location captured": "ଅବସ୍ଥାନ ମିଳିଗଲା",
+  "Not calculated: weight or height was not measured (999)": "ଗଣନା ହୋଇନାହିଁ: ଓଜନ କିମ୍ବା ଲମ୍ବ/ଉଚ୍ଚତା ମାପ ହୋଇନାହିଁ (999)"
 }

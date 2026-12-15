@@ -191,14 +191,39 @@ export const getLocationWithFallback = async (maxAge = 300000) => {
   }
 };
 
+/**
+ * A real GPS fix: finite numbers inside the world range and not the 0,0 placeholder that
+ * means "no fix". Accepts { lat, lng } objects or two values.
+ */
+export function isValidSurveyFix(latOrFix, lng) {
+  const lat = typeof latOrFix === 'object' && latOrFix !== null ? latOrFix.lat : latOrFix;
+  const lon = typeof latOrFix === 'object' && latOrFix !== null ? latOrFix.lng : lng;
+  if (lat === null || lat === undefined || lat === '' || lon === null || lon === undefined || lon === '') return false;
+  const a = Number(lat);
+  const b = Number(lon);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+  if (a === 0 && b === 0) return false;
+  return Math.abs(a) <= 90 && Math.abs(b) <= 180;
+}
+
+/** Is this error a refused location permission (web code 1, or the Android plugin's message)? */
+function isPermissionError(error) {
+  if (!error) return false;
+  if (error.code === 1) return true;
+  return /denied|permission/i.test(String(error.message || error));
+}
+
 // Survey readings are scoped to the current visit and can be acquired offline.
+// Resolves with the best fix taken after the call, or { lat: 0, lng: 0, fallback: true,
+// reason: 'denied' | 'unavailable' } when there is none (callers must not save that).
 export function captureSurveyLocation() {
   return new Promise((resolve) => {
     const native = Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('Geolocation');
     const geolocation = navigator.geolocation;
-    const unavailable = { lat: 0, lng: 0, fallback: true };
+    let reason = 'unavailable';
+    const unavailable = () => ({ lat: 0, lng: 0, fallback: true, reason });
     if (!native && !geolocation) {
-      resolve(unavailable);
+      resolve(unavailable());
       return;
     }
 
@@ -217,7 +242,7 @@ export function captureSurveyLocation() {
         if (native) Geolocation.clearWatch({ id: watchId }).catch(console.error);
         else geolocation.clearWatch(watchId);
       }
-      resolve(best || unavailable);
+      resolve(best || unavailable());
     };
 
     const deadline = setTimeout(finish, captureWindowMs);
@@ -236,18 +261,29 @@ export function captureSurveyLocation() {
       if (best.accuracy <= targetAccuracyMeters) finish();
     };
     if (native) {
-      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (position, error) => {
+      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: captureWindowMs }, (position, error) => {
         if (position) receive(position);
-        else if (error) finish();
+        // A timeout or a missing fix can still recover within the capture window (a cold GPS
+        // often needs more than 10 s); only a refused permission ends the capture early.
+        else if (isPermissionError(error)) {
+          reason = 'denied';
+          finish();
+        }
       }).then(id => {
         watchId = id;
         if (finished) Geolocation.clearWatch({ id }).catch(console.error);
-      }).catch(finish);
+      }).catch((error) => {
+        if (isPermissionError(error)) reason = 'denied';
+        finish();
+      });
       return;
     }
     watchId = geolocation.watchPosition(receive, (error) => {
       // Unavailable readings can recover during the capture window.
-      if (error.code === 1) finish();
+      if (error.code === 1) {
+        reason = 'denied';
+        finish();
+      }
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: captureWindowMs });
   });
 }

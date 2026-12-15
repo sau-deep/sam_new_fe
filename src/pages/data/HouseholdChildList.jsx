@@ -20,6 +20,19 @@ const { Title, Text } = Typography;
 const fmtDateTime = (v) => (v ? dayjs(v).format("DD MMM YYYY HH:mm") : "—");
 const blank = (v) => (v === null || v === undefined || v === "" ? "—" : v);
 
+/** Select options keyed by location name, one per distinct name (first one wins). */
+export const toNameOptions = (list) => {
+  const seen = new Set();
+  return (list || []).reduce((out, x) => {
+    const name = x?.text;
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      out.push({ value: name, label: name });
+    }
+    return out;
+  }, []);
+};
+
 // The household_checklist source can carry the same child_id on more than one row
 // (a child surveyed again, or duplicated rows), and the backend's 25-record cluster
 // sample does not dedupe. Keep only the first record per non-empty childId so every
@@ -145,6 +158,10 @@ export default function HouseholdChildList() {
   const effectiveState = lockedState || selectedState;
 
   // Cascading options derived from the form-locations (live cache, re-derived per render).
+  // Dropdown values are names, and the same name can appear under several codes
+  // (e.g. "Bodhan (M)" once per ward block code). Options are de-duplicated by name:
+  // repeated values give antd's virtual list duplicate keys, which repaints one label
+  // down the whole list while scrolling.
   const stateOptions = getStateOptions();
   const districtOptions = effectiveState ? getDistrictOptionsByStateName(effectiveState) : [];
   const blockOptions = effectiveState && selectedDistrict
@@ -292,7 +309,7 @@ export default function HouseholdChildList() {
               placeholder="Select State"
               showSearch
               optionFilterProp="label"
-              options={stateOptions.map((s) => ({ value: s.text, label: s.text }))}
+              options={toNameOptions(stateOptions)}
             />
           </Col>
 
@@ -307,7 +324,7 @@ export default function HouseholdChildList() {
               placeholder="Select District"
               showSearch
               optionFilterProp="label"
-              options={districtOptions.map((d) => ({ value: d.text, label: d.text }))}
+              options={toNameOptions(districtOptions)}
             />
           </Col>
 
@@ -322,7 +339,7 @@ export default function HouseholdChildList() {
               placeholder="Select Block"
               showSearch
               optionFilterProp="label"
-              options={blockOptions.map((b) => ({ value: b.text, label: b.text }))}
+              options={toNameOptions(blockOptions)}
             />
           </Col>
 
@@ -338,7 +355,7 @@ export default function HouseholdChildList() {
               allowClear
               showSearch
               optionFilterProp="label"
-              options={villageOptions.map((v) => ({ value: v.text, label: v.text }))}
+              options={toNameOptions(villageOptions)}
             />
           </Col>
         </Row>

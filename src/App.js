@@ -8,6 +8,7 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { FormConfigProvider } from "./context/FormConfigContext";
 import { UpdateProvider } from "./context/UpdateContext";
+import FormLocationPrefetch from "./components/FormLocationPrefetch";
 import api from "./services/axiosInstance";
 import { antdTheme } from "./theme/unicef";
 import AppLayout from "./components/layout/AppLayout";
@@ -209,6 +210,7 @@ export default function App() {
           <AuthProvider>
             <UpdateProvider>
             <FormConfigProvider>
+              <FormLocationPrefetch />
               <AppRoutes />
             </FormConfigProvider>
             </UpdateProvider>
