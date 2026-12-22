@@ -7,6 +7,7 @@ import styles from "./survey.module.css";
 import * as Yup from "yup";
 import useNetworkStatus from 'utils/networkState';
 import {
+    Alert,
     Box,
     Button,
     Checkbox,
@@ -28,7 +29,7 @@ import apiService from '../../services/api';
 import Loader from "components/ui/Loader";
 import SnackBar from "components/ui/SnackBar";
 import WhatsAppContact from "components/ui/WhatsAppContact";
-import {ArrowBack, ArrowForward, Check} from "@mui/icons-material";
+import {ArrowBack, ArrowForward, Check, LocationOff, LocationOn} from "@mui/icons-material";
 // Per-form location helpers (block-level, backend-driven + offline cache).
 import { getFormLocationHelpers } from "utils/formLocations";
 import useFormLocations from "hooks/useFormLocations";
@@ -43,11 +44,11 @@ import {
   isFeedingSectionAsked, isIronPeriod, isReasonNotMeasuredAsked, isThrSamAsked, isThrUsageAsked, validateFollowupRequest,
 } from './payload/followupPayload';
 import {
-  SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors, maxCharsRule, otherDetailRule,
+  GPS_REQUIRED_MESSAGE, SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors, maxCharsRule, otherDetailRule,
   requiredTextRule, sendSurvey,
 } from './payload/common';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
+import { captureSurveyLocation, isValidSurveyFix, resolveSubmissionLocation, surveyLocationMetadata } from 'utils/locationUtils';
 
 import { useFormikContext } from "formik";
 import ErrorReportingDialog from '../../components/ui/ErrorReportingDialog';
@@ -287,15 +288,40 @@ const Followup = () => {
     const [coordinates, setCoordinates] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const [locationStatus, setLocationStatus] = useState('checking'); // 'checking', 'granted', 'denied', 'unavailable'
+    // The latest location, readable inside async handlers without waiting for a re-render.
+    const coordinatesRef = useRef(null);
+    const mountedRef = useRef(true);
+
+    /**
+     * Read the GPS once (up to 20 s; falls back to the last recorded location).
+     * "No location" never replaces a real one. Returns the location the form now
+     * holds, or null: the form cannot be saved without one (0,0 is never sent).
+     */
+    const captureLocation = async () => {
+        setLocationStatus('checking');
+        let data;
+        try {
+            data = await captureSurveyLocation();
+        } catch (error) {
+            console.error('Followup: location error:', error);
+        }
+        if (isValidSurveyFix(data)) coordinatesRef.current = data;
+        const current = coordinatesRef.current;
+        if (mountedRef.current) {
+            setCoordinates(current);
+            if (current) setLocationStatus('granted');
+            else setLocationStatus(data?.reason === 'denied' ? 'denied' : 'unavailable');
+        }
+        return current;
+    };
+
     useEffect(() => {
-        let active = true;
-        captureSurveyLocation().then((location) => {
-            if (active) {
-                setCoordinates(location);
-            }
-        });
-        return () => { active = false; };
-    }, []); // Empty dependency array - run only once on mount
+        mountedRef.current = true;
+        captureLocation();
+        return () => { mountedRef.current = false; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // run only once on mount
 
     // Prevent accidental page reload
     const { confirmNavigation } = usePreventPageReload(
@@ -478,9 +504,24 @@ const Followup = () => {
     const startedAt = useRef(performance.now());
   const preparedRef = useRef(null);
 
-    const buildRequest = (values) => buildFollowupPayload(values, {
-      // Never blocked on location: fall back to the last recorded location.
-      coordinates: resolveSubmissionLocation(coordinates),
+    // One save at a time: a second tap while the location is read or the form is sent is
+    // ignored, so a double tap cannot store the same visit twice.
+    const busyRef = useRef(false);
+    const [busy, setBusy] = useState(false);
+    const runOnce = async (action) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      try {
+        await action();
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    };
+
+    const buildRequest = (values, location) => buildFollowupPayload(values, {
+      coordinates: location,
       enrichLocationCodes: enrichFollowupLocationCodes,
       locationMetadata: surveyLocationMetadata,
     });
@@ -506,8 +547,20 @@ const Followup = () => {
 
     /** Validate every step and the final request. Returns { request, clientSubmissionId } or null. */
     const prepareSubmission = async (values) => {
+      // A real location is required: the form's own, else the last recorded one, else read the GPS again now.
+      let location = resolveSubmissionLocation(coordinatesRef.current);
+      if (!isValidSurveyFix(location)) {
+        setShowSnackBar(true);
+        setSnackBarMessage({ text: surveyText("Getting the location (GPS)... please wait."), type: "info" });
+        location = await captureLocation();
+        if (!isValidSurveyFix(location)) {
+          showFormErrors({}, surveyText(GPS_REQUIRED_MESSAGE));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return null;
+        }
+      }
       const yupErrors = await collectYupErrors([step1ValidationSchema, step2ValidationSchema, step3ValidationSchema], values);
-      const request = buildRequest(values);
+      const request = buildRequest(values, location);
       const { fields, unmatched } = mapRequestErrors(validateFollowupRequest(request), followupFieldForKey, values);
       const errors = { ...fields, ...yupErrors };
       if (Object.keys(errors).length > 0) {
@@ -634,18 +687,18 @@ const Followup = () => {
     };
 
     /** Formik submit (final step): full validation, then send or queue. */
-    const handleFinalSubmit = async (values) => {
+    const handleFinalSubmit = (values) => runOnce(async () => {
       const prepared = await prepareSubmission(values);
       if (!prepared) return;
       if (!isOnline) await queueOffline(prepared);
       else await submitOnline(prepared);
-    };
+    });
 
     /** The page's Save Offline button: same validation as Submit, never a bypass. */
-    const handleSaveOfflineClick = async (values) => {
+    const handleSaveOfflineClick = (values) => runOnce(async () => {
       const prepared = await prepareSubmission(values);
       if (prepared) await queueOffline(prepared);
-    };
+    });
 
     // Get today's date in the format YYYY-MM-DD
     const date = new Date();
@@ -830,6 +883,26 @@ const Followup = () => {
                             <Typography variant="h3" className={styles.heading}>{t('followup')}</Typography>
                         </Box>
                         <FormLanguageSelect />
+                        {/* Location status: the form cannot be saved without a location */}
+                        <Box mb={3}>
+                            {locationStatus === 'checking' && (
+                                <Alert severity="info" icon={<LocationOn />}>{surveyText("Getting the location (GPS)...")}</Alert>
+                            )}
+                            {locationStatus === 'granted' && (
+                                <Alert severity="success" icon={<LocationOn />}>
+                                    {surveyText("Location captured")}
+                                    {Number.isFinite(coordinates?.accuracy) ? ` (± ${Math.round(coordinates.accuracy)} m)` : ''}
+                                </Alert>
+                            )}
+                            {(locationStatus === 'denied' || locationStatus === 'unavailable') && (
+                                <Alert severity="error" icon={<LocationOff />} data-testid="gps-missing"
+                                       action={<Button color="inherit" size="small" onClick={captureLocation}>{surveyText("Try Again")}</Button>}>
+                                    {locationStatus === 'denied'
+                                        ? surveyText("Location permission is off. Allow location for this app, then tap Try Again. The form cannot be saved without a location.")
+                                        : surveyText("No GPS location yet. Make sure Location is on, step outside if possible, and tap Try Again. The form cannot be saved without a location.")}
+                                </Alert>
+                            )}
+                        </Box>
                         <Formik
                             initialValues={initialValues}
                             validationSchema={(values) =>
@@ -4313,7 +4386,7 @@ const Followup = () => {
                                                             variant="contained"
                                                             color="primary"
                                                             type="submit"
-                                                            disabled={loadingStatus || submitButtonDisabled}
+                                                            disabled={loadingStatus || submitButtonDisabled || busy}
                                                             endIcon={<Check/>}
                                                         >
                                                             {loadingStatus ? 
@@ -4327,7 +4400,7 @@ const Followup = () => {
                                                                 variant="outlined"
                                                                 color="warning"
                                                                 onClick={() => handleSaveOfflineClick(values)}
-                                                                disabled={loadingStatus}
+                                                                disabled={loadingStatus || busy}
                                                                 sx={{ ml: 2 }}
                                                             >{surveyText("Save Offline")} </Button>
                                                         )}

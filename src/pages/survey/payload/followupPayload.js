@@ -5,8 +5,10 @@
 // buildFollowupPayload + validateFollowupRequest; Retry and the post-failure
 // Save Offline reuse the built request instead of re-encoding it.
 import { OTHER_PREFIX, detailLimit, encodeOther, isBlank, lengthError, textLength } from 'utils/textLimits';
+import { isValidSurveyFix } from 'utils/locationUtils';
 import {
-  LONG_NOTE_MAX, ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate, isOnlySpaces, trimText,
+  GPS_REQUIRED_MESSAGE, LONG_NOTE_MAX, ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate,
+  isOnlySpaces, trimText,
 } from './common';
 import { FOLLOWUP_COLUMNS, checkColumns } from './columnLimits';
 
@@ -354,9 +356,11 @@ export function buildFollowupPayload(values, { coordinates = null, enrichLocatio
   };
   UI_ONLY_KEYS.forEach(k => { delete request[k]; });
 
-  request.latitude = coordinates?.lat || 0;
-  request.longitude = coordinates?.lng || 0;
-  Object.assign(request, locationMetadata(coordinates));
+  // No location is null, never 0,0 (a real place in the sea).
+  const fix = isValidSurveyFix(coordinates) ? coordinates : null;
+  request.latitude = fix ? fix.lat : null;
+  request.longitude = fix ? fix.lng : null;
+  Object.assign(request, locationMetadata(fix));
   return request;
 }
 
@@ -383,6 +387,7 @@ export function validateFollowupRequest(req) {
   if (!req) return { request: 'Nothing to submit' };
 
   if (!isIsoDate(req.visitDate)) errors.visitDate = 'Select the date of visit';
+  if (!isValidSurveyFix(req.latitude, req.longitude)) errors.latitude = GPS_REQUIRED_MESSAGE;
 
   if (isBlank(req.nameOfRespondent)) errors.nameOfRespondent = REQUIRED_MESSAGE;
   else {

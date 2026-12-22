@@ -1,7 +1,12 @@
 import {
-  FD3_FOOD_ITEMS, FOLLOWUP_DETAIL_LIMITS, buildFollowupPayload, followupFieldForKey, followupMissingAnswers,
+  FD3_FOOD_ITEMS, FOLLOWUP_DETAIL_LIMITS, buildFollowupPayload as buildRequest, followupFieldForKey, followupMissingAnswers,
   hasHomeVisits, isThrUsageAsked, validateFollowupRequest,
 } from './followupPayload';
+import { GPS_REQUIRED_MESSAGE } from './common';
+
+/** The request of a form that has a real location, unless the test gives its own coordinates. */
+const GOOD_FIX = { lat: 20.1, lng: 85.8 };
+const buildFollowupPayload = (v, options) => buildRequest(v, { coordinates: GOOD_FIX, ...options });
 
 const values = (over = {}) => ({
   responseMode: 'online',
@@ -143,9 +148,15 @@ describe('names, notes, date (F06 / F09 / C4)', () => {
     expect(buildFollowupPayload(values({ childAgeMonths: 5, yesterdayFoodItemsConsumed: { Rice: 2 } })).yesterdayFoodItemsConsumed).toBe('');
   });
 
-  it('adds coordinates (0 when not captured)', () => {
-    expect(buildFollowupPayload(values())).toMatchObject({ latitude: 0, longitude: 0 });
-    expect(buildFollowupPayload(values(), { coordinates: { lat: 20.1, lng: 85.8 } })).toMatchObject({ latitude: 20.1, longitude: 85.8 });
+  it('adds coordinates, and null (never 0,0) when there is no location', () => {
+    expect(buildRequest(values(), { coordinates: { lat: 20.1, lng: 85.8 } })).toMatchObject({ latitude: 20.1, longitude: 85.8 });
+    [undefined, null, { lat: 0, lng: 0, fallback: true }].forEach((coordinates) => {
+      const req = buildRequest(values(), { coordinates });
+      expect(req).toMatchObject({ latitude: null, longitude: null });
+      expect(validateFollowupRequest(req)).toEqual({ latitude: GPS_REQUIRED_MESSAGE });
+    });
+    expect(validateFollowupRequest({ ...buildFollowupPayload(values()), latitude: 0, longitude: 0 }))
+      .toEqual({ latitude: GPS_REQUIRED_MESSAGE });
   });
 });
 

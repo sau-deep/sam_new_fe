@@ -60,7 +60,10 @@ it('renders the Concurrent form with the Child ID preview', async () => {
 });
 
 it('renders the Follow-Up form', async () => {
-  expect(await mountPage(Followup)).toContain('name="nameOfRespondent"');
+  const html = await mountPage(Followup);
+  expect(html).toContain('name="nameOfRespondent"');
+  // No GPS in this environment: the surveyor is told before filling the form.
+  expect(html).toContain('data-testid="gps-missing"');
 });
 
 it('renders the Household form', async () => {

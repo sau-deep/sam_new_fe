@@ -14,7 +14,8 @@ import {
 } from './biannualRules';
 import { biannualValidationErrors } from './biannualValidation';
 import {
-  ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate, isOnlySpaces, otherDetailRule, trimText,
+  GPS_REQUIRED_MESSAGE, ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate, isOnlySpaces,
+  otherDetailRule, trimText,
 } from './common';
 
 export const BIANNUAL_URL = '/form/biannual';
@@ -204,8 +205,7 @@ export function caMeasurementError(field, value) {
   return null;
 }
 
-export const GPS_REQUIRED_MESSAGE = 'Location (GPS) was not captured. Turn on Location on the phone, '
-  + 'go outside if needed, and tap "Try Again" before saving.';
+export { GPS_REQUIRED_MESSAGE };
 
 /**
  * Final checks on the request exactly as it will be sent (online or queued).
