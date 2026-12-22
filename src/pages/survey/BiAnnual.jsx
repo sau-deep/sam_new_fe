@@ -41,7 +41,8 @@ import { saveOfflineForm, stableDraftKey, newClientId } from 'utils/indexDB'
 import useNetworkStatus from 'utils/networkState';
 import {
   BIANNUAL_LIMITS, BIANNUAL_URL, CA_DEPENDENT_FIELDS, biannualChildId, biannualFieldForKey,
-  biannualOtherDetailRule, buildBiannualPayload, caChildAgeDays, caChildAgeMonths, isAnth5Asked, validateBiannualRequest, withoutSkippedCaAnswers,
+  biannualOtherDetailRule, buildBiannualPayload, caChildAgeDays, caChildAgeMonths, GPS_REQUIRED_MESSAGE, isAnth5Asked, validateBiannualRequest,
+  withoutSkippedCaAnswers,
 } from './payload/biannualPayload';
 import { ageMonthsAtVisit, biannualNutritionState, isBiannualFieldApplicable, normalizeBiannualAnswers } from './payload/biannualRules';
 import { step0ValidationSchema, step1ValidationSchema } from './payload/biannualSchemas';
@@ -52,7 +53,7 @@ import {
 } from './payload/common';
 import useFormAutoSave, { hasUserChanges } from 'hooks/useFormAutoSave';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
+import { captureSurveyLocation, isValidSurveyFix, resolveSubmissionLocation, surveyLocationMetadata } from 'utils/locationUtils';
 import { sendSilentWhatsAppReport, createErrorMessage } from '../../utils/whatsappUtils';
 import { getConsentStatus } from '../../utils/consentManager';
 import { incrementDailyCount, isSurveyorUser, syncAfterSubmission } from '../../utils/dailySurveyCount';
@@ -151,12 +152,12 @@ const BiAnnual = () => {
   const [snackBarMessage, setSnackBarMessage] = useState({ text: "", type: "" });
   const [coordinates, setCoordinates] = useState(null);
   const [hasValidCoordinates, setHasValidCoordinates] = useState(false);
-  const [locationStatus, setLocationStatus] = useState('checking'); // 'checking', 'granted', 'denied', 'error', 'unavailable'
-  const [locationError, setLocationError] = useState('');
+  const [locationStatus, setLocationStatus] = useState('checking'); // 'checking', 'granted', 'denied', 'unavailable'
   const isOnline = useNetworkStatus();
   // Load this form's active locations (online -> backend + cache, offline -> cache)
   // and re-render dropdowns once ready.
-  useFormLocations("BI_ANNUAL");
+  const { loading: locationsLoading, getStateOptions: getCaStateOptions } = useFormLocations("BI_ANNUAL");
+  const locationListMissing = !locationsLoading && getCaStateOptions().length === 0;
   const navigate = useNavigate();
   const location = useLocation();
   const [selectedVillage, setSelectedVillage] = useState(null);
@@ -239,75 +240,48 @@ const BiAnnual = () => {
     setHasUnsavedChanges(hasData);
   }, [currentFormValues]);
 
-  // Enhanced location capture with localStorage caching
+  // The latest real fix, readable inside async handlers without waiting for a re-render.
+  const coordinatesRef = useRef(null);
   useEffect(() => {
-    const getLocation = async () => {
-      try {
-        setLocationStatus('checking');
-        setLocationError('');
-        
-        const locationData = await captureSurveyLocation();
-        
-        setCoordinates(locationData);
-        
-        setLocationStatus('granted');
-        setHasValidCoordinates(!locationData.fallback);
-        
-        if (locationData.fallback) {
-          setLocationError(surveyText("Location unavailable. Form can still be submitted with default coordinates."));
-        } else if (locationData.cached) {
-          setLocationError(surveyText("Using cached location data"));
-        } else {
-          setLocationError('');
-        }
-      } catch (error) {
-        console.error("❌ BiAnnual: Location error:", error);
-        setCoordinates({ lat: 0, lng: 0 });
-        setHasValidCoordinates(false);
-        setLocationStatus('error');
-        setLocationError(surveyText("Location error: {{part1}}. Form can still be submitted with default coordinates.", { part1: error.message }));
-      }
-    };
-
-    getLocation();
-  }, []);
-
-  // Monitor coordinates state changes
-  useEffect(() => {
-    if (coordinates && coordinates.lat && coordinates.lng) {
-      const isValid = coordinates.lat !== 0 && coordinates.lng !== 0;
-      setHasValidCoordinates(isValid);
-    }
+    coordinatesRef.current = coordinates;
+    setHasValidCoordinates(isValidSurveyFix(coordinates));
   }, [coordinates]);
 
-  // Retry location capture function
-  const retryLocationCapture = async () => {
+  /**
+   * Read the GPS once (up to 20 s). A real fix replaces the current one; "no fix" never
+   * replaces a real fix. Returns the fix the form now holds, or null when there is none:
+   * the form cannot be saved without one (no 0,0 is ever sent).
+   */
+  const captureLocation = async () => {
+    setLocationStatus('checking');
+    let data;
     try {
-      setLocationStatus('checking');
-      setLocationError('');
-      
-      const locationData = await captureSurveyLocation();
-      
-      setCoordinates(locationData);
-      
-      setLocationStatus('granted');
-      setHasValidCoordinates(!locationData.fallback);
-      
-      if (locationData.fallback) {
-        setLocationError(surveyText("Location unavailable. Using default coordinates."));
-      } else if (locationData.cached) {
-        setLocationError(surveyText("Using cached location data"));
-      } else {
-        setLocationError('');
-      }
+      data = await captureSurveyLocation();
     } catch (error) {
-      console.error("❌ BiAnnual: Retry location error:", error);
-      setCoordinates({ lat: 0, lng: 0 });
-      setHasValidCoordinates(false);
-      setLocationStatus('error');
-      setLocationError(surveyText("Failed to capture location. Using default coordinates."));
+      console.error("BiAnnual: location error:", error);
+      data = { lat: 0, lng: 0, fallback: true, reason: 'unavailable' };
     }
+    if (isValidSurveyFix(data)) {
+      coordinatesRef.current = data;
+      setCoordinates(data);
+      setLocationStatus('granted');
+      return data;
+    }
+    const current = coordinatesRef.current;
+    if (isValidSurveyFix(current)) {
+      setLocationStatus('granted');
+      return current;
+    }
+    setLocationStatus(data?.reason === 'denied' ? 'denied' : 'unavailable');
+    return null;
   };
+
+  useEffect(() => {
+    captureLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const retryLocationCapture = () => captureLocation();
 
   const handleGoBack = () => {
     confirmNavigation(() => {
@@ -541,12 +515,32 @@ const BiAnnual = () => {
   const startedAt = useRef(performance.now());
   const preparedRef = useRef(null);
 
-  const buildRequest = (values) => buildBiannualPayload(values, {
-    // Never blocked on location: fall back to the last recorded location.
-    coordinates: resolveSubmissionLocation(coordinates),
+  const buildRequest = (values, fix = coordinatesRef.current) => buildBiannualPayload(values, {
+    // The form's own fix, else the last recorded location.
+    coordinates: resolveSubmissionLocation(fix),
     enrichLocationCodes: enrichBiannualLocationCodes,
     locationMetadata: surveyLocationMetadata,
   });
+
+  // One save at a time: a second tap while a save is being prepared, sent or queued is
+  // ignored, so a double tap cannot store the same interview twice.
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const runOnce = async (action) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    let keepLocked = false;
+    try {
+      keepLocked = (await action()) === true;
+    } finally {
+      // After a successful save the page leaves; stay locked until then.
+      if (!keepLocked) {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    }
+  };
 
   /** Show field errors beside their inputs and keep every answer on screen. */
   const showFormErrors = (fieldErrors, message) => {
@@ -571,11 +565,23 @@ const BiAnnual = () => {
    * { request, clientSubmissionId } or null (errors are shown).
    */
   const prepareSubmission = async (values) => {
+    // A real GPS fix is required: read it again now if the form has none (no 0,0 is saved).
+    let fix = coordinatesRef.current;
+    if (!isValidSurveyFix(fix)) {
+      setShowSnackBar(true);
+      setSnackBarMessage({ text: surveyText("Getting the location (GPS)... please wait."), type: "info" });
+      fix = await captureLocation();
+      if (!isValidSurveyFix(fix)) {
+        showFormErrors({}, surveyText(GPS_REQUIRED_MESSAGE));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return null;
+      }
+    }
     const yupErrors = await collectYupErrors(
       [step0ValidationSchema, values.careGiverInterview === 'Yes' ? step1ValidationSchema : null],
       values,
     );
-    const request = buildRequest(values);
+    const request = buildRequest(values, fix);
     const { fields, unmatched } = mapRequestErrors(validateBiannualRequest(request), biannualFieldForKey, values);
     const errors = { ...fields, ...yupErrors };
     if (Object.keys(errors).length > 0) {
@@ -667,9 +673,7 @@ const BiAnnual = () => {
       preparedRef.current = null;
       setShowSnackBar(true);
       setSnackBarMessage({
-        text: hasValidCoordinates
-          ? "Form submitted successfully with location data!"
-          : "Form submitted successfully with default coordinates!",
+        text: "Form submitted successfully with location data!",
         type: "success",
       });
       await autoSave.clearDraft(); // submitted — don't offer it for restore next time
@@ -679,7 +683,7 @@ const BiAnnual = () => {
       setTimeout(() => {
         navigate(SURVEY_LIST_ROUTE, { replace: true });
       }, 1000);
-      return;
+      return true;
     }
 
     setSubmitButtonDisabled(false);
@@ -709,18 +713,17 @@ const BiAnnual = () => {
   };
 
   /** Formik submit on the final step: validate everything, then send or queue. */
-  const handleFinalSubmit = async (values) => {
+  const handleFinalSubmit = (values) => runOnce(async () => {
     const prepared = await prepareSubmission(values);
-    if (!prepared) return;
-    if (!isOnline) await queueOffline(prepared);
-    else await submitOnline(prepared);
-  };
+    if (!prepared) return false;
+    return !isOnline ? queueOffline(prepared) : submitOnline(prepared);
+  });
 
   /** The page's Save Offline button: same validation as Submit, never a bypass. */
-  const handleSaveOfflineClick = async (values) => {
+  const handleSaveOfflineClick = (values) => runOnce(async () => {
     const prepared = await prepareSubmission(values);
-    if (prepared) await queueOffline(prepared);
-  };
+    return prepared ? queueOffline(prepared) : false;
+  });
 
   // Get today's date in the format YYYY-MM-DD
   const date = new Date();
@@ -742,12 +745,13 @@ const BiAnnual = () => {
       setFormHasUserChanges(hasUserChanges(values, initialValues));
     }, [values, initialValues]);
 
-    // Inject coordinates once they are available
+    // Keep the form's latitude/longitude on the current real fix (never "0").
     useEffect(() => {
-      if (coordinates && (!values.latitude || !values.longitude)) {
-        setFieldValue("latitude", coordinates.lat?.toString() || "0");
-        setFieldValue("longitude", coordinates.lng?.toString() || "0");
-      }
+      if (!isValidSurveyFix(coordinates)) return;
+      const lat = String(coordinates.lat);
+      const lng = String(coordinates.lng);
+      if (values.latitude !== lat) setFieldValue("latitude", lat);
+      if (values.longitude !== lng) setFieldValue("longitude", lng);
     }, [coordinates, values.latitude, values.longitude, setFieldValue]);
 
     // Restore draft if requested
@@ -764,7 +768,18 @@ const BiAnnual = () => {
             ? getVillageOptionsByBlockName(restored.state, restored.district, restored.block)?.find((x) => x.text === restored.village) || null
             : null
         );
-        if (draftToRestore.coordinates) setCoordinates(draftToRestore.coordinates);
+        // The draft's fix is used only when it is real and this visit has none yet;
+        // a "no fix" (0,0) draft never replaces the location read now.
+        const draftFix = draftToRestore.coordinates;
+        if (isValidSurveyFix(draftFix) && !isValidSurveyFix(coordinatesRef.current)) {
+          coordinatesRef.current = draftFix;
+          setCoordinates(draftFix);
+          setLocationStatus('granted');
+        }
+        if (!isValidSurveyFix(restored.latitude, restored.longitude)) {
+          setFieldValue("latitude", '');
+          setFieldValue("longitude", '');
+        }
         setDraftToRestore(null);
       }
     }, [draftToRestore, setFieldValue]);
@@ -779,23 +794,23 @@ const BiAnnual = () => {
   };
 
   // Retry re-sends the request that was built (same submission id), not the form values.
-  const handleRetry = async () => {
+  const handleRetry = () => runOnce(async () => {
     setShowErrorDialog(false);
     const prepared = preparedRef.current;
-    if (!prepared) return;
+    if (!prepared) return false;
     setIsRetrying(true);
     try {
-      await submitOnline(prepared);
+      return await submitOnline(prepared);
     } finally {
       setIsRetrying(false);
     }
-  };
+  });
 
   // The dialog's Save Offline queues the request that just failed to send.
-  const handleErrorSaveOffline = () => {
+  const handleErrorSaveOffline = () => runOnce(async () => {
     const prepared = preparedRef.current;
-    if (prepared) queueOffline(prepared);
-  };
+    return prepared ? queueOffline(prepared) : false;
+  });
 
   return (
     <>
@@ -856,23 +871,34 @@ const BiAnnual = () => {
             <Box mb={3}>
               {locationStatus === 'checking' && (
                 <Alert severity="info" sx={{ display: 'flex', alignItems: 'center' }}>
-                  <LocationOn sx={{ mr: 1 }} />{surveyText("Checking location access... (Form can be submitted regardless)")} </Alert>
+                  <LocationOn sx={{ mr: 1 }} />{surveyText("Getting the location (GPS)...")} </Alert>
               )}
-              
-              {locationStatus === 'denied' && (
-                <Alert severity="warning" sx={{ display: 'flex', alignItems: 'center' }}>
-                  <LocationOff sx={{ mr: 1 }} />{surveyText("Location access denied. Form will be submitted with")} {coordinates?.cached ? surveyText('cached') : surveyText('default')} {surveyText("coordinates.")} <Button size="small" onClick={retryLocationCapture} sx={{ ml: 2 }}>{surveyText("Try Again")} </Button>
+
+              {locationStatus === 'granted' && hasValidCoordinates && (
+                <Alert severity="success" sx={{ display: 'flex', alignItems: 'center' }}>
+                  <LocationOn sx={{ mr: 1 }} />{surveyText("Location captured")}
+                  {Number.isFinite(coordinates?.accuracy) ? ` (± ${Math.round(coordinates.accuracy)} m)` : ''}
                 </Alert>
               )}
-              
-              {locationStatus === 'error' && !locationError.includes('cached') && (
-                <Alert severity="warning" sx={{ display: 'flex', alignItems: 'center' }}>
+
+              {(locationStatus === 'denied' || locationStatus === 'unavailable') && (
+                <Alert severity="error" data-testid="gps-missing" sx={{ display: 'flex', alignItems: 'center' }}>
                   <LocationOff sx={{ mr: 1 }} />
-                  {surveyText(locationError)}
+                  {locationStatus === 'denied'
+                    ? surveyText("Location permission is off. Allow location for this app, then tap Try Again. The form cannot be saved without a location.")
+                    : surveyText("No GPS location yet. Make sure Location is on, step outside if possible, and tap Try Again. The form cannot be saved without a location.")}
                   <Button size="small" onClick={retryLocationCapture} sx={{ ml: 2 }}>{surveyText("Try Again")} </Button>
                 </Alert>
               )}
-              
+
+              {locationListMissing && (
+                <Alert severity="warning" data-testid="location-list-missing">
+                  {surveyText(isOnline
+                    ? "The village list could not be loaded. Check the internet connection and reopen this form."
+                    : "The village list has not been downloaded on this phone yet. Connect to the internet once and open this form; after that it works offline.")}
+                </Alert>
+              )}
+
 
             </Box>
 
@@ -1384,7 +1410,7 @@ const BiAnnual = () => {
                                   color="primary"
                                   type="submit"
                                   endIcon={<Check />}
-                                  disabled={loadingStatus || submitButtonDisabled}
+                                  disabled={loadingStatus || submitButtonDisabled || busy}
                                 >
                                   {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
@@ -1393,7 +1419,7 @@ const BiAnnual = () => {
                                     variant="outlined"
                                     color="warning"
                                     onClick={() => handleSaveOfflineClick(values)}
-                                    disabled={loadingStatus}
+                                    disabled={loadingStatus || busy}
                                     sx={{ ml: 2 }}
                                   >
                                     {t('saveOffline')}
@@ -1407,7 +1433,7 @@ const BiAnnual = () => {
                                   color="primary"
                                   type="submit"
                                   endIcon={<Check />}
-                                  disabled={loadingStatus || submitButtonDisabled}
+                                  disabled={loadingStatus || submitButtonDisabled || busy}
                                 >
                                   {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
@@ -1416,7 +1442,7 @@ const BiAnnual = () => {
                                     variant="outlined"
                                     color="warning"
                                     onClick={() => handleSaveOfflineClick(values)}
-                                    disabled={loadingStatus}
+                                    disabled={loadingStatus || busy}
                                     sx={{ ml: 2 }}
                                   >
                                     {t('saveOffline')}
@@ -1431,7 +1457,7 @@ const BiAnnual = () => {
                                 fullWidth={false}
                                 type="submit"
                                 startIcon={<ArrowForward />}
-                                disabled={loadingStatus || submitButtonDisabled}
+                                disabled={loadingStatus || submitButtonDisabled || busy}
                               >
                                 {t('next')}
                               </Button>
@@ -4049,6 +4075,12 @@ const BiAnnual = () => {
                                       <Typography variant="caption" sx={{ color: '#c62828', display: 'block', mt: 0.25 }}>{surveyText("Data is incorrect. Please enter the correct weight and height values.")} </Typography>
                                     </Box>
                                   )}
+                                  {/* Not measured (999) and no oedema: ANTH4 cannot be derived and stays blank */}
+                                  {skip && !oedemaYes && (
+                                    <Box sx={{ mb: 1.5, p: 1.5, backgroundColor: '#eef4fb', borderRadius: 1, border: '1px solid #90caf9' }}>
+                                      <Typography variant="body2" sx={{ color: '#1565c0', fontWeight: 600 }}>{surveyText("Not calculated: weight or height was not measured (999)")} </Typography>
+                                    </Box>
+                                  )}
                                   {/* Bilateral oedema badge — ANTH3=Yes forces SAM */}
                                   {oedemaYes && (
                                     <Box sx={{
@@ -4205,7 +4237,7 @@ const BiAnnual = () => {
                                   color="primary"
                                   type="submit"
                                   endIcon={<Check />}
-                                  disabled={loadingStatus || submitButtonDisabled}
+                                  disabled={loadingStatus || submitButtonDisabled || busy}
                                 >
                                   {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
@@ -4214,7 +4246,7 @@ const BiAnnual = () => {
                                     variant="outlined"
                                     color="warning"
                                     onClick={() => handleSaveOfflineClick(values)}
-                                    disabled={loadingStatus}
+                                    disabled={loadingStatus || busy}
                                     sx={{ ml: 2 }}
                                   >
                                     {t('saveOffline')}
@@ -4228,7 +4260,7 @@ const BiAnnual = () => {
                                   color="primary"
                                   type="submit"
                                   endIcon={<Check />}
-                                  disabled={loadingStatus || submitButtonDisabled}
+                                  disabled={loadingStatus || submitButtonDisabled || busy}
                                 >
                                   {loadingStatus ? surveyText('Submitting...') : (isOnline ? t('submit') : t('save'))}
                                 </Button>
@@ -4237,7 +4269,7 @@ const BiAnnual = () => {
                                     variant="outlined"
                                     color="warning"
                                     onClick={() => handleSaveOfflineClick(values)}
-                                    disabled={loadingStatus}
+                                    disabled={loadingStatus || busy}
                                     sx={{ ml: 2 }}
                                   >
                                     {t('saveOffline')}
@@ -4252,7 +4284,7 @@ const BiAnnual = () => {
                                 fullWidth={false}
                                 type="submit"
                                 startIcon={<ArrowForward />}
-                                disabled={loadingStatus || submitButtonDisabled}
+                                disabled={loadingStatus || submitButtonDisabled || busy}
                               >
                                 {t('next')}
                               </Button>

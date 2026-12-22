@@ -992,5 +992,16 @@
   "Next month": "अगले महीने",
   "Next year": "अगले साल",
   "Previous month": "पिछला महीना",
-  "Previous year": "पिछले वर्ष"
+  "Previous year": "पिछले वर्ष",
+  "Location (GPS) was not captured. Turn on Location on the phone, go outside if needed, and tap \"Try Again\" before saving.": "लोकेशन (GPS) नहीं मिली। फ़ोन में लोकेशन चालू करें, ज़रूरत हो तो बाहर जाएँ, और सेव करने से पहले \"Try Again\" दबाएँ।",
+  "Getting the location (GPS)...": "लोकेशन (GPS) ली जा रही है...",
+  "Getting the location (GPS)... please wait.": "लोकेशन (GPS) ली जा रही है... कृपया प्रतीक्षा करें।",
+  "Location permission is off. Allow location for this app, then tap Try Again. The form cannot be saved without a location.": "लोकेशन की अनुमति बंद है। इस ऐप को लोकेशन की अनुमति दें, फिर Try Again दबाएँ। लोकेशन के बिना फ़ॉर्म सेव नहीं होगा।",
+  "No GPS location yet. Make sure Location is on, step outside if possible, and tap Try Again. The form cannot be saved without a location.": "अभी GPS लोकेशन नहीं मिली। लोकेशन चालू रखें, हो सके तो बाहर जाएँ, और Try Again दबाएँ। लोकेशन के बिना फ़ॉर्म सेव नहीं होगा।",
+  "The village list could not be loaded. Check the internet connection and reopen this form.": "गाँव की सूची लोड नहीं हो सकी। इंटरनेट कनेक्शन जाँचें और यह फ़ॉर्म दोबारा खोलें।",
+  "The village list has not been downloaded on this phone yet. Connect to the internet once and open this form; after that it works offline.": "इस फ़ोन पर गाँव की सूची अभी डाउनलोड नहीं हुई है। एक बार इंटरनेट से जुड़कर यह फ़ॉर्म खोलें; उसके बाद यह ऑफ़लाइन भी चलेगा।",
+  "Weight must be between 1 and 35 kg (999 if not measured)": "वज़न 1 से 35 किलो के बीच होना चाहिए (नहीं मापा तो 999)",
+  "Height/length must be between 40 and 130 cm (999 if not measured)": "लंबाई/ऊँचाई 40 से 130 सेमी के बीच होनी चाहिए (नहीं मापी तो 999)",
+  "Location captured": "लोकेशन मिल गई",
+  "Not calculated: weight or height was not measured (999)": "गणना नहीं हुई: वज़न या लंबाई/ऊँचाई नहीं मापी गई (999)"
 }

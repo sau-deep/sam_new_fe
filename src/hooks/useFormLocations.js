@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { loadFormLocations, getFormLocationHelpers } from "../utils/formLocations";
+import { loadFormLocations, getFormLocationHelpers, hasFormLocations } from "../utils/formLocations";
 
 /**
  * Loads a form's active locations (online -> backend + cache, offline -> cache)
@@ -32,6 +32,15 @@ export default function useFormLocations(formKey) {
       active = false;
     };
   }, [formKey]);
+
+  // Opened offline with no saved list: load it as soon as the phone is back online.
+  useEffect(() => {
+    const onOnline = () => {
+      if (!hasFormLocations(formKey)) reload();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [formKey, reload]);
 
   return { loading, version, reload, ...getFormLocationHelpers(formKey) };
 }

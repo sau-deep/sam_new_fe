@@ -5,10 +5,13 @@
 // buildFollowupPayload + validateFollowupRequest; Retry and the post-failure
 // Save Offline reuse the built request instead of re-encoding it.
 import { OTHER_PREFIX, detailLimit, encodeOther, isBlank, lengthError, textLength } from 'utils/textLimits';
+import { isValidSurveyFix } from 'utils/locationUtils';
 import {
-  LONG_NOTE_MAX, ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate, isOnlySpaces, trimText,
+  GPS_REQUIRED_MESSAGE, LONG_NOTE_MAX, ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate,
+  isOnlySpaces, trimText,
 } from './common';
 import { FOLLOWUP_COLUMNS, checkColumns } from './columnLimits';
+import { ageMonthsAtVisit } from './biannualRules';
 
 export const FOLLOWUP_URL = '/form/followup';
 
@@ -33,8 +36,19 @@ export const FOLLOWUP_DETAIL_LIMITS = Object.freeze({
 /** FD3 "other food" text is saved inside the FD3 string under this key; the follow-up Excel export reads it. */
 export const FD3_OTHER_FOOD_KEY = 'Specify any other food item given';
 
+/** CQ5: completed months on the visit date (same rule as the CA form); '' until both dates are usable. */
+export const followupAgeMonths = v => ageMonthsAtVisit(v?.childDob, v?.visitDate) ?? '';
+
+export const DOB_AFTER_VISIT_MESSAGE = 'Enter a valid date of birth on or before the date of visit';
+
+/** True when both dates are filled in but the child would be born after the visit. */
+export const isDobAfterVisit = v => !isBlank(v?.childDob) && !isBlank(v?.visitDate) && followupAgeMonths(v) === '';
+
 /** FD1 (and FD2–FD4, which depend on it) is asked only when CQ5 age in months is more than 6. */
 export const isFeedingSectionAsked = childAgeMonths => Number(childAgeMonths) > 6;
+
+/** Blank value of each multi-answer field (the form keeps these as arrays / objects). */
+const BLANK_ANSWER = Object.freeze({ awwInformationDiscussed: [], ashaInformationDiscussed: [], yesterdayFoodItemsConsumed: [] });
 
 /** Blank values for FD1–FD4, used when the child is 6 months or younger. */
 export const FEEDING_SECTION_RESET = Object.freeze({
@@ -52,11 +66,194 @@ export function withoutSkippedFeedingAnswers(v) {
   return { ...v, ...FEEDING_SECTION_RESET };
 }
 
-/** THR11 / THR13 are shown only when THR was received under the SAM programme and consumed. */
-export const isThrUsageAsked = v => !!v
-  && v.receivedThr !== 'ChildIsUnderSixMonths'
+/** THR5 (and THR6–THR14 below it) is asked once THR1 is answered Yes or No. */
+export const isThrSamAsked = v => !!v && !!v.receivedThr && v.receivedThr !== 'ChildIsUnderSixMonths';
+
+/** THR9–THR13 are shown only when THR was received under the SAM programme and consumed. */
+export const isThrUsageAsked = v => isThrSamAsked(v)
   && v.receivedThrSam === 'Yes'
   && v.thrConsumed === 'Yes';
+
+/** MN5/MN8 answers after which the count box and the "reason consumed less" question are asked. */
+export const SUPPLEMENT_PERIODS = Object.freeze(['During last one month', 'During last one week']);
+const isFedYes = v => isFeedingSectionAsked(v.childAgeMonths) && v.fedSolidOrSemisolidFood === 'Yes';
+export const isIronPeriod = v => !!v && v.consumedIronSyrup === '1' && SUPPLEMENT_PERIODS.includes(v.timesIronSyrupConsumed);
+export const isMultivitPeriod = v => !!v && v.consumedMultivitamin === '1' && SUPPLEMENT_PERIODS.includes(v.timesMultivitaminConsumed);
+
+/** MN10/MN15 answer meaning "caregiver doesn't know" — treated like 0 visits. */
+export const HOME_VISITS_UNKNOWN = 99;
+/**
+ * MN11–MN14 / MN16–MN19 are asked only after at least one known home visit (the count arrives as a string).
+ * 0 (no visit) and 99 (caregiver doesn't know) both hide them.
+ */
+export const hasHomeVisits = count => {
+  const n = Number(count);
+  return n > 0 && n !== HOME_VISITS_UNKNOWN;
+};
+
+/** ANTH9 option meaning the child was not measured; ANTH7 / ANTH8 then hold the 99 / 999 codes. */
+export const NOT_MEASURED_POSITION = 'NotMeasured';
+export const WEIGHT_NOT_MEASURED = 99;
+export const HEIGHT_NOT_MEASURED = 999;
+
+/** ANTH11 (reason not measured) is asked only when a measurement was not taken. */
+export const isReasonNotMeasuredAsked = v => !!v && (
+  v.measurementMethod === NOT_MEASURED_POSITION
+  || Number(v.currentWeight) === WEIGHT_NOT_MEASURED
+  || Number(v.currentHeightLength) === HEIGHT_NOT_MEASURED);
+
+/** ANTH3 (admission measurement date) is needed unless ANTH1 = 99 (child not enrolled in CMAM). */
+export const isAdmissionDateRequired = v => !!v && Number(v.recordedWeightAtAdmission) !== WEIGHT_NOT_MEASURED;
+
+/**
+ * When each conditional question is shown: field -> predicate on the form values or on the
+ * request (keys and single-choice values are the same in both). Answers to questions that are
+ * not shown are cleared before sending; a shown question marked * must be answered.
+ * Order matters for clearing: a parent comes before the questions that depend on it.
+ */
+export const FOLLOWUP_SHOWN_WHEN = Object.freeze({
+  receivedThrMonthsCount: v => v.receivedThr === 'Yes',
+  infoRecordsVerification: v => v.receivedThr === 'Yes',
+  reasonNotReceivedThr: v => v.receivedThr === 'No',
+  receivedThrSam: isThrSamAsked,
+  quantityThrReceived: v => isThrSamAsked(v) && v.receivedThrSam === 'Yes',
+  thrConsumed: v => isThrSamAsked(v) && v.receivedThrSam === 'Yes',
+  reasonNotConsumed: v => isThrSamAsked(v) && v.receivedThrSam === 'Yes' && v.thrConsumed === 'No',
+  whoConsumedThr: isThrUsageAsked,
+  daysThrConsumed1Month: isThrUsageAsked,
+  quantityThrEveryDay: isThrUsageAsked,
+  thrMostLiked: isThrUsageAsked,
+  storeThrPacket: isThrUsageAsked,
+  receivedOtherThr: v => isThrSamAsked(v) && v.receivedThrSam === 'No',
+  receivedOtherFoodAwc: v => isThrUsageAsked(v) && Number(v.childAgeMonths) > 36,
+  fedSolidOrSemisolidFood: v => isFeedingSectionAsked(v.childAgeMonths),
+  timesFedSolidOrSemisolidFood: isFedYes,
+  yesterdayFoodItemsConsumed: isFedYes,
+  howToEnrichHomemadeFood: isFedYes,
+  takenToHealthFacility: v => v.referredToHealthFacility === '1',
+  reasonNotTakenToHealthFacility: v => v.referredToHealthFacility === '1' && v.takenToHealthFacility === '2',
+  admittedToHealthFacility: v => v.referredToHealthFacility === '1' && v.takenToHealthFacility === '1',
+  timesIronSyrupConsumed: v => v.consumedIronSyrup === '1',
+  timesIronSyrupConsumedTimes: isIronPeriod,
+  reasonLessIronSyrupConsumed: isIronPeriod,
+  timesMultivitaminConsumed: v => v.consumedMultivitamin === '1',
+  timesMultiVitConsumedTimes: isMultivitPeriod,
+  reasonLessMultivitaminConsumed: isMultivitPeriod,
+  reasonLessMultivitaminConsumedSpecify: v => isMultivitPeriod(v) && v.reasonLessMultivitaminConsumed === 'Other',
+  familyPresentDuringAwwVisit: v => hasHomeVisits(v.awwHomeVisitsCount),
+  familyMembersPresentDuringAwwVisit: v => hasHomeVisits(v.awwHomeVisitsCount) && v.familyPresentDuringAwwVisit === 'yes',
+  awwInformationDiscussed: v => hasHomeVisits(v.awwHomeVisitsCount),
+  awwCounselingToolsUsed: v => hasHomeVisits(v.awwHomeVisitsCount),
+  familyPresentDuringAshaVisit: v => hasHomeVisits(v.ashaHomeVisitsCount),
+  familyMembersPresentDuringAshaVisit: v => hasHomeVisits(v.ashaHomeVisitsCount) && v.familyPresentDuringAshaVisit === '1',
+  ashaInformationDiscussed: v => hasHomeVisits(v.ashaHomeVisitsCount),
+  ashaCounselingToolsUsed: v => hasHomeVisits(v.ashaHomeVisitsCount),
+  reasonNotMeasured: isReasonNotMeasuredAsked,
+});
+
+/** Shown questions that may stay blank: the count boxes next to MN5 / MN8 carry no *. */
+const OPTIONAL_WHEN_SHOWN = new Set(['timesIronSyrupConsumedTimes', 'timesMultiVitConsumedTimes']);
+
+/** Required whenever shown, plus ANTH3 (always shown) with its own rule. */
+export const FOLLOWUP_REQUIRED_WHEN = Object.freeze({
+  ...Object.fromEntries(Object.entries(FOLLOWUP_SHOWN_WHEN).filter(([field]) => !OPTIONAL_WHEN_SHOWN.has(field))),
+  admissionMeasurementDate: isAdmissionDateRequired,
+});
+
+/** FD3 food items in form order; each needs a count (0 / 1 / 2 / 3 / More than 3). */
+export const FD3_FOOD_ITEMS = Object.freeze([
+  { id: 'foodYesterdayBreastmilk', label: "Breastmilk" },
+  { id: 'foodYesterdayPlainWater', label: "Plain water" },
+  { id: 'foodYesterdayMilkAnimals', label: "Milk from animals (fresh, tinned or powdered milk)" },
+  { id: 'foodYesterdayYogurtDrink', label: "Yogurt drink" },
+  { id: 'foodYesterdayTeaCoffee', label: "Any beverages – tea, coffee, etc." },
+  { id: 'foodYesterdaySweetBeverages', label: "Any other sweetened beverages – soft drinks, commercial juices, etc." },
+  { id: 'foodYesterdayClearBroth', label: "Clear broth or clear soup" },
+  { id: 'foodYesterdayPorridgeGruel', label: "Any porridge or gruel (kheer, dal-rice, soft khichadi)" },
+  { id: 'foodYesterdayFortifiedBabyFood', label: "Any commercially fortified baby food" },
+  { id: 'foodYesterdayGrains', label: "Any bread, roti, chapati, rice, noodles, idli, upma, halwa or any other foods made from grains" },
+  { id: 'foodYesterdayYellowVeg', label: "Any pumpkin, carrots, or sweet potatoes that are yellow or orange inside" },
+  { id: 'foodYesterdayWhiteRoots', label: "Any white potatoes, or any other foods made from roots" },
+  { id: 'foodYesterdayGreenLeafyVeg', label: "Any dark green leafy vegetables" },
+  { id: 'foodYesterdayRipeFruits', label: "Any ripe mangoes, papayas, muskmelon, watermelon, or jackfruit" },
+  { id: 'foodYesterdayUnripeFruits', label: "Any unripe mangoes, papayas, muskmelon, watermelon, or jackfruit" },
+  { id: 'foodYesterdayOtherFruits', label: "Any other fruits" },
+  { id: 'foodYesterdayOtherVeg', label: "Any other vegetables" },
+  { id: 'foodYesterdayDryFruits', label: "Any dry fruits (raisins, sultanas, dried dates)" },
+  { id: 'foodYesterdayOrganMeats', label: "Any liver or other organ meats (kidney, brain)" },
+  { id: 'foodYesterdayMeat', label: "Any chicken, animal, or other bird meat" },
+  { id: 'foodYesterdayEggs', label: "Any eggs" },
+  { id: 'foodYesterdayFish', label: "Any fresh or dried fish, shellfish, oysters, crabs" },
+  { id: 'foodYesterdayMushrooms', label: "Any mushrooms" },
+  { id: 'foodYesterdayBeansPeasLentils', label: "Any foods made from beans, peas, or lentils" },
+  { id: 'foodYesterdaySeeds', label: "Any seeds" },
+  { id: 'foodYesterdayNuts', label: "Any nuts" },
+  { id: 'foodYesterdayMilkProducts', label: "Any cheese, curd or other milk products" },
+  { id: 'foodYesterdayOilsFats', label: "Any oil, hydrogenated fat, ghee or butter or food made with these" },
+  { id: 'foodYesterdaySugaryFoods', label: "Any sugary foods – chocolates, sweets, candies, cakes, pastries, biscuits" },
+  { id: 'foodYesterdayFriedSnacks', label: "Any chips, crisps, puffs, instant noodles, samosa, pakora, french fries, fried dough" },
+  { id: 'foodYesterdayOtherFood', label: "Any other liquid, solid or semi-solid food" },
+]);
+
+/** "Other" text inputs of multi-selects: input -> main field. Required while Other is ticked. */
+export const FOLLOWUP_OTHER_DETAIL_INPUTS = Object.freeze({
+  receivedOtherFoodAwc_other: 'receivedOtherFoodAwc',
+  howToEnrichHomemadeFood_other: 'howToEnrichHomemadeFood',
+  awwInformationDiscussed_other: 'awwInformationDiscussed',
+  ashaInformationDiscussed_other: 'ashaInformationDiscussed',
+  awwCounselingToolsUsed_other: 'awwCounselingToolsUsed',
+  ashaCounselingToolsUsed_other: 'ashaCounselingToolsUsed',
+});
+
+/** Bare "Other" / "other" option among the selections (array or ", "-joined string). */
+export const hasOtherToken = (value) => {
+  const parts = Array.isArray(value) ? value : String(value || '').split(',');
+  return parts.some(p => String(p).trim().toLowerCase() === 'other');
+};
+
+export const isBlankAnswer = (value) => {
+  if (value === undefined || value === null) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === 'object') return Object.keys(value).length === 0;
+  return String(value).trim() === '';
+};
+
+/** FD3 items without a count, for the form object or the request's "key - count,..." string. */
+export function fd3MissingItems(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return FD3_FOOD_ITEMS.filter(({ id }) => isBlankAnswer(value[id])).map(({ id }) => id);
+  }
+  const text = typeof value === 'string' ? value : '';
+  return FD3_FOOD_ITEMS
+    .filter(({ id }) => !new RegExp(`(^|,)\\s*${id} - \\S`).test(text))
+    .map(({ id }) => id);
+}
+
+export const FD3_INCOMPLETE_MESSAGE = 'Select a count for every food item';
+export const OTHER_DETAIL_MESSAGE = 'Please specify the other answer';
+
+/**
+ * Missing required answers on the form values: { field: message }. Used by the step
+ * validation; validateFollowupRequest applies the same rules to the built request.
+ */
+export function followupMissingAnswers(v) {
+  const errors = {};
+  if (!v) return errors;
+  Object.entries(FOLLOWUP_REQUIRED_WHEN).forEach(([field, when]) => {
+    if (!when(v)) return;
+    if (field === 'yesterdayFoodItemsConsumed') {
+      if (fd3MissingItems(v[field]).length > 0) errors[field] = FD3_INCOMPLETE_MESSAGE;
+    } else if (isBlankAnswer(v[field])) {
+      errors[field] = REQUIRED_MESSAGE;
+    }
+  });
+  Object.entries(FOLLOWUP_OTHER_DETAIL_INPUTS).forEach(([input, main]) => {
+    if (FOLLOWUP_SHOWN_WHEN[main](v) && hasOtherToken(v[main]) && isBlankAnswer(v[input])) {
+      errors[input] = OTHER_DETAIL_MESSAGE;
+    }
+  });
+  return errors;
+}
 
 /** CQ7 (condition specify) is asked only when CQ6 = Yes. */
 export const isChronicSpecifyAsked = v => !!v && v.chronicMedicalCondition === 'Yes';
@@ -67,7 +264,19 @@ export const isChronicSpecifyAsked = v => !!v && v.chronicMedicalCondition === '
  */
 export function withoutSkippedFollowupAnswers(v) {
   if (!v) return v;
-  let out = withoutSkippedFeedingAnswers(v);
+  // The age decides which questions apply, so take it from the dates (a draft may hold an old one).
+  const age = followupAgeMonths(v);
+  let out = withoutSkippedFeedingAnswers(age === '' ? v : { ...v, childAgeMonths: age });
+  // Every conditional question that is not shown is sent blank (C2). FOLLOWUP_SHOWN_WHEN lists
+  // parents before children, so a cleared parent also clears the questions below it.
+  Object.entries(FOLLOWUP_SHOWN_WHEN).forEach(([field, shown]) => {
+    if (!shown(out) && !isBlankAnswer(out[field])) {
+      out = { ...out, [field]: BLANK_ANSWER[field] ?? '' };
+    }
+  });
+  Object.entries(FOLLOWUP_OTHER_DETAIL_INPUTS).forEach(([input, main]) => {
+    if (!hasOtherToken(out[main]) && !isBlankAnswer(out[input])) out = { ...out, [input]: '' };
+  });
   if (!isThrUsageAsked(out)) {
     out = { ...out, quantityThrEveryDay: '', quantityThrEveryDay_other: '', storeThrPacket: '', storeThrPacket_other: '' };
   }
@@ -158,9 +367,11 @@ export function buildFollowupPayload(values, { coordinates = null, enrichLocatio
   };
   UI_ONLY_KEYS.forEach(k => { delete request[k]; });
 
-  request.latitude = coordinates?.lat || 0;
-  request.longitude = coordinates?.lng || 0;
-  Object.assign(request, locationMetadata(coordinates));
+  // No location is null, never 0,0 (a real place in the sea).
+  const fix = isValidSurveyFix(coordinates) ? coordinates : null;
+  request.latitude = fix ? fix.lat : null;
+  request.longitude = fix ? fix.lng : null;
+  Object.assign(request, locationMetadata(fix));
   return request;
 }
 
@@ -187,6 +398,8 @@ export function validateFollowupRequest(req) {
   if (!req) return { request: 'Nothing to submit' };
 
   if (!isIsoDate(req.visitDate)) errors.visitDate = 'Select the date of visit';
+  else if (isDobAfterVisit(req)) errors.childDob = DOB_AFTER_VISIT_MESSAGE;
+  if (!isValidSurveyFix(req.latitude, req.longitude)) errors.latitude = GPS_REQUIRED_MESSAGE;
 
   if (isBlank(req.nameOfRespondent)) errors.nameOfRespondent = REQUIRED_MESSAGE;
   else {
@@ -214,6 +427,20 @@ export function validateFollowupRequest(req) {
     } else if (detail != null) {
       errors[key] = 'Other detail is only allowed when Other is selected';
     }
+  });
+
+  // Shown questions marked * must be answered (same rules as the step validation).
+  Object.entries(FOLLOWUP_REQUIRED_WHEN).forEach(([field, when]) => {
+    if (errors[field] || !when(req)) return;
+    if (field === 'yesterdayFoodItemsConsumed') {
+      if (fd3MissingItems(req[field]).length > 0) errors[field] = FD3_INCOMPLETE_MESSAGE;
+    } else if (isBlankAnswer(req[field])) {
+      errors[field] = REQUIRED_MESSAGE;
+    }
+  });
+  // A ticked Other without its text stays a bare "Other" token in the request.
+  Object.entries(FOLLOWUP_OTHER_DETAIL_INPUTS).forEach(([input, main]) => {
+    if (FOLLOWUP_SHOWN_WHEN[main](req) && hasOtherToken(req[main])) errors[input] = OTHER_DETAIL_MESSAGE;
   });
 
   const notesError = lengthError(req.relevantInfo, FOLLOWUP_LIMITS.relevantInfo, 'Other relevant information');

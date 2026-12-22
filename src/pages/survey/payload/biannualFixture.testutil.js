@@ -17,6 +17,7 @@ export function completeBiannualValues(overrides = {}) {
     current_wt: '9.5', currentHt: '75', positionHtMeasured: 'Lying down', presentBilateralOedema: 'No',
     nutritionalCategory: 'Normal', samIdentifiedByAww: '', mamIdentifiedByAww: '', childEnrollCmam: '',
     primaryCaregiver_other: '', caregiversex_other: '', childSex_other: '',
+    latitude: '25.61', longitude: '85.14', // a real GPS fix: a request without one is rejected
     ...overrides,
   };
 }

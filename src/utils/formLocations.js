@@ -65,6 +65,22 @@ export async function loadFormLocations(formKey) {
   return cache[formKey];
 }
 
+/** Every survey form whose location list must be on the phone before it goes offline. */
+export const SURVEY_FORM_KEYS = Object.freeze(["ROUTINE_MONITORING", "HOUSE_HOLD", "FOLLOWUP", "BI_ANNUAL"]);
+
+/** True when this phone has a saved location list for the form (usable offline). */
+export function hasFormLocations(formKey) {
+  return getBlocks(formKey).length > 0;
+}
+
+/**
+ * Download and cache every survey form's location list, so the dropdowns work offline even for
+ * a form the surveyor has never opened online. Failures keep the existing cache.
+ */
+export function prefetchFormLocations(formKeys = SURVEY_FORM_KEYS) {
+  return Promise.allSettled(formKeys.map((k) => loadFormLocations(k)));
+}
+
 /** Distinct states present in the form's active blocks. Empty when none are active. */
 function deriveStates(formKey) {
   const seen = new Map();
@@ -182,38 +198,41 @@ export function getFormLocationHelpers(formKey) {
     return st ? deriveDistricts(formKey).filter((d) => d.state_code === st.state_code) : [];
   };
 
-  const getBlockOptionsByDistrictName = (stateName, districtName) => {
+  // The *ByName lookups match by NAME, so they follow every code that carries the
+  // name: one block name can sit under several block codes (e.g. each ward of a
+  // town imported as its own block). Taking only the first match hid the blocks /
+  // villages under the other codes.
+  const districtsByName = (stateName, districtName) => {
     const st = deriveStates(formKey).find((s) => s.text?.toLowerCase() === stateName?.toLowerCase());
-    const d = deriveDistricts(formKey).find(
-      (x) => x.text?.toLowerCase() === districtName?.toLowerCase() && x.state_code === st?.state_code
+    if (!st) return [];
+    return deriveDistricts(formKey).filter(
+      (x) => x.text?.toLowerCase() === districtName?.toLowerCase() && x.state_code === st.state_code
     );
-    return d
-      ? deriveBlocks(formKey).filter(
-          (b) => b.state_code === d.state_code && b.district_code === d.district_code
-        )
-      : [];
+  };
+
+  const getBlockOptionsByDistrictName = (stateName, districtName) => {
+    const ds = districtsByName(stateName, districtName);
+    return deriveBlocks(formKey).filter((b) =>
+      ds.some((d) => b.state_code === d.state_code && b.district_code === d.district_code)
+    );
   };
 
   const getVillageOptionsByBlockName = (stateName, districtName, blockName) => {
-    const st = deriveStates(formKey).find((s) => s.text?.toLowerCase() === stateName?.toLowerCase());
-    const d = deriveDistricts(formKey).find(
-      (x) => x.text?.toLowerCase() === districtName?.toLowerCase() && x.state_code === st?.state_code
+    const bs = getBlockOptionsByDistrictName(stateName, districtName).filter(
+      (x) => x.text?.toLowerCase() === blockName?.toLowerCase()
     );
-    const b = deriveBlocks(formKey).find(
-      (x) =>
-        x.text?.toLowerCase() === blockName?.toLowerCase() &&
-        x.state_code === d?.state_code &&
-        x.district_code === d?.district_code
-    );
-    if (!b) return [];
+    if (!bs.length) return [];
     return (cache[formKey] || [])
       .filter(
         (loc) =>
           loc.is_active &&
           loc.entry_type === "VILLAGE" &&
-          loc.state_code === b.state_code &&
-          loc.district_code === b.district_code &&
-          loc.block_code === b.block_code
+          bs.some(
+            (b) =>
+              loc.state_code === b.state_code &&
+              loc.district_code === b.district_code &&
+              loc.block_code === b.block_code
+          )
       )
       .map((loc) => ({
         text: loc.village,

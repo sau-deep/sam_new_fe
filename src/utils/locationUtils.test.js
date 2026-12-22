@@ -4,7 +4,10 @@ jest.mock('@capacitor/geolocation', () => ({
   Geolocation: { watchPosition: jest.fn(), clearWatch: jest.fn() }
 }));
 
-import { captureSurveyLocation, surveyLocationMetadata, getLastLocation, refreshLastRecordedLocation, startLocationRefreshOnOpen, _resetLocationRefresh, resolveSubmissionLocation } from './locationUtils';
+import {
+  captureSurveyLocation, isValidSurveyFix, surveyLocationMetadata, getLastLocation, refreshLastRecordedLocation,
+  startLocationRefreshOnOpen, _resetLocationRefresh, resolveSubmissionLocation,
+} from './locationUtils';
 
 describe('survey location capture', () => {
   let onPosition;
@@ -91,11 +94,28 @@ describe('survey location capture', () => {
     onError({ code: 1 });
     const location = await capture;
     expect(location.fallback).toBe(true);
+    expect(location.reason).toBe('denied');
+    expect(isValidSurveyFix(location)).toBe(false);
     expect(surveyLocationMetadata(location)).toEqual({
       locationAccuracyMeters: null,
       locationCapturedAt: null
     });
     expect(geolocation.clearWatch).toHaveBeenCalledWith(0);
+  });
+
+  it('keeps waiting through a timeout error and reports "unavailable" when no fix arrives', async () => {
+    const capture = captureSurveyLocation();
+    onError({ code: 3 });
+    expect(geolocation.clearWatch).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(5000);
+    onPosition(reading(12, Date.now()));
+    expect(await capture).toMatchObject({ accuracy: 12 });
+
+    localStorage.clear(); // the fix above is now the last recorded location
+    const none = captureSurveyLocation();
+    onError({ code: 2 });
+    jest.advanceTimersByTime(20000);
+    expect(await none).toMatchObject({ lat: 0, lng: 0, fallback: true, reason: 'unavailable' });
   });
 
   it('stores a fresh fix as the last recorded location', async () => {
@@ -136,7 +156,9 @@ describe('survey location capture', () => {
     localStorage.setItem('app_location', JSON.stringify({ latitude: 20.2961, longitude: 85.8245 }));
     const capture = captureSurveyLocation();
     onError({ code: 1 });
-    expect(await capture).toMatchObject({ lat: 20.2961, lng: 85.8245, source: 'last_recorded' });
+    const location = await capture;
+    expect(location).toMatchObject({ lat: 20.2961, lng: 85.8245, source: 'last_recorded' });
+    expect(isValidSurveyFix(location)).toBe(true); // so the CA form can be saved with it
   });
 
   it('resolveSubmissionLocation keeps a real reading and otherwise uses the recorded location', () => {
@@ -163,6 +185,13 @@ describe('survey location capture', () => {
       const capturedAt = Date.now();
       callback(reading(9, capturedAt));
       expect(await capture).toMatchObject({ accuracy: 9, timestamp: new Date(capturedAt).toISOString() });
+
+      // A refused permission ends the capture early, with the reason when nothing is recorded.
+      localStorage.clear();
+      const denied = captureSurveyLocation();
+      const deniedCallback = Geolocation.watchPosition.mock.calls[Geolocation.watchPosition.mock.calls.length - 1][1];
+      deniedCallback(null, { message: 'Location permission was denied' });
+      expect(await denied).toMatchObject({ fallback: true, reason: 'denied' });
     } finally {
       jest.restoreAllMocks();
     }
@@ -217,5 +246,21 @@ describe('survey location capture', () => {
     refreshLastRecordedLocation({ force: true });
     refreshLastRecordedLocation({ force: true });
     expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('isValidSurveyFix', () => {
+  it('accepts real coordinates and rejects 0,0, blanks and out-of-range values', () => {
+    expect(isValidSurveyFix({ lat: 23.25, lng: 77.41 })).toBe(true);
+    expect(isValidSurveyFix('23.25', '77.41')).toBe(true);
+    expect(isValidSurveyFix(0, 0)).toBe(false);
+    expect(isValidSurveyFix('0', '0')).toBe(false);
+    expect(isValidSurveyFix({ lat: 0, lng: 0, fallback: true })).toBe(false);
+    expect(isValidSurveyFix(null)).toBe(false);
+    expect(isValidSurveyFix('', '')).toBe(false);
+    expect(isValidSurveyFix('abc', '77')).toBe(false);
+    expect(isValidSurveyFix(95, 77)).toBe(false);
+    expect(isValidSurveyFix(23, 181)).toBe(false);
+    expect(isValidSurveyFix(0, 77.41)).toBe(true);
   });
 });
