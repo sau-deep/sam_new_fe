@@ -106,6 +106,7 @@ export default function UserManagement() {
 
   const tabFromPath = location.pathname === "/users/state-admins" ? "state-admins" : "surveyors";
 
+  const [versions, setVersions] = useState({});
   const [surveyors, setSurveyors] = useState([]);
   const [stateUsers, setStateUsers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -155,7 +156,13 @@ export default function UserManagement() {
         if (fetchStateUsers) requests.push(api.get("/admin/user-management/state-users", force ? { noCache: true } : {}));
         requests.push(api.get("/admin/user-management/stats", force ? { noCache: true } : {}));
 
+        if (fetchSurveyors) requests.push(api.get("/admin/user-management/surveyor-versions", { noCache: true }));
         const results = await Promise.allSettled(requests);
+        if (fetchSurveyors) {
+          const versionResult = results[results.length - 1];
+          const rows = versionResult.status === "fulfilled" ? versionResult.value.data : null;
+          setVersions(Array.isArray(rows) ? Object.fromEntries(rows.map(r => [r.id, r.versionUsing])) : null);
+        }
         let idx = 0;
         let newSurveyors, newStateUsers, newStats;
 
@@ -363,6 +370,11 @@ export default function UserManagement() {
       ),
     },
     { title: "State", dataIndex: "state", render: (v) => v ? <Tag color="blue">{v}</Tag> : "—" },
+    ...(isAdmin() ? [{
+      title: "Version using",
+      key: "version_using",
+      render: (_, record) => versions === null ? "Unavailable" : versions[record.id] || "Not reported",
+    }] : []),
     { title: "Mobile", dataIndex: "phoneNumber" },
     {
       title: "Status",

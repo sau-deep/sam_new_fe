@@ -53,7 +53,7 @@ import {
 } from './payload/common';
 import useFormAutoSave, { hasUserChanges } from 'hooks/useFormAutoSave';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, isValidSurveyFix, surveyLocationMetadata } from 'utils/locationUtils';
+import { captureSurveyLocation, isValidSurveyFix, resolveSubmissionLocation, surveyLocationMetadata } from 'utils/locationUtils';
 import { sendSilentWhatsAppReport, createErrorMessage } from '../../utils/whatsappUtils';
 import { getConsentStatus } from '../../utils/consentManager';
 import { incrementDailyCount, isSurveyorUser, syncAfterSubmission } from '../../utils/dailySurveyCount';
@@ -516,7 +516,8 @@ const BiAnnual = () => {
   const preparedRef = useRef(null);
 
   const buildRequest = (values, fix = coordinatesRef.current) => buildBiannualPayload(values, {
-    coordinates: fix,
+    // The form's own fix, else the last recorded location.
+    coordinates: resolveSubmissionLocation(fix),
     enrichLocationCodes: enrichBiannualLocationCodes,
     locationMetadata: surveyLocationMetadata,
   });
@@ -698,6 +699,9 @@ const BiAnnual = () => {
       showFormErrors(fields, surveyText("Submission failed: {{part1}}", { part1: result.message }));
       return;
     }
+    // No response at all (offline, weak signal, timeout): save it on the device
+    // right away under the same submission id, so nothing is lost if the app is closed.
+    if (result.networkError && await queueOffline(attempt)) return;
     // Network / server problem: offer Retry and Save Offline with the same request.
     setShowSaveOfflineOption(true);
     setCurrentError({

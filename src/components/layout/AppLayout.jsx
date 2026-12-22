@@ -12,6 +12,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useEffectiveNetworkStatus } from "../../utils/networkState";
 import api from "../../services/axiosInstance";
 import { ROLES } from "../../config";
+import { startLocationRefreshOnOpen } from "../../utils/locationUtils";
 import { DisconnectOutlined, EyeOutlined } from "@ant-design/icons";
 
 const { Content } = Layout;
@@ -47,6 +48,15 @@ export default function AppLayout() {
   const navigate = useNavigate();
 
   const isSurveyor = getPrimaryRole?.() === ROLES.SURVEYOR;
+
+  // Refresh the stored location every time a surveyor opens the app or brings it
+  // back to the foreground, so a survey saved later without a GPS fix falls back
+  // to a recent location, not the first one ever captured. (Each survey form also
+  // captures and stores a fresh fix when it opens.) Failures are ignored.
+  useEffect(() => {
+    if (!isSurveyor) return undefined;
+    return startLocationRefreshOnOpen();
+  }, [isSurveyor]);
 
   // Fetch pending notification count
   useEffect(() => {

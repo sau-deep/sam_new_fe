@@ -1,3 +1,5 @@
+import { profileAccess } from "./utils/profileAccess";
+import { useEffectiveNetworkStatus } from "./utils/networkState";
 import { isSurveyorAccount } from "./utils/surveyorAccount";
 import { Suspense, lazy, useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -29,6 +31,14 @@ const BiAnnual = lazy(() => import("./pages/survey/BiAnnual"));
 const Followup = lazy(() => import("./pages/survey/Followup"));
 const MySubmissions = lazy(() => import("./pages/surveys/MySubmissions"));
 const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
+
+function OnlineProfile() {
+  const network = useEffectiveNetworkStatus();
+  const { isOfflineMode } = useAuth();
+  const access = profileAccess(network, isOfflineMode());
+  if (access === "offline") return <Navigate to="/surveys" replace />;
+  return access === "online" ? <Profile /> : null;
+}
 
 const PageLoader = () => (
   <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "60vh" }}>
@@ -67,6 +77,9 @@ function FormGuard({ formKey, children }) {
     api
       .get("/bel/config/form_config", {
         noCache: true,
+        // Weak field signal must not hold the form behind a spinner: fall back to
+        // the stored config quickly (the shared client waits up to an hour).
+        timeout: 8000,
         headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
       })
       .then((res) => {
@@ -191,7 +204,7 @@ function AppRoutes() {
 
           {/* Profile */}
           <Route path="/profile" element={
-            <ProtectedRoute roles={ALL_ROLES}><Profile /></ProtectedRoute>
+            <ProtectedRoute roles={ALL_ROLES}><OnlineProfile /></ProtectedRoute>
           } />
 
           {/* Catch-all */}

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { isUsableCoordinate } from './locationUtils';
 
 const useLocationStatus = () => {
   const [locationStatus, setLocationStatus] = useState({
@@ -23,7 +24,7 @@ const useLocationStatus = () => {
       if (cached) {
         const locationData = JSON.parse(cached);
         // Return any cached location, regardless of age for fallback purposes
-        if (locationData.latitude !== undefined && locationData.longitude !== undefined) {
+        if (isUsableCoordinate(locationData?.latitude, locationData?.longitude)) {
           return {
             lat: locationData.latitude,
             lng: locationData.longitude,
@@ -72,7 +73,9 @@ const useLocationStatus = () => {
             accuracy: coords.accuracy,
             timestamp: new Date().toISOString()
           };
-          localStorage.setItem('app_location', JSON.stringify(locationData));
+          if (isUsableCoordinate(locationData.latitude, locationData.longitude)) {
+            localStorage.setItem('app_location', JSON.stringify(locationData));
+          }
         } catch (error) {
           console.warn('📍 Location: Error caching location:', error);
         }

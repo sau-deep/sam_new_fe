@@ -134,12 +134,26 @@ export function mapRequestErrors(errors, toField, values) {
 // ── Online submission ─────────────────────────────────────────────────────────
 
 /**
+ * Longest wait for a survey POST. The shared axios instance allows an hour (for
+ * exports); on a weak field connection that left Submit spinning with no way to
+ * save. After this the attempt counts as a network failure and the page queues it.
+ */
+export const SURVEY_POST_TIMEOUT_MS = 60000;
+
+/** True when the request never got an HTTP response (offline, timeout, DNS, reset). */
+export function isNetworkFailure(error) {
+  return !!error && !error.response && error.status == null;
+}
+
+/**
  * POST a prepared survey request and classify the outcome. Never throws.
  * status: 'ok' | 'invalid' (server rejected the data: fix it, don't retry) |
  *         'auth' (session expired) | 'failed' (network/server problem: retry or queue).
  */
 export async function sendSurvey(post, url, request, clientSubmissionId) {
-  const config = clientSubmissionId ? { params: { clientSubmissionId } } : {};
+  const config = clientSubmissionId
+    ? { params: { clientSubmissionId }, timeout: SURVEY_POST_TIMEOUT_MS }
+    : { timeout: SURVEY_POST_TIMEOUT_MS };
   try {
     const body = await post(url, request, config);
     if (isApiSuccess(body)) return { status: 'ok', body };
@@ -163,6 +177,8 @@ export async function sendSurvey(post, url, request, clientSubmissionId) {
       statusCode: httpStatus ?? 'Network',
       message: apiErrorMessage(error, 'Could not reach the server. Please try again.'),
       fieldErrors: apiFieldErrors(error),
+      // No response at all: the page saves it offline automatically (same id).
+      networkError: !invalid && isNetworkFailure(error),
     };
   }
 }
