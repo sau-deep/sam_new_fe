@@ -1,6 +1,6 @@
 import {
-  FOLLOWUP_DETAIL_LIMITS, buildFollowupPayload, followupFieldForKey, isThrUsageAsked,
-  validateFollowupRequest,
+  FD3_FOOD_ITEMS, FOLLOWUP_DETAIL_LIMITS, buildFollowupPayload, followupFieldForKey, followupMissingAnswers,
+  hasHomeVisits, isThrUsageAsked, validateFollowupRequest,
 } from './followupPayload';
 
 const values = (over = {}) => ({
@@ -11,11 +11,21 @@ const values = (over = {}) => ({
   childName: 'RAJU', childSex: 'Male', childSex_other: '',
   childAgeMonths: 10,
   chronicMedicalCondition: 'No', chronicMedicalConditionSpecify: '', chronicMedicalConditionSpecify_other: '',
-  receivedThr: 'Yes', receivedThrSam: 'Yes', thrConsumed: 'Yes',
+  // A fully answered form: every conditional question the answers below open is answered.
+  receivedThr: 'Yes', receivedThrMonthsCount: '1', infoRecordsVerification: '1',
+  receivedThrSam: 'Yes', quantityThrReceived: '1', thrConsumed: 'Yes', whoConsumedThr: 'Child only',
+  daysThrConsumed1Month: '20', thrMostLiked: 'Laddu',
   quantityThrEveryDay: 'One Katori', quantityThrEveryDay_other: '',
   storeThrPacket: 'Closed container', storeThrPacket_other: '',
-  awwInformationDiscussed: [], ashaInformationDiscussed: [], yesterdayFoodItemsConsumed: [],
-  awwCounselingToolsUsed: '', ashaCounselingToolsUsed: '', receivedOtherFoodAwc: '', howToEnrichHomemadeFood: '',
+  fedSolidOrSemisolidFood: 'Yes', timesFedSolidOrSemisolidFood: '3',
+  yesterdayFoodItemsConsumed: Object.fromEntries(FD3_FOOD_ITEMS.map(({ id }) => [id, '0'])),
+  howToEnrichHomemadeFood: 'extraOilFat',
+  referredToHealthFacility: '2', consumedIronSyrup: '2', consumedMultivitamin: '2',
+  awwHomeVisitsCount: '1', familyPresentDuringAwwVisit: 'no', awwInformationDiscussed: ['Nothing'], awwCounselingToolsUsed: 'nothing',
+  ashaHomeVisitsCount: '0', ashaInformationDiscussed: [], ashaCounselingToolsUsed: '',
+  receivedOtherFoodAwc: '',
+  recordedWeightAtAdmission: '8.2', admissionMeasurementDate: '2026-10-01',
+  currentWeight: 9.1, currentHeightLength: 75.2, measurementMethod: 'LyingDown',
   relevantInfo: '',
   ...over,
 });
@@ -50,7 +60,7 @@ describe('buildFollowupPayload — THR Other details (F04)', () => {
   });
 
   it('clears THR11/THR13 when those questions are no longer shown', () => {
-    const v = values({ thrConsumed: 'No', quantityThrEveryDay: 'Other', quantityThrEveryDay_other: '', storeThrPacket: 'Other' });
+    const v = values({ thrConsumed: 'No', reasonNotConsumed: 'Did not like the taste', quantityThrEveryDay: 'Other', quantityThrEveryDay_other: '', storeThrPacket: 'Other' });
     expect(isThrUsageAsked(v)).toBe(false);
     const req = buildFollowupPayload(v);
     expect(req).toMatchObject({ quantityThrEveryDay: '', storeThrPacket: '', quantityThrEveryDayOtherText: null, storeThrPacketOtherText: null });
@@ -169,5 +179,116 @@ describe('column widths (F10, same as the backend)', () => {
 
   it('rejects a child name made only of spaces', () => {
     expect(validateFollowupRequest(buildFollowupPayload(values({ childName: '  ' })))).toEqual({ childName: 'This cannot be only spaces' });
+  });
+});
+
+describe('required conditional answers and hidden answers (2026-12 data-quality fixes)', () => {
+  it('accepts the fully answered fixture on the form values and on the request', () => {
+    expect(followupMissingAnswers(values())).toEqual({});
+    expect(validateFollowupRequest(buildFollowupPayload(values()))).toEqual({});
+  });
+
+  it('requires a shown question marked * (B2) and reports it on both checks', () => {
+    const v = values({ whoConsumedThr: '', timesFedSolidOrSemisolidFood: '', admissionMeasurementDate: '' });
+    expect(followupMissingAnswers(v)).toEqual({
+      whoConsumedThr: 'This is a required field',
+      timesFedSolidOrSemisolidFood: 'This is a required field',
+      admissionMeasurementDate: 'This is a required field',
+    });
+    expect(validateFollowupRequest(buildFollowupPayload(v))).toMatchObject({ whoConsumedThr: 'This is a required field' });
+  });
+
+  it('does not require ANTH3 when the child was not enrolled (ANTH1 = 99)', () => {
+    expect(followupMissingAnswers(values({ recordedWeightAtAdmission: '99', admissionMeasurementDate: '' }))).toEqual({});
+  });
+
+  it('requires every FD3 food item', () => {
+    const food = { ...values().yesterdayFoodItemsConsumed };
+    delete food.foodYesterdayEggs;
+    expect(followupMissingAnswers(values({ yesterdayFoodItemsConsumed: food })))
+      .toEqual({ yesterdayFoodItemsConsumed: 'Select a count for every food item' });
+    expect(validateFollowupRequest(buildFollowupPayload(values({ yesterdayFoodItemsConsumed: food }))))
+      .toMatchObject({ yesterdayFoodItemsConsumed: 'Select a count for every food item' });
+  });
+
+  it('treats a home-visit count of "0" as no visit (C1): MN11-MN14 hidden and cleared', () => {
+    const v = values({ awwHomeVisitsCount: '0', familyPresentDuringAwwVisit: 'yes', familyMembersPresentDuringAwwVisit: 'husband' });
+    expect(followupMissingAnswers(v)).toEqual({});
+    const req = buildFollowupPayload(v);
+    expect(req).toMatchObject({
+      familyPresentDuringAwwVisit: '', familyMembersPresentDuringAwwVisit: '', awwInformationDiscussed: '', awwCounselingToolsUsed: '',
+    });
+    expect(followupMissingAnswers(values({ awwHomeVisitsCount: '2', familyPresentDuringAwwVisit: '' })))
+      .toEqual({ familyPresentDuringAwwVisit: 'This is a required field' });
+  });
+
+  it('treats a home-visit count of "99" (caregiver does not know) like 0: MN11-MN14 / MN16-MN19 hidden and cleared', () => {
+    expect(hasHomeVisits('99')).toBe(false);
+    expect(hasHomeVisits('0')).toBe(false);
+    expect(hasHomeVisits('')).toBe(false);
+    expect(hasHomeVisits('1')).toBe(true);
+    expect(hasHomeVisits('98')).toBe(true);
+    const v = values({
+      awwHomeVisitsCount: '99', familyPresentDuringAwwVisit: 'yes', familyMembersPresentDuringAwwVisit: 'husband',
+      awwInformationDiscussed: ['Nothing'], awwCounselingToolsUsed: 'nothing',
+      ashaHomeVisitsCount: '99', familyPresentDuringAshaVisit: '1', ashaInformationDiscussed: ['Nothing'],
+    });
+    expect(followupMissingAnswers(v)).toEqual({});
+    expect(buildFollowupPayload(v)).toMatchObject({
+      familyPresentDuringAwwVisit: '', familyMembersPresentDuringAwwVisit: '', awwInformationDiscussed: '', awwCounselingToolsUsed: '',
+      familyPresentDuringAshaVisit: '', ashaInformationDiscussed: '',
+    });
+  });
+
+  it('clears answers to questions that are no longer shown (C2)', () => {
+    const req = buildFollowupPayload(values({
+      receivedThr: 'No', reasonNotReceivedThr: 'Not interested',
+      referredToHealthFacility: '2', takenToHealthFacility: '1', admittedToHealthFacility: '1',
+      consumedIronSyrup: '2', timesIronSyrupConsumed: 'During last one month', timesIronSyrupConsumedTimes: '4',
+    }));
+    expect(req).toMatchObject({
+      receivedThrMonthsCount: '', infoRecordsVerification: '',
+      takenToHealthFacility: '', admittedToHealthFacility: '',
+      timesIronSyrupConsumed: '', timesIronSyrupConsumedTimes: '',
+    });
+    expect(req.reasonNotReceivedThr).toBe('Not interested');
+  });
+
+  it('clears all of THR2-THR15 for a child under six months', () => {
+    const req = buildFollowupPayload(values({ receivedThr: 'ChildIsUnderSixMonths' }));
+    expect(req).toMatchObject({
+      receivedThrSam: '', quantityThrReceived: '', thrConsumed: '', whoConsumedThr: '', thrMostLiked: '', quantityThrEveryDay: '',
+    });
+    expect(validateFollowupRequest(req)).toEqual({});
+  });
+
+  it('asks MN6 only when MN5 is last month / last week, like MN9 (C3)', () => {
+    expect(followupMissingAnswers(values({ consumedIronSyrup: '1', timesIronSyrupConsumed: 'Dont know' }))).toEqual({});
+    expect(followupMissingAnswers(values({ consumedIronSyrup: '1', timesIronSyrupConsumed: 'During last one week' })))
+      .toEqual({ reasonLessIronSyrupConsumed: 'This is a required field' });
+  });
+
+  it('keeps the MN5 / MN8 counts and requires the MN9 Other text (A+1 / A+2)', () => {
+    const v = values({
+      consumedMultivitamin: '1', timesMultivitaminConsumed: 'During last one month', timesMultiVitConsumedTimes: '6',
+      reasonLessMultivitaminConsumed: 'Other', reasonLessMultivitaminConsumedSpecify: '',
+    });
+    expect(followupMissingAnswers(v)).toEqual({ reasonLessMultivitaminConsumedSpecify: 'This is a required field' });
+    const req = buildFollowupPayload({ ...v, reasonLessMultivitaminConsumedSpecify: 'Child refused' });
+    expect(req).toMatchObject({ timesMultiVitConsumedTimes: '6', reasonLessMultivitaminConsumedSpecify: 'Child refused' });
+  });
+
+  it('requires the text of a ticked Other in the multi-selects (B3)', () => {
+    const v = values({ awwInformationDiscussed: ['Other'], awwInformationDiscussed_other: '' });
+    expect(followupMissingAnswers(v)).toEqual({ awwInformationDiscussed_other: 'Please specify the other answer' });
+    expect(validateFollowupRequest(buildFollowupPayload(v))).toEqual({ awwInformationDiscussed_other: 'Please specify the other answer' });
+  });
+
+  it('asks ANTH11 only when a measurement was not taken (C7)', () => {
+    expect(followupMissingAnswers(values({ reasonNotMeasured: '' }))).toEqual({});
+    expect(buildFollowupPayload(values({ reasonNotMeasured: 'Sick' })).reasonNotMeasured).toBe('');
+    expect(followupMissingAnswers(values({ measurementMethod: 'NotMeasured', currentWeight: 99, currentHeightLength: 999 })))
+      .toEqual({ reasonNotMeasured: 'This is a required field' });
+    expect(followupMissingAnswers(values({ currentHeightLength: 999 }))).toEqual({ reasonNotMeasured: 'This is a required field' });
   });
 });

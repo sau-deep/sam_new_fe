@@ -7,6 +7,7 @@ import {
   saveOfflineForm, getOfflineForms, markOfflineFormRejected, _setIDBTimeouts, _resetIDBStall,
 } from '../../utils/indexDB';
 import { installFakeIndexedDB, removeFakeIndexedDB } from '../../utils/fakeIndexedDB.testutil';
+import { FORM_SCHEMA_VERSIONS } from '../../constants/releaseInfo';
 
 // The coordinator's default sender is never used here: every test passes `post`.
 jest.mock('../../services/api', () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn() } }));
@@ -86,7 +87,7 @@ describe('outcomes', () => {
     expect(left[0].lastSyncAttempt.message).toBe('DB down');
     expect(left.find((r) => r.id === a.id)).toBeUndefined();
     // The clientSubmissionId and stored schema version travel with every send.
-    expect(post.mock.calls[0][0]).toMatchObject({ clientSubmissionId: a.clientSubmissionId, formSchemaVersion: 2 });
+    expect(post.mock.calls[0][0]).toMatchObject({ clientSubmissionId: a.clientSubmissionId, formSchemaVersion: FORM_SCHEMA_VERSIONS.followup });
   });
 
   it('parks a validation failure (HTTP 200, body 400) with the server reason and does not retry it', async () => {
@@ -307,7 +308,7 @@ describe('parked records: copy, then remove only on request', () => {
       url: '/form/followup',
       clientSubmissionId: rec.clientSubmissionId,
       savedBy: 'surveyor1',
-      formSchemaVersion: 2,
+      formSchemaVersion: FORM_SCHEMA_VERSIONS.followup,
       serverProblem: { kind: 'rejected', message: 'Child name too long', fieldErrors: { childName: 'Max 80' } },
       request: { childName: 'Asha', note: 'line 1, line 2' },
     });

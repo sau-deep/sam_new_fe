@@ -74,6 +74,7 @@ export const FOLLOWUP_COLUMNS = Object.freeze({
   recordedWeightAtAdmission: 6, recordedHeightLengthAtAdmission: 5, lastRecordedWeight: 6,
   lastRecordedHeightLength: 5, currentWeight: 6, currentHeightLength: 5, measurementMethod: 30,
   bilateralPittingOedema: 3, reasonNotMeasured: 255, relevantInfo: TEXT, responseMode: 10,
+  timesIronSyrupConsumedTimes: 2, timesMultiVitConsumedTimes: 2, reasonLessMultivitaminConsumedSpecify: 200,
 });
 
 /** entity/HouseholdChecklist.java (bound directly as the request body). */
