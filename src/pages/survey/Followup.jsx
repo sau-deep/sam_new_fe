@@ -38,6 +38,7 @@ import { useFormTranslation } from "hooks/useFormTranslation";
 import {filterNumberKeyDown} from 'utils'
 import {saveOfflineForm, newClientId} from 'utils/indexDB'
 import {
+  DOB_AFTER_VISIT_MESSAGE, followupAgeMonths, isDobAfterVisit,
   FEEDING_SECTION_RESET, FOLLOWUP_DETAIL_LIMITS, FOLLOWUP_LIMITS, FOLLOWUP_OTHER_DETAIL_INPUTS, FOLLOWUP_REQUIRED_WHEN,
   FOLLOWUP_URL, HEIGHT_NOT_MEASURED, NOT_MEASURED_POSITION, WEIGHT_NOT_MEASURED, buildFollowupPayload,
   followupFieldForKey, followupMissingAnswers, hasHomeVisits, isAdmissionDateRequired, isChronicSpecifyAsked,
@@ -65,6 +66,17 @@ const {
   getBlockOptionsByDistrictName,
   getVillageOptionsByBlockName,
 } = getFormLocationHelpers("FOLLOWUP");
+
+/** Keeps CQ5 at completed months on the visit date when either date changes or a draft is reopened. */
+function AgeAtVisit() {
+  const { values, setFieldValue } = useFormikContext();
+  const age = followupAgeMonths(values);
+  const stale = String(values.childAgeMonths ?? '') !== String(age);
+  useEffect(() => {
+    if (stale) setFieldValue('childAgeMonths', age);
+  }, [stale, age, setFieldValue]);
+  return null;
+}
 
 /** Re-derive location codes from selected labels so payload always has codes. */
 function enrichFollowupLocationCodes(v) {
@@ -142,7 +154,10 @@ const step2ValidationSchema = Yup.object({
     childSex: Yup.string().required("This is required field"),
     // F06: "Other - <detail>" in a 30-character column: detail required, at most 22
     childSex_other: otherDetailRule({ mainField: 'childSex', max: FOLLOWUP_DETAIL_LIMITS.childSex }),
-    childDob: Yup.string().required("This is required field"),
+    childDob: Yup.string().required("This is required field")
+        .test('dob-before-visit', DOB_AFTER_VISIT_MESSAGE, function (childDob) {
+            return !isDobAfterVisit({ childDob, visitDate: this.parent.visitDate });
+        }),
     childAgeMonths: Yup.string().required("This is required field"),
     birthWeight: Yup.string().required("This is required field"),
     chronicMedicalCondition: Yup.string().required("This is required field"),
@@ -707,29 +722,6 @@ const Followup = () => {
         String(date.getMonth() + 1).padStart(2, '0') + '-' +
         String(date.getDate()).padStart(2, '0');
 
-    const getDobDays = date => {
-        if (date) {
-            const selectedDate = new Date(date);
-            const today = new Date();
-            const timeDifference = today - selectedDate;
-
-            // Calculate days
-            const days = Math.floor(timeDifference / (1000 * 60 * 60 * 24));
-
-            return days
-        }
-    }
-    const getDobMonths = date => {
-        if (date) {
-            const selectedDate = new Date(date);
-            const today = new Date();
-            const months = today.getMonth() - selectedDate.getMonth() +
-                (12 * (today.getFullYear() - selectedDate.getFullYear()));
-
-            return months
-        }
-    }
-
     // Monitor network status changes and notify user without affecting form data
     const previousOnlineStatus = useRef(isOnline);
     const lastNotificationTime = useRef(0);
@@ -928,6 +920,7 @@ const Followup = () => {
                                 return (
                                 <Form autoComplete="off">
                                     <FormObserver />
+                                    <AgeAtVisit />
 
                                     {step === 0 && (
                                         <>
@@ -1425,11 +1418,10 @@ const Followup = () => {
                                                             onChange={(event) => {
                                                                 const selectedDate = event.target.value;
                                                                 setFieldValue('childDob', selectedDate);
-                                                                //         setFieldValue('childAgeDays', getDobDays(selectedDate));
-                                                                const ageMonths = getDobMonths(selectedDate);
-                                                                setFieldValue('childAgeMonths', ageMonths);
+                                                                // AgeAtVisit fills CQ5 from this date and the date of visit
+                                                                const ageMonths = followupAgeMonths({ childDob: selectedDate, visitDate: values.visitDate });
                                                                 // FD1–FD4 are not asked for children 6 months or younger: drop stale answers
-                                                                if (!isFeedingSectionAsked(ageMonths)) {
+                                                                if (ageMonths !== '' && !isFeedingSectionAsked(ageMonths)) {
                                                                     Object.entries(FEEDING_SECTION_RESET).forEach(([field, value]) => setFieldValue(field, value));
                                                                 }
                                                             }}

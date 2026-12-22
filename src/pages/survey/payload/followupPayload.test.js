@@ -4,6 +4,33 @@ import {
 } from './followupPayload';
 import { GPS_REQUIRED_MESSAGE } from './common';
 
+describe('CQ5 age', () => {
+  const ageOf = (childDob, visitDate) => buildFollowupPayload(values({ childDob, visitDate, childAgeMonths: 99 })).childAgeMonths;
+
+  it('is completed months on the visit date, whatever age the form or draft held', () => {
+    expect(ageOf('2026-06-25', '2026-12-05')).toBe(5);
+    expect(ageOf('2026-06-25', '2026-12-24')).toBe(5);
+    expect(ageOf('2026-06-25', '2026-12-25')).toBe(6);
+    expect(ageOf('2026-01-31', '2026-02-28')).toBe(0);
+  });
+
+  it('decides whether the feeding answers are sent', () => {
+    const six = buildFollowupPayload(values({ childDob: '2026-05-20', visitDate: '2026-12-05', childAgeMonths: 7 }));
+    expect(six.childAgeMonths).toBe(6);
+    expect(six.fedSolidOrSemisolidFood).toBe('');
+    expect(validateFollowupRequest(six)).toEqual({});
+    const seven = buildFollowupPayload(values({ childDob: '2026-05-05', visitDate: '2026-12-05' }));
+    expect(seven.childAgeMonths).toBe(7);
+    expect(seven.fedSolidOrSemisolidFood).toBe('Yes');
+  });
+
+  it('rejects a birth date after the visit', () => {
+    const req = buildFollowupPayload(values({ childDob: '2026-12-06', visitDate: '2026-12-05' }));
+    expect(Object.keys(validateFollowupRequest(req))).toEqual(['childDob']);
+    expect(validateFollowupRequest(buildFollowupPayload(values({ childDob: '2026-12-05', visitDate: '2026-12-05' })))).toEqual({});
+  });
+});
+
 /** The request of a form that has a real location, unless the test gives its own coordinates. */
 const GOOD_FIX = { lat: 20.1, lng: 85.8 };
 const buildFollowupPayload = (v, options) => buildRequest(v, { coordinates: GOOD_FIX, ...options });

@@ -11,6 +11,7 @@ import {
   isOnlySpaces, trimText,
 } from './common';
 import { FOLLOWUP_COLUMNS, checkColumns } from './columnLimits';
+import { ageMonthsAtVisit } from './biannualRules';
 
 export const FOLLOWUP_URL = '/form/followup';
 
@@ -34,6 +35,14 @@ export const FOLLOWUP_DETAIL_LIMITS = Object.freeze({
 
 /** FD3 "other food" text is saved inside the FD3 string under this key; the follow-up Excel export reads it. */
 export const FD3_OTHER_FOOD_KEY = 'Specify any other food item given';
+
+/** CQ5: completed months on the visit date (same rule as the CA form); '' until both dates are usable. */
+export const followupAgeMonths = v => ageMonthsAtVisit(v?.childDob, v?.visitDate) ?? '';
+
+export const DOB_AFTER_VISIT_MESSAGE = 'Enter a valid date of birth on or before the date of visit';
+
+/** True when both dates are filled in but the child would be born after the visit. */
+export const isDobAfterVisit = v => !isBlank(v?.childDob) && !isBlank(v?.visitDate) && followupAgeMonths(v) === '';
 
 /** FD1 (and FD2–FD4, which depend on it) is asked only when CQ5 age in months is more than 6. */
 export const isFeedingSectionAsked = childAgeMonths => Number(childAgeMonths) > 6;
@@ -255,7 +264,9 @@ export const isChronicSpecifyAsked = v => !!v && v.chronicMedicalCondition === '
  */
 export function withoutSkippedFollowupAnswers(v) {
   if (!v) return v;
-  let out = withoutSkippedFeedingAnswers(v);
+  // The age decides which questions apply, so take it from the dates (a draft may hold an old one).
+  const age = followupAgeMonths(v);
+  let out = withoutSkippedFeedingAnswers(age === '' ? v : { ...v, childAgeMonths: age });
   // Every conditional question that is not shown is sent blank (C2). FOLLOWUP_SHOWN_WHEN lists
   // parents before children, so a cleared parent also clears the questions below it.
   Object.entries(FOLLOWUP_SHOWN_WHEN).forEach(([field, shown]) => {
@@ -387,6 +398,7 @@ export function validateFollowupRequest(req) {
   if (!req) return { request: 'Nothing to submit' };
 
   if (!isIsoDate(req.visitDate)) errors.visitDate = 'Select the date of visit';
+  else if (isDobAfterVisit(req)) errors.childDob = DOB_AFTER_VISIT_MESSAGE;
   if (!isValidSurveyFix(req.latitude, req.longitude)) errors.latitude = GPS_REQUIRED_MESSAGE;
 
   if (isBlank(req.nameOfRespondent)) errors.nameOfRespondent = REQUIRED_MESSAGE;
