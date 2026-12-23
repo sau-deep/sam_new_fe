@@ -1,6 +1,6 @@
 import {
   FD3_FOOD_ITEMS, FOLLOWUP_DETAIL_LIMITS, buildFollowupPayload as buildRequest, followupFieldForKey, followupMissingAnswers,
-  hasHomeVisits, isThrUsageAsked, validateFollowupRequest,
+  THR12_OPTIONS_BY_STATE, hasHomeVisits, isThrUsageAsked, validateFollowupRequest,
 } from './followupPayload';
 import { GPS_REQUIRED_MESSAGE } from './common';
 
@@ -46,7 +46,7 @@ const values = (over = {}) => ({
   // A fully answered form: every conditional question the answers below open is answered.
   receivedThr: 'Yes', receivedThrMonthsCount: '1', infoRecordsVerification: '1',
   receivedThrSam: 'Yes', quantityThrReceived: '1', thrConsumed: 'Yes', whoConsumedThr: 'Child only',
-  daysThrConsumed1Month: '20', thrMostLiked: 'Laddu',
+  daysThrConsumed1Month: '20', thrMostLiked: 'Bardhita Chhatua',
   quantityThrEveryDay: 'One Katori', quantityThrEveryDay_other: '',
   storeThrPacket: 'Closed container', storeThrPacket_other: '',
   fedSolidOrSemisolidFood: 'Yes', timesFedSolidOrSemisolidFood: '3',
@@ -298,6 +298,23 @@ describe('required conditional answers and hidden answers (2026-12 data-quality 
       receivedThrSam: '', quantityThrReceived: '', thrConsumed: '', whoConsumedThr: '', thrMostLiked: '', quantityThrEveryDay: '',
     });
     expect(validateFollowupRequest(req)).toEqual({});
+  });
+
+  it('does not keep a THR12 answer of another state after the state is changed', () => {
+    const v = values({ state: 'Rajasthan', thrMostLiked: 'Samvardhit THR' });
+    expect(followupMissingAnswers(v)).toEqual({ thrMostLiked: 'This is a required field' });
+    const req = buildFollowupPayload(v);
+    expect(req.thrMostLiked).toBe('');
+    expect(validateFollowupRequest(req)).toEqual({ thrMostLiked: 'This is a required field' });
+  });
+
+  it('accepts every THR12 choice of each state, and only those', () => {
+    const states = Object.keys(THR12_OPTIONS_BY_STATE);
+    expect(states).toEqual(['Chhattisgarh', 'Jharkhand', 'Madhya Pradesh', 'Odisha', 'Rajasthan', 'Telangana']);
+    states.forEach(state => states.forEach(from => THR12_OPTIONS_BY_STATE[from].forEach(({ value }) => {
+      const own = THR12_OPTIONS_BY_STATE[state].some(option => option.value === value);
+      expect(buildFollowupPayload(values({ state, thrMostLiked: value })).thrMostLiked).toBe(own ? value : '');
+    })));
   });
 
   it('asks MN6 only when MN5 is last month / last week, like MN9 (C3)', () => {

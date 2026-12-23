@@ -74,6 +74,48 @@ export const isThrUsageAsked = v => isThrSamAsked(v)
   && v.receivedThrSam === 'Yes'
   && v.thrConsumed === 'Yes';
 
+const NONE_OF_THE_ABOVE = { value: 'None of the above', label: 'nota' };
+/** THR12: each state has its own THR packets. State name -> choices (saved value + translation key). */
+export const THR12_OPTIONS_BY_STATE = Object.freeze({
+  Chhattisgarh: [
+    { value: 'Mukhyamantri Shishu Shakti Aahar', label: 'thr12_c_o1' },
+    { value: 'Samvardhit THR', label: 'thr12_c_o2' },
+    NONE_OF_THE_ABOVE,
+  ],
+  Jharkhand: [
+    { value: 'Shishu aahar', label: 'thr12_j_o1' },
+    { value: 'Paushtik meetha dalia', label: 'thr12_j_o2' },
+    NONE_OF_THE_ABOVE,
+  ],
+  'Madhya Pradesh': [
+    { value: 'Bal aahar premix', label: 'thr12_mp_o1' },
+    { value: 'Khichdi premix', label: 'thr12_mp_o2' },
+    { value: 'Halwa premix', label: 'thr12_mp_o3' },
+    NONE_OF_THE_ABOVE,
+  ],
+  Odisha: [
+    { value: 'Bardhita Chhatua', label: 'thr12_o_o1' },
+    NONE_OF_THE_ABOVE,
+  ],
+  Rajasthan: [
+    { value: 'Fortified balahar premix', label: 'thr12_r_o1' },
+    { value: 'Fortified moong daal chawal khichdi', label: 'thr12_r_o2' },
+    { value: 'Fortified Saada genhu dalia', label: 'thr12_r_o3' },
+    { value: 'Fortified nutri meetha dalia', label: 'thr12_r_o4' },
+    NONE_OF_THE_ABOVE,
+  ],
+  Telangana: [
+    { value: 'Balamrutham', label: 'thr12_t_o1' },
+    NONE_OF_THE_ABOVE,
+  ],
+});
+
+/** True when THR12 holds another state's packet (the state was changed after answering). */
+export const isThr12FromOtherState = v => {
+  const options = v && THR12_OPTIONS_BY_STATE[v.state];
+  return !!options && !!v.thrMostLiked && !options.some(({ value }) => value === v.thrMostLiked);
+};
+
 /** MN5/MN8 answers after which the count box and the "reason consumed less" question are asked. */
 export const SUPPLEMENT_PERIODS = Object.freeze(['During last one month', 'During last one week']);
 const isFedYes = v => isFeedingSectionAsked(v.childAgeMonths) && v.fedSolidOrSemisolidFood === 'Yes';
@@ -243,7 +285,7 @@ export function followupMissingAnswers(v) {
     if (!when(v)) return;
     if (field === 'yesterdayFoodItemsConsumed') {
       if (fd3MissingItems(v[field]).length > 0) errors[field] = FD3_INCOMPLETE_MESSAGE;
-    } else if (isBlankAnswer(v[field])) {
+    } else if (isBlankAnswer(v[field]) || (field === 'thrMostLiked' && isThr12FromOtherState(v))) {
       errors[field] = REQUIRED_MESSAGE;
     }
   });
@@ -274,6 +316,8 @@ export function withoutSkippedFollowupAnswers(v) {
       out = { ...out, [field]: BLANK_ANSWER[field] ?? '' };
     }
   });
+  // THR12 choices differ by state: another state's packet is no answer.
+  if (isThr12FromOtherState(out)) out = { ...out, thrMostLiked: '' };
   Object.entries(FOLLOWUP_OTHER_DETAIL_INPUTS).forEach(([input, main]) => {
     if (!hasOtherToken(out[main]) && !isBlankAnswer(out[input])) out = { ...out, [input]: '' };
   });
