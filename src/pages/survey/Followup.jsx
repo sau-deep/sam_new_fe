@@ -42,7 +42,7 @@ import {
   FEEDING_SECTION_RESET, FOLLOWUP_DETAIL_LIMITS, FOLLOWUP_LIMITS, FOLLOWUP_OTHER_DETAIL_INPUTS, FOLLOWUP_REQUIRED_WHEN,
   FOLLOWUP_URL, HEIGHT_NOT_MEASURED, NOT_MEASURED_POSITION, WEIGHT_NOT_MEASURED, buildFollowupPayload,
   followupFieldForKey, followupMissingAnswers, hasHomeVisits, isAdmissionDateRequired, isChronicSpecifyAsked,
-  isFeedingSectionAsked, isIronPeriod, isReasonNotMeasuredAsked, isThrSamAsked, isThrUsageAsked, validateFollowupRequest,
+  isFeedingSectionAsked, isIronPeriod, isReasonNotMeasuredAsked, isThrSamAsked, isThrUsageAsked, thr12OptionsFor, validateFollowupRequest,
 } from './payload/followupPayload';
 import {
   GPS_REQUIRED_MESSAGE, SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors, maxCharsRule, otherDetailRule,
@@ -506,7 +506,7 @@ const Followup = () => {
   };
 
     const handleBack = () => {
-        setStep(0);
+        setStep((prevStep) => Math.max(0, prevStep - 1));
     };
 
     // ── Submission (audit W1 / F10) ───────────────────────────────────────────
@@ -965,6 +965,8 @@ const Followup = () => {
                                                                 setFieldValue("stateCode", stateData?.state_code != null ? stateData.state_code.toString() : '');
                                                                 setFieldValue("districtCode", '');
                                                                 setFieldValue("blockCode", '');
+                                                                // THR12 choices differ by state, so its answer no longer applies.
+                                                                setFieldValue("thrMostLiked", '');
                                                                 //              setFieldValue("subDistrict", '');
                                                                 setAddress(stateData || {});
                                                             }}
@@ -2073,165 +2075,25 @@ const Followup = () => {
                                                                                     {t('thr12_among_the_different_packets_of_THR_provided_for_the_child,_which_one_is_most_liked_by_the_child?')}
                                                                                     <span
                                                                                         className={styles.requiredStar}>*</span>
-                                                                                </label><FieldError name="thrMostLiked" />{surveyText("Chhattisgarh")} {values.state === 'Chhattisgarh' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
+                                                                                </label><FieldError name="thrMostLiked" />
+                                                                                <RadioGroup
+                                                                                    aria-label={surveyText("THR most liked")}
+                                                                                    name="thrMostLiked"
+                                                                                    size="small"
+                                                                                    id="thrMostLiked"
+                                                                                    value={values.thrMostLiked}
+                                                                                    onChange={handleChange}
+                                                                                    onBlur={handleBlur}
+                                                                                    error={touched.thrMostLiked && !!errors.thrMostLiked}
+                                                                                >
+                                                                                    {thr12OptionsFor(values.state).map(({value, label}) => (
                                                                                         <FormControlLabel
-                                                                                            value="Mukhyamantri Shishu Shakti Aahar"
+                                                                                            key={value}
+                                                                                            value={value}
                                                                                             control={<Radio/>}
-                                                                                            label={t('thr12_c_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Samvardhit THR"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_c_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Jharkhand' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Shishu aahar"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_j_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Paushtik meetha dalia"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_j_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Madhya Pradesh' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Bal aahar premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_mp_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Khichdi premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_mp_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Halwa premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_mp_o3')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Odisha' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Bardhita Chhatua"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_o_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Rajasthan' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified balahar premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified moong daal chawal khichdi"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified Saada genhu dalia"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o3')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified nutri meetha dalia"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o4')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Telangana' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Balamrutham"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_t_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
+                                                                                            label={t(label)}/>
+                                                                                    ))}
+                                                                                </RadioGroup>
 
                                                                             </Grid>
 
