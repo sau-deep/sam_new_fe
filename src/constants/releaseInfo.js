@@ -10,8 +10,9 @@ import generated from '../generated/releaseInfo.json';
 export const FORM_SCHEMA_VERSIONS = Object.freeze({
   routine: 2,
   household: 2,
-  biannual: 2,
-  followup: 2,
+  biannual: 3, // 3: CA needs a real GPS fix (server rejects 0,0)
+  // v3 (2026-12): required conditional answers and cleared hidden answers (server checks them for v3+).
+  followup: 3,
 });
 
 // Records saved before schema versions existed were built with version 1.

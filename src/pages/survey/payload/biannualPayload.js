@@ -6,6 +6,7 @@
 // post-failure Save Offline reuse the request built here; they never feed an
 // already-encoded request back into the builder.
 import { isBlank, lengthError, textLength } from 'utils/textLimits';
+import { isValidSurveyFix } from 'utils/locationUtils';
 import { buildChildId } from './childId';
 import { BIANNUAL_COLUMNS, checkColumns } from './columnLimits';
 import {
@@ -13,7 +14,8 @@ import {
 } from './biannualRules';
 import { biannualValidationErrors } from './biannualValidation';
 import {
-  ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate, isOnlySpaces, otherDetailRule, trimText,
+  GPS_REQUIRED_MESSAGE, ONLY_SPACES_MESSAGE, OTHER_DETAIL_MAX, REQUIRED_MESSAGE, detailOrNull, isIsoDate, isOnlySpaces,
+  otherDetailRule, trimText,
 } from './common';
 
 export const BIANNUAL_URL = '/form/biannual';
@@ -170,13 +172,40 @@ export function buildBiannualPayload(values, { coordinates = null, enrichLocatio
   // F09: keep the visit date the surveyor selected.
   request.visitDate = values?.visitDate;
 
-  const lat = coordinates?.lat ?? cleaned.latitude;
-  const lng = coordinates?.lng ?? cleaned.longitude;
-  request.latitude = lat != null && lat !== '' ? String(lat) : '0';
-  request.longitude = lng != null && lng !== '' ? String(lng) : '0';
-  Object.assign(request, locationMetadata(coordinates));
+  // GPS: only a real fix is sent; "no fix" (0,0 or blank) is sent as null and blocked by
+  // validateBiannualRequest, so 0,0 is never saved.
+  const fix = isValidSurveyFix(coordinates) ? coordinates : { lat: cleaned.latitude, lng: cleaned.longitude };
+  const hasFix = isValidSurveyFix(fix);
+  request.latitude = hasFix ? String(fix.lat) : null;
+  request.longitude = hasFix ? String(fix.lng) : null;
+  Object.assign(request, locationMetadata(hasFix && fix === coordinates ? coordinates : null));
   return request;
 }
+
+const isNotMeasured = value => String(value ?? '').trim() === '999';
+
+/**
+ * Plausible ANTH1 weight (kg) and ANTH2 height/length (cm) for a child under five; 999 = not measured.
+ * Outside these the value is a typing mistake (the WHO tables end at 120 cm), so it is not saved.
+ */
+export const CA_MEASUREMENT_LIMITS = Object.freeze({
+  current_wt: Object.freeze({ min: 1, max: 35, label: 'Weight', unit: 'kg' }),
+  currentHt: Object.freeze({ min: 40, max: 130, label: 'Height/length', unit: 'cm' }),
+});
+
+/** Message for an implausible ANTH1/ANTH2 value, or null (blank and 999 are not checked here). */
+export function caMeasurementError(field, value) {
+  const limits = CA_MEASUREMENT_LIMITS[field];
+  const text = String(value ?? '').trim();
+  if (!limits || text === '' || isNotMeasured(text)) return null;
+  const n = Number(text);
+  if (!Number.isFinite(n) || n < limits.min || n > limits.max) {
+    return `${limits.label} must be between ${limits.min} and ${limits.max} ${limits.unit} (999 if not measured)`;
+  }
+  return null;
+}
+
+export { GPS_REQUIRED_MESSAGE };
 
 /**
  * Final checks on the request exactly as it will be sent (online or queued).
@@ -187,6 +216,7 @@ export function validateBiannualRequest(req) {
   const errors = biannualValidationErrors(req, { requireChildId: true });
 
   if (!isIsoDate(req.visitDate)) errors.visitDate = 'Select the date of visit';
+  if (!isValidSurveyFix(req.latitude, req.longitude)) errors.latitude = GPS_REQUIRED_MESSAGE;
 
   if (req.careGiverInterview === 'Yes' && isBlank(req.caregiverName)) errors.caregiverName = REQUIRED_MESSAGE;
   else if (isOnlySpaces(req.caregiverName)) errors.caregiverName = ONLY_SPACES_MESSAGE;
@@ -195,6 +225,13 @@ export function validateBiannualRequest(req) {
   if (caregiverNameError && !errors.caregiverName) errors.caregiverName = caregiverNameError;
   const childNameError = lengthError(req.childName, BIANNUAL_LIMITS.childName, 'Child name');
   if (childNameError && !errors.childName) errors.childName = childNameError;
+
+  if (req.careGiverInterview === 'Yes') {
+    Object.keys(CA_MEASUREMENT_LIMITS).forEach((field) => {
+      const e = caMeasurementError(field, req[field]);
+      if (e) errors[field] = e;
+    });
+  }
 
   if (req.hhHeadReligion === 'Others') {
     if (isBlank(req.hhHeadReligionOther)) errors.hhHeadReligionOther = REQUIRED_MESSAGE;

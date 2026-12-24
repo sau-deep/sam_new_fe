@@ -32,13 +32,16 @@ jest.mock('utils/indexDB', () => ({
   getCurrentOwnerId: () => 'tester',
 }));
 jest.mock('utils/networkState', () => ({ __esModule: true, default: () => true }));
-jest.mock('hooks/useFormLocations', () => ({ __esModule: true, default: () => null }));
+jest.mock('hooks/useFormLocations', () => ({ __esModule: true, default: () => ({ loading: false, getStateOptions: () => [{ text: 'Bihar', state_code: 10 }] }) }));
 jest.mock('../../../utils/dailySurveyCount', () => ({
   isSurveyorUser: () => false, incrementDailyCount: () => {}, syncAfterSubmission: () => Promise.resolve(),
 }));
+const GOOD_FIX = { lat: 25.6, lng: 85.1, accuracy: 5, timestamp: '2026-11-28T10:00:00Z' };
+let mockCapture = () => Promise.resolve(GOOD_FIX);
 jest.mock('utils/locationUtils', () => ({
+  isValidSurveyFix: jest.requireActual('utils/locationUtils').isValidSurveyFix,
   resolveSubmissionLocation: c => c,
-  captureSurveyLocation: () => Promise.resolve({ lat: 25.6, lng: 85.1, accuracy: 5, timestamp: '2026-11-28T10:00:00Z' }),
+  captureSurveyLocation: () => mockCapture(),
   surveyLocationMetadata: c => ({ locationAccuracyMeters: c?.accuracy ?? null, locationCapturedAt: c?.timestamp ?? null }),
 }));
 jest.mock('utils/formLocations', () => {
@@ -108,6 +111,7 @@ afterAll(() => jest.restoreAllMocks());
 
 beforeEach(async () => {
   mockDraft = null;
+  mockCapture = () => Promise.resolve(GOOD_FIX);
   window.confirm = () => false;
   mockNavigate.mockReset();
   apiService.post.mockReset();
@@ -237,4 +241,44 @@ it('a restored draft with a hidden "Other" and no detail still submits; the hidd
     weightNotMeasuredReason: '', weightNotMeasuredReasonOtherText: null,
     primaryCaregiver: 'Mother', primaryCaregiverOtherText: null,
   });
+});
+
+it('does not send or queue the form without a GPS fix (no 0,0)', async () => {
+  await act(async () => root.unmount());
+  mockCapture = () => Promise.resolve({ lat: 0, lng: 0, fallback: true, reason: 'unavailable' });
+  apiService.post.mockResolvedValue({ success: true, statusCode: 200 });
+  saveOfflineForm.mockResolvedValue(true);
+  root = createRoot(container);
+  const show = element => root.render(element);
+  await act(async () => { show(<MemoryRouter><BiAnnual /></MemoryRouter>); await sleep(30); });
+  expect(container.querySelector('[data-testid="gps-missing"]')).not.toBeNull();
+
+  await fillGeneralInformation();
+  await step(() => container.querySelector('button[type="submit"]').click(), 80);
+  expect(apiService.post).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain('Location (GPS) was not captured');
+  const offline = buttonWithText(/^Save Offline$/);
+  if (offline) {
+    await step(() => offline.click(), 80);
+    expect(saveOfflineForm).not.toHaveBeenCalled();
+  }
+
+  // GPS comes back: Try Again picks up the fix and the form is sent with it.
+  mockCapture = () => Promise.resolve(GOOD_FIX);
+  await step(() => buttonWithText(/^Try Again/).click(), 40);
+  await step(() => container.querySelector('button[type="submit"]').click(), 80);
+  expect(apiService.post).toHaveBeenCalledTimes(1);
+  expect(apiService.post.mock.calls[0][1]).toMatchObject({ latitude: '25.6', longitude: '85.1' });
+});
+
+it('a double tap on Submit sends the form once', async () => {
+  let finish;
+  apiService.post.mockImplementation(() => new Promise(r => { finish = r; }));
+  await fillGeneralInformation();
+  const submit = container.querySelector('button[type="submit"]');
+  await step(() => { submit.click(); submit.click(); }, 40);
+  await step(() => submit.click(), 40);
+  expect(apiService.post).toHaveBeenCalledTimes(1);
+  await act(async () => { finish({ success: true, statusCode: 200 }); await sleep(40); });
+  expect(apiService.post).toHaveBeenCalledTimes(1);
 });

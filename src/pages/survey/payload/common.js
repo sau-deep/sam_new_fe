@@ -20,6 +20,10 @@ export const LONG_NOTE_MAX = 5000;
 
 export const REQUIRED_MESSAGE = 'This is a required field';
 
+/** Shown when a form that needs a real location (CA, Follow-Up) has none. */
+export const GPS_REQUIRED_MESSAGE = 'Location (GPS) was not captured. Turn on Location on the phone, '
+  + 'go outside if needed, and tap "Try Again" before saving.';
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}(:\d{2})?$/;
 

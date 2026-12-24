@@ -208,6 +208,28 @@ export const getLocationWithFallback = async (maxAge = 300000) => {
 };
 
 /**
+ * A real GPS fix: finite numbers inside the world range and not the 0,0 placeholder that
+ * means "no fix". Accepts { lat, lng } objects or two values.
+ */
+export function isValidSurveyFix(latOrFix, lng) {
+  const lat = typeof latOrFix === 'object' && latOrFix !== null ? latOrFix.lat : latOrFix;
+  const lon = typeof latOrFix === 'object' && latOrFix !== null ? latOrFix.lng : lng;
+  if (lat === null || lat === undefined || lat === '' || lon === null || lon === undefined || lon === '') return false;
+  const a = Number(lat);
+  const b = Number(lon);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+  if (a === 0 && b === 0) return false;
+  return Math.abs(a) <= 90 && Math.abs(b) <= 180;
+}
+
+/** Is this error a refused location permission (web code 1, or the Android plugin's message)? */
+function isPermissionError(error) {
+  if (!error) return false;
+  if (error.code === 1) return true;
+  return /denied|permission|not authori[sz]ed|disabled/i.test(String(error.message || error));
+}
+
+/**
  * Remember a survey GPS reading as the device's last recorded location, so a
  * later survey can still be saved when no fresh fix is possible (offline, no
  * A-GPS, indoors). Best effort: storage failures never block a survey.
@@ -251,7 +273,7 @@ export function lastRecordedSurveyLocation() {
   };
 }
 
-const NATIVE_PERMISSION_ERROR = /denied|permission|not authori[sz]ed|disabled/i;
+const NATIVE_MAX_FIX_DELAY_MS = 5000;
 
 // Survey readings are scoped to the current visit. A fresh fix is stored as the
 // last recorded location; when no fresh fix arrives in the capture window (no
@@ -262,8 +284,8 @@ export function captureSurveyLocation() {
   return new Promise((resolve) => {
     const native = Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('Geolocation');
     const geolocation = navigator.geolocation;
-    const unavailable = { lat: 0, lng: 0, fallback: true };
-    const withoutFix = () => lastRecordedSurveyLocation() || unavailable;
+    let reason = 'unavailable';
+    const withoutFix = () => lastRecordedSurveyLocation() || { lat: 0, lng: 0, fallback: true, reason };
     if (!native && !geolocation) {
       resolve(withoutFix());
       return;
@@ -312,20 +334,31 @@ export function captureSurveyLocation() {
       if (best.accuracy <= targetAccuracyMeters) finish();
     };
     if (native) {
-      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: captureWindowMs }, (position, error) => {
+      // For a watch, the Android plugin uses `timeout` as the longest time it may hold fixes back to
+      // deliver them in a batch. 20 s delivered the first fix after ~25 s, past the capture window.
+      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: NATIVE_MAX_FIX_DELAY_MS }, (position, error) => {
         if (position) receive(position);
-        // A timeout or "position unavailable" can recover within the capture
-        // window (cold GPS without A-GPS); only a permission problem ends it early.
-        else if (error && NATIVE_PERMISSION_ERROR.test(String(error.message || error))) finish();
+        // A timeout or a missing fix can still recover within the capture window (a cold GPS
+        // often needs more than 10 s); only a refused permission ends the capture early.
+        else if (isPermissionError(error)) {
+          reason = 'denied';
+          finish();
+        }
       }).then(id => {
         watchId = id;
         if (finished) Geolocation.clearWatch({ id }).catch(console.error);
-      }).catch(() => finish());
+      }).catch((error) => {
+        if (isPermissionError(error)) reason = 'denied';
+        finish();
+      });
       return;
     }
     watchId = geolocation.watchPosition(receive, (error) => {
       // Unavailable readings can recover during the capture window.
-      if (error.code === 1) finish();
+      if (error.code === 1) {
+        reason = 'denied';
+        finish();
+      }
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: captureWindowMs });
   });
 }

@@ -7,6 +7,7 @@ import styles from "./survey.module.css";
 import * as Yup from "yup";
 import useNetworkStatus from 'utils/networkState';
 import {
+    Alert,
     Box,
     Button,
     Checkbox,
@@ -28,7 +29,7 @@ import apiService from '../../services/api';
 import Loader from "components/ui/Loader";
 import SnackBar from "components/ui/SnackBar";
 import WhatsAppContact from "components/ui/WhatsAppContact";
-import {ArrowBack, ArrowForward, Check} from "@mui/icons-material";
+import {ArrowBack, ArrowForward, Check, LocationOff, LocationOn} from "@mui/icons-material";
 // Per-form location helpers (block-level, backend-driven + offline cache).
 import { getFormLocationHelpers } from "utils/formLocations";
 import useFormLocations from "hooks/useFormLocations";
@@ -37,15 +38,18 @@ import { useFormTranslation } from "hooks/useFormTranslation";
 import {filterNumberKeyDown} from 'utils'
 import {saveOfflineForm, newClientId} from 'utils/indexDB'
 import {
-  FEEDING_SECTION_RESET, FOLLOWUP_DETAIL_LIMITS, FOLLOWUP_LIMITS, FOLLOWUP_URL, buildFollowupPayload,
-  followupFieldForKey, isChronicSpecifyAsked, isFeedingSectionAsked, isThrUsageAsked, validateFollowupRequest,
+  DOB_AFTER_VISIT_MESSAGE, followupAgeMonths, isDobAfterVisit,
+  FEEDING_SECTION_RESET, FOLLOWUP_DETAIL_LIMITS, FOLLOWUP_LIMITS, FOLLOWUP_OTHER_DETAIL_INPUTS, FOLLOWUP_REQUIRED_WHEN,
+  FOLLOWUP_URL, HEIGHT_NOT_MEASURED, NOT_MEASURED_POSITION, WEIGHT_NOT_MEASURED, buildFollowupPayload,
+  followupFieldForKey, followupMissingAnswers, hasHomeVisits, isAdmissionDateRequired, isChronicSpecifyAsked,
+  isFeedingSectionAsked, isIronPeriod, isReasonNotMeasuredAsked, isThrSamAsked, isThrUsageAsked, thr12OptionsFor, validateFollowupRequest,
 } from './payload/followupPayload';
 import {
-  SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors, maxCharsRule, otherDetailRule,
+  GPS_REQUIRED_MESSAGE, SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors, maxCharsRule, otherDetailRule,
   requiredTextRule, sendSurvey,
 } from './payload/common';
 import usePreventPageReload from 'hooks/usePreventPageReload';
-import { captureSurveyLocation, surveyLocationMetadata, resolveSubmissionLocation } from 'utils/locationUtils';
+import { captureSurveyLocation, isValidSurveyFix, resolveSubmissionLocation, surveyLocationMetadata } from 'utils/locationUtils';
 
 import { useFormikContext } from "formik";
 import ErrorReportingDialog from '../../components/ui/ErrorReportingDialog';
@@ -62,6 +66,17 @@ const {
   getBlockOptionsByDistrictName,
   getVillageOptionsByBlockName,
 } = getFormLocationHelpers("FOLLOWUP");
+
+/** Keeps CQ5 at completed months on the visit date when either date changes or a draft is reopened. */
+function AgeAtVisit() {
+  const { values, setFieldValue } = useFormikContext();
+  const age = followupAgeMonths(values);
+  const stale = String(values.childAgeMonths ?? '') !== String(age);
+  useEffect(() => {
+    if (stale) setFieldValue('childAgeMonths', age);
+  }, [stale, age, setFieldValue]);
+  return null;
+}
 
 /** Re-derive location codes from selected labels so payload always has codes. */
 function enrichFollowupLocationCodes(v) {
@@ -98,6 +113,24 @@ function enrichFollowupLocationCodes(v) {
 // FD1–FD4 skip logic, the "Other" encodings and the request builder live in
 // ./payload/followupPayload so Submit, Save Offline and Retry share them.
 
+/** One Yup rule per conditional question / Other box, reading the shared missing-answer check. */
+const CONDITIONAL_REQUIRED_RULES = Object.fromEntries(
+    [...Object.keys(FOLLOWUP_REQUIRED_WHEN), ...Object.keys(FOLLOWUP_OTHER_DETAIL_INPUTS)].map((field) => [
+        field,
+        Yup.mixed().test('required-when-shown', 'This is a required field', function () {
+            const message = followupMissingAnswers(this.parent)[field];
+            return message ? this.createError({ message }) : true;
+        }),
+    ]),
+);
+
+/** Error text under a question whose input does not show one itself (radio groups, checkbox groups). */
+const FieldError = ({ name }) => {
+    const { errors, touched } = useFormikContext();
+    const message = touched[name] && errors[name];
+    return message ? <div className={styles.error}>{surveyText(message)}</div> : null;
+};
+
 // Validation schemas for each step
 const step1ValidationSchema = Yup.object({
     state: Yup.string().required("This is required field"),
@@ -121,7 +154,10 @@ const step2ValidationSchema = Yup.object({
     childSex: Yup.string().required("This is required field"),
     // F06: "Other - <detail>" in a 30-character column: detail required, at most 22
     childSex_other: otherDetailRule({ mainField: 'childSex', max: FOLLOWUP_DETAIL_LIMITS.childSex }),
-    childDob: Yup.string().required("This is required field"),
+    childDob: Yup.string().required("This is required field")
+        .test('dob-before-visit', DOB_AFTER_VISIT_MESSAGE, function (childDob) {
+            return !isDobAfterVisit({ childDob, visitDate: this.parent.visitDate });
+        }),
     childAgeMonths: Yup.string().required("This is required field"),
     birthWeight: Yup.string().required("This is required field"),
     chronicMedicalCondition: Yup.string().required("This is required field"),
@@ -174,11 +210,13 @@ const step2ValidationSchema = Yup.object({
     lastRecordedWeight: Yup.string().required("This is required field"),
     lastMeasurementDate: Yup.string().required("This is required field"),
     measurementMethod: Yup.string().required("This is required field"),
-    reasonNotMeasured: Yup.string().required("This is required field"),
-
     currentWeight: Yup.number()
-        .min(1, "Must be at least 1")
-        .max(99, "Must be less than 99")
+        // A child under five: 1–40 kg, or 99 when the weight was not measured.
+        .test(
+            'child-weight-range',
+            'Must be 1-40 kg, or 99 if not measured',
+            value => value === undefined || value === null || value === WEIGHT_NOT_MEASURED || (value >= 1 && value <= 40)
+        )
         .test(
             'decimal-precision',
             'Must have at most 3 decimal places',
@@ -221,6 +259,10 @@ const step2ValidationSchema = Yup.object({
     referredToHealthFacility: Yup.string().required("This is required field"),
     receivedThr: Yup.string().required("This is required field"),
     ashaHomeVisitsCount:Yup.string().required("This is required field"),
+
+    // Conditional questions marked * and the "Other" text boxes: required while shown
+    // (same rules as validateFollowupRequest; see FOLLOWUP_REQUIRED_WHEN).
+    ...CONDITIONAL_REQUIRED_RULES,
 });
 
 // C4: long notes at most 5000 characters
@@ -261,15 +303,40 @@ const Followup = () => {
     const [coordinates, setCoordinates] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const [locationStatus, setLocationStatus] = useState('checking'); // 'checking', 'granted', 'denied', 'unavailable'
+    // The latest location, readable inside async handlers without waiting for a re-render.
+    const coordinatesRef = useRef(null);
+    const mountedRef = useRef(true);
+
+    /**
+     * Read the GPS once (up to 20 s; falls back to the last recorded location).
+     * "No location" never replaces a real one. Returns the location the form now
+     * holds, or null: the form cannot be saved without one (0,0 is never sent).
+     */
+    const captureLocation = async () => {
+        setLocationStatus('checking');
+        let data;
+        try {
+            data = await captureSurveyLocation();
+        } catch (error) {
+            console.error('Followup: location error:', error);
+        }
+        if (isValidSurveyFix(data)) coordinatesRef.current = data;
+        const current = coordinatesRef.current;
+        if (mountedRef.current) {
+            setCoordinates(current);
+            if (current) setLocationStatus('granted');
+            else setLocationStatus(data?.reason === 'denied' ? 'denied' : 'unavailable');
+        }
+        return current;
+    };
+
     useEffect(() => {
-        let active = true;
-        captureSurveyLocation().then((location) => {
-            if (active) {
-                setCoordinates(location);
-            }
-        });
-        return () => { active = false; };
-    }, []); // Empty dependency array - run only once on mount
+        mountedRef.current = true;
+        captureLocation();
+        return () => { mountedRef.current = false; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // run only once on mount
 
     // Prevent accidental page reload
     const { confirmNavigation } = usePreventPageReload(
@@ -397,6 +464,11 @@ const Followup = () => {
         ashaHomeVisitsCount:'',
         weightMeasuredTimes:'',
         heightMeasuredTimes:'',
+        timesIronSyrupConsumedTimes:'',
+        timesMultiVitConsumedTimes:'',
+        reasonLessMultivitaminConsumedSpecify:'',
+        awwCounselingToolsUsed_other:'',
+        ashaCounselingToolsUsed_other:'',
     };
 
      const handleNext = (values, actions) => {
@@ -426,14 +498,15 @@ const Followup = () => {
       actions.setErrors(errors); // Set formik errors
       // const element = document.querySelector('.survey_invalid__FWSPn')
       setTimeout(() => {
-        const element = document.getElementsByClassName('survey_invalid__xnDLv')[0]
+        const first = Object.keys(errors)[0];
+        const element = first && (document.querySelector(`[name="${first}"]`) || document.getElementById(first));
         element?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       }, 500);
     });
   };
 
     const handleBack = () => {
-        setStep(0);
+        setStep((prevStep) => Math.max(0, prevStep - 1));
     };
 
     // ── Submission (audit W1 / F10) ───────────────────────────────────────────
@@ -446,9 +519,24 @@ const Followup = () => {
     const startedAt = useRef(performance.now());
   const preparedRef = useRef(null);
 
-    const buildRequest = (values) => buildFollowupPayload(values, {
-      // Never blocked on location: fall back to the last recorded location.
-      coordinates: resolveSubmissionLocation(coordinates),
+    // One save at a time: a second tap while the location is read or the form is sent is
+    // ignored, so a double tap cannot store the same visit twice.
+    const busyRef = useRef(false);
+    const [busy, setBusy] = useState(false);
+    const runOnce = async (action) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      try {
+        await action();
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    };
+
+    const buildRequest = (values, location) => buildFollowupPayload(values, {
+      coordinates: location,
       enrichLocationCodes: enrichFollowupLocationCodes,
       locationMetadata: surveyLocationMetadata,
     });
@@ -474,8 +562,20 @@ const Followup = () => {
 
     /** Validate every step and the final request. Returns { request, clientSubmissionId } or null. */
     const prepareSubmission = async (values) => {
+      // A real location is required: the form's own, else the last recorded one, else read the GPS again now.
+      let location = resolveSubmissionLocation(coordinatesRef.current);
+      if (!isValidSurveyFix(location)) {
+        setShowSnackBar(true);
+        setSnackBarMessage({ text: surveyText("Getting the location (GPS)... please wait."), type: "info" });
+        location = await captureLocation();
+        if (!isValidSurveyFix(location)) {
+          showFormErrors({}, surveyText(GPS_REQUIRED_MESSAGE));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return null;
+        }
+      }
       const yupErrors = await collectYupErrors([step1ValidationSchema, step2ValidationSchema, step3ValidationSchema], values);
-      const request = buildRequest(values);
+      const request = buildRequest(values, location);
       const { fields, unmatched } = mapRequestErrors(validateFollowupRequest(request), followupFieldForKey, values);
       const errors = { ...fields, ...yupErrors };
       if (Object.keys(errors).length > 0) {
@@ -602,18 +702,18 @@ const Followup = () => {
     };
 
     /** Formik submit (final step): full validation, then send or queue. */
-    const handleFinalSubmit = async (values) => {
+    const handleFinalSubmit = (values) => runOnce(async () => {
       const prepared = await prepareSubmission(values);
       if (!prepared) return;
       if (!isOnline) await queueOffline(prepared);
       else await submitOnline(prepared);
-    };
+    });
 
     /** The page's Save Offline button: same validation as Submit, never a bypass. */
-    const handleSaveOfflineClick = async (values) => {
+    const handleSaveOfflineClick = (values) => runOnce(async () => {
       const prepared = await prepareSubmission(values);
       if (prepared) await queueOffline(prepared);
-    };
+    });
 
     // Get today's date in the format YYYY-MM-DD
     const date = new Date();
@@ -621,29 +721,6 @@ const Followup = () => {
     const today = date.getFullYear() + '-' +
         String(date.getMonth() + 1).padStart(2, '0') + '-' +
         String(date.getDate()).padStart(2, '0');
-
-    const getDobDays = date => {
-        if (date) {
-            const selectedDate = new Date(date);
-            const today = new Date();
-            const timeDifference = today - selectedDate;
-
-            // Calculate days
-            const days = Math.floor(timeDifference / (1000 * 60 * 60 * 24));
-
-            return days
-        }
-    }
-    const getDobMonths = date => {
-        if (date) {
-            const selectedDate = new Date(date);
-            const today = new Date();
-            const months = today.getMonth() - selectedDate.getMonth() +
-                (12 * (today.getFullYear() - selectedDate.getFullYear()));
-
-            return months
-        }
-    }
 
     // Monitor network status changes and notify user without affecting form data
     const previousOnlineStatus = useRef(isOnline);
@@ -798,6 +875,26 @@ const Followup = () => {
                             <Typography variant="h3" className={styles.heading}>{t('followup')}</Typography>
                         </Box>
                         <FormLanguageSelect />
+                        {/* Location status: the form cannot be saved without a location */}
+                        <Box mb={3}>
+                            {locationStatus === 'checking' && (
+                                <Alert severity="info" icon={<LocationOn />}>{surveyText("Getting the location (GPS)...")}</Alert>
+                            )}
+                            {locationStatus === 'granted' && (
+                                <Alert severity="success" icon={<LocationOn />}>
+                                    {surveyText("Location captured")}
+                                    {Number.isFinite(coordinates?.accuracy) ? ` (± ${Math.round(coordinates.accuracy)} m)` : ''}
+                                </Alert>
+                            )}
+                            {(locationStatus === 'denied' || locationStatus === 'unavailable') && (
+                                <Alert severity="error" icon={<LocationOff />} data-testid="gps-missing"
+                                       action={<Button color="inherit" size="small" onClick={captureLocation}>{surveyText("Try Again")}</Button>}>
+                                    {locationStatus === 'denied'
+                                        ? surveyText("Location permission is off. Allow location for this app, then tap Try Again. The form cannot be saved without a location.")
+                                        : surveyText("No GPS location yet. Make sure Location is on, step outside if possible, and tap Try Again. The form cannot be saved without a location.")}
+                                </Alert>
+                            )}
+                        </Box>
                         <Formik
                             initialValues={initialValues}
                             validationSchema={(values) =>
@@ -823,6 +920,7 @@ const Followup = () => {
                                 return (
                                 <Form autoComplete="off">
                                     <FormObserver />
+                                    <AgeAtVisit />
 
                                     {step === 0 && (
                                         <>
@@ -867,6 +965,8 @@ const Followup = () => {
                                                                 setFieldValue("stateCode", stateData?.state_code != null ? stateData.state_code.toString() : '');
                                                                 setFieldValue("districtCode", '');
                                                                 setFieldValue("blockCode", '');
+                                                                // THR12 choices differ by state, so its answer no longer applies.
+                                                                setFieldValue("thrMostLiked", '');
                                                                 //              setFieldValue("subDistrict", '');
                                                                 setAddress(stateData || {});
                                                             }}
@@ -1320,11 +1420,10 @@ const Followup = () => {
                                                             onChange={(event) => {
                                                                 const selectedDate = event.target.value;
                                                                 setFieldValue('childDob', selectedDate);
-                                                                //         setFieldValue('childAgeDays', getDobDays(selectedDate));
-                                                                const ageMonths = getDobMonths(selectedDate);
-                                                                setFieldValue('childAgeMonths', ageMonths);
+                                                                // AgeAtVisit fills CQ5 from this date and the date of visit
+                                                                const ageMonths = followupAgeMonths({ childDob: selectedDate, visitDate: values.visitDate });
                                                                 // FD1–FD4 are not asked for children 6 months or younger: drop stale answers
-                                                                if (!isFeedingSectionAsked(ageMonths)) {
+                                                                if (ageMonths !== '' && !isFeedingSectionAsked(ageMonths)) {
                                                                     Object.entries(FEEDING_SECTION_RESET).forEach(([field, value]) => setFieldValue(field, value));
                                                                 }
                                                             }}
@@ -1570,7 +1669,7 @@ const Followup = () => {
                                                         <label className={styles.label} htmlFor="receivedThr">
                                                             {t('thr1_Did_the_child_receive_THR_during_past_three_months?')}
                                                             <span className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="receivedThr" />
                                                         <RadioGroup aria-label={surveyText("Received THR")} name="receivedThr"
                                                                     size="small"
                                                                     id="receivedThr" value={values.receivedThr}
@@ -1597,7 +1696,7 @@ const Followup = () => {
                                                                        htmlFor="receivedThrMonthsCount">
                                                                     {t('thr2_out_of_the_three_months,_in_how_many_months_did_you_receive_THR_for_the_child?')}
                                                                     <span className={styles.requiredStar}>*</span>
-                                                                </label>
+                                                                </label><FieldError name="receivedThrMonthsCount" />
                                                                 <RadioGroup aria-label={surveyText("THR months count")}
                                                                             name="receivedThrMonthsCount" size="small"
                                                                             id="receivedThrMonthsCount"
@@ -1623,7 +1722,7 @@ const Followup = () => {
                                                                        htmlFor="infoRecordsVerification">
                                                                     {t('thr3_is_above_information_available_in_the_records_for_verification?')}
                                                                     <span className={styles.requiredStar}>*</span>
-                                                                </label>
+                                                                </label><FieldError name="infoRecordsVerification" />
                                                                 <em>{t("Check if there is any card available with mother that records provision of THR to the mother")}</em>
                                                                 <RadioGroup aria-label={surveyText("THR records available")}
                                                                             name="infoRecordsVerification"
@@ -1650,7 +1749,7 @@ const Followup = () => {
                                                                        htmlFor="reasonNotReceivedThr">
                                                                     {t('thr4_what_was_the_reason_for_not_receiving_THR?')}
                                                                     <span className={styles.requiredStar}>*</span>
-                                                                </label>
+                                                                </label><FieldError name="reasonNotReceivedThr" />
                                                                 <RadioGroup aria-label={surveyText("THR not received")}
                                                                             name="reasonNotReceivedThr" size="small"
                                                                             id="reasonNotReceivedThr"
@@ -1671,7 +1770,7 @@ const Followup = () => {
                                                             </Grid>
                                                         </>
                                                     )}
-                                                    {values.receivedThr !== 'ChildIsUnderSixMonths' && (
+                                                    {isThrSamAsked(values) && (
                                                         <>
                                                             <Grid item xs={12} className={{
                                                                 [styles.invalid]: touched.receivedThrSam && !!errors.receivedThrSam,
@@ -1680,7 +1779,7 @@ const Followup = () => {
                                                                        htmlFor="receivedThrSam">
                                                                     {t('thr5_have_you_received_this_A-THR/THR_entitled_for_SAM_children,_during_past_one_month?')}
                                                                     <span className={styles.requiredStar}>*</span>
-                                                                </label>
+                                                                </label><FieldError name="receivedThrSam" />
                                                                 <em>{t("show the packet of THR or picture of the packet entitled for SAM children, during past one month")}</em>
                                                                 <div>
                                                                     {values.state === 'Chhattisgarh' && (
@@ -1771,7 +1870,7 @@ const Followup = () => {
                                                                             {t('thr7_was_the_THR_consumed_during_past_one_month?')}
                                                                             <span
                                                                                 className={styles.requiredStar}>*</span>
-                                                                        </label>
+                                                                        </label><FieldError name="thrConsumed" />
                                                                         <RadioGroup aria-label={surveyText("THR consumed")}
                                                                                     name="thrConsumed"
                                                                                     size="small"
@@ -1805,7 +1904,7 @@ const Followup = () => {
                                                                                 {t('thr8_if_no,_what_is_the_reason_for_not_consuming_THR?')}
                                                                                 <span
                                                                                     className={styles.requiredStar}>*</span>
-                                                                            </label>
+                                                                            </label><FieldError name="reasonNotConsumed" />
                                                                             <RadioGroup
                                                                                 aria-label={surveyText("Reason for not consuming THR")}
                                                                                 name="reasonNotConsumed" size="small"
@@ -1851,7 +1950,7 @@ const Followup = () => {
                                                                                     {t('thr9_if_yes,_who_consumed_the_THR?')}
                                                                                     <span
                                                                                         className={styles.requiredStar}>*</span>
-                                                                                </label>
+                                                                                </label><FieldError name="whoConsumedThr" />
                                                                                 <RadioGroup
                                                                                     aria-label={surveyText("Who consumed THR")}
                                                                                     name="whoConsumedThr" size="small"
@@ -1916,7 +2015,7 @@ const Followup = () => {
                                                                                     {t('thr11_how_much_quantity_of_THR_do_you_use_for_preparing_feed_for_the_child_every_day?')}
                                                                                     <span
                                                                                         className={styles.requiredStar}>*</span>
-                                                                                </label>
+                                                                                </label><FieldError name="quantityThrEveryDay" />
                                                                                 <em>{t('Standard size of Katori is 250ml')}</em>
                                                                                 <RadioGroup
                                                                                     aria-label={surveyText("Quantity THR every day")}
@@ -1976,165 +2075,25 @@ const Followup = () => {
                                                                                     {t('thr12_among_the_different_packets_of_THR_provided_for_the_child,_which_one_is_most_liked_by_the_child?')}
                                                                                     <span
                                                                                         className={styles.requiredStar}>*</span>
-                                                                                </label>{surveyText("Chhattisgarh")} {values.state === 'Chhattisgarh' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
+                                                                                </label><FieldError name="thrMostLiked" />
+                                                                                <RadioGroup
+                                                                                    aria-label={surveyText("THR most liked")}
+                                                                                    name="thrMostLiked"
+                                                                                    size="small"
+                                                                                    id="thrMostLiked"
+                                                                                    value={values.thrMostLiked}
+                                                                                    onChange={handleChange}
+                                                                                    onBlur={handleBlur}
+                                                                                    error={touched.thrMostLiked && !!errors.thrMostLiked}
+                                                                                >
+                                                                                    {thr12OptionsFor(values.state).map(({value, label}) => (
                                                                                         <FormControlLabel
-                                                                                            value="Mukhyamantri Shishu Shakti Aahar"
+                                                                                            key={value}
+                                                                                            value={value}
                                                                                             control={<Radio/>}
-                                                                                            label={t('thr12_c_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Samvardhit THR"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_c_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Jharkhand' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Shishu aahar"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_j_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Paushtik meetha dalia"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_j_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Madhya Pradesh' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Bal aahar premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_mp_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Khichdi premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_mp_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Halwa premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_mp_o3')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Odisha' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Bardhita Chhatua"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_o_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Rajasthan' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified balahar premix"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified moong daal chawal khichdi"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o2')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified Saada genhu dalia"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o3')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="Fortified nutri meetha dalia"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_r_o4')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
-
-                                                                                {values.state === 'Telangana' && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        <FormControlLabel
-                                                                                            value="Balamrutham"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('thr12_t_o1')}/>
-                                                                                        <FormControlLabel
-                                                                                            value="None of the above"
-                                                                                            control={<Radio/>}
-                                                                                            label={t('nota')}/>
-                                                                                    </RadioGroup>
-                                                                                )}
+                                                                                            label={t(label)}/>
+                                                                                    ))}
+                                                                                </RadioGroup>
 
                                                                             </Grid>
 
@@ -2146,7 +2105,7 @@ const Followup = () => {
                                                                                     {t('thr13_how_do_you_store_the_THR_packet_once_opened?')}
                                                                                     <span
                                                                                         className={styles.requiredStar}>*</span>
-                                                                                </label>
+                                                                                </label><FieldError name="storeThrPacket" />
                                                                                 <RadioGroup
                                                                                     aria-label={surveyText("Store THR packet")}
                                                                                     name="storeThrPacket" size="small"
@@ -2201,7 +2160,7 @@ const Followup = () => {
                                                                            htmlFor="receivedOtherThr">
                                                                         {t('thr14_If_no,_have_you_received_any_other_THR,_during_past_one_month?')}
                                                                         <span className={styles.requiredStar}>*</span>
-                                                                    </label>
+                                                                    </label><FieldError name="receivedOtherThr" />
                                                                     <RadioGroup aria-label={surveyText("Received other THR")}
                                                                                 name="receivedOtherThr" size="small"
                                                                                 id="receivedOtherThr"
@@ -2338,7 +2297,7 @@ const Followup = () => {
                                                                htmlFor="fedSolidOrSemisolidFood">
                                                             {t('fd1_for_children_above_six_months_Yesterday_in_the_day_or_at_night_did_you_feed_the_child_any_solid_or_semi-solid_foods?')}
                                                             <span className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="fedSolidOrSemisolidFood" />
                                                         <RadioGroup aria-label={surveyText("Feed solid food")}
                                                                     name="fedSolidOrSemisolidFood" size="small"
                                                                     id="fedSolidOrSemisolidFood"
@@ -2389,7 +2348,7 @@ const Followup = () => {
                                                                        htmlFor="yesterdayFoodItemsConsumed">
                                                                     {t('CF2')}
                                                                     <span className={styles.requiredStar}>*</span>
-                                                                </label>
+                                                                </label><FieldError name="yesterdayFoodItemsConsumed" />
                                                             </Grid>
 
                                                             <Grid container spacing={3}>
@@ -2662,6 +2621,8 @@ const Followup = () => {
                                                                                 setFieldValue('howToEnrichHomemadeFood_other', e.target.value);
                                                                             }}
                                                                             onBlur={handleBlur}
+                                                                            error={touched.howToEnrichHomemadeFood_other && !!errors.howToEnrichHomemadeFood_other}
+                                                                            helperText={surveyText(touched.howToEnrichHomemadeFood_other && errors.howToEnrichHomemadeFood_other)}
                                                                         />
                                                                     </Grid>
                                                                 )}
@@ -2743,8 +2704,9 @@ const Followup = () => {
 
                                                                                 // Clear dependent values if 'No' is selected
                                                                                 if (value === '2') {
+                                                                                    // Only TM4 depends on TM3. (This used to clear THR9 too, a copy-paste slip that
+                                                                                    // erased the THR9 answer whenever TM3 = No.)
                                                                                     setFieldValue('admittedToHealthFacility', '');
-                                                                                    setFieldValue('whoConsumedThr', '');
                                                                                 }
                                                                             }} onBlur={handleBlur}
                                                                             error={touched.takenToHealthFacility && !!errors.takenToHealthFacility}>
@@ -2765,6 +2727,7 @@ const Followup = () => {
                                                                         <label className={styles.label}
                                                                                htmlFor="reasonNotTakenToHealthFacility">
                                                                             {t('tm3.1_what_were_the_reasons?')}
+                                                                            <span className={styles.requiredStar}>*</span>
                                                                         </label>
                                                                         <TextField
                                                                             size="small"
@@ -2976,7 +2939,7 @@ const Followup = () => {
                                                         </Grid>
 
                                                     )}
-                                                    {values.consumedIronSyrup === '1' && (
+                                                    {isIronPeriod(values) && (
                                                         <Grid item xs={12} className={{
                                                             [styles.invalid]: touched.reasonLessIronSyrupConsumed && !!errors.reasonLessIronSyrupConsumed,
                                                         }}>
@@ -3171,7 +3134,7 @@ const Followup = () => {
                                                             helperText={surveyText(touched.awwHomeVisitsCount && errors.awwHomeVisitsCount)}
                                                         />
                                                     </Grid>
-                                                    {(values.awwHomeVisitsCount !== 0) && (
+                                                    {hasHomeVisits(values.awwHomeVisitsCount) && (
                                                         <>
                                                             <Grid item xs={12} className={{
                                                                 [styles.invalid]: touched.familyPresentDuringAwwVisit && !!errors.familyPresentDuringAwwVisit,
@@ -3541,7 +3504,7 @@ const Followup = () => {
                                                             helperText={surveyText(touched.ashaHomeVisitsCount && errors.ashaHomeVisitsCount)}
                                                         />
                                                     </Grid>
-                                                    {(values.ashaHomeVisitsCount !== 0) && (
+                                                    {hasHomeVisits(values.ashaHomeVisitsCount) && (
                                                         <>
 
                                                             <Grid item xs={12} className={{
@@ -3944,8 +3907,8 @@ const Followup = () => {
                                                     }}>
                                                         <label className={styles.label}
                                                                htmlFor="admissionMeasurementDate">
-                                                            {t('anth3_date_of_admission_measurement')} <span
-                                                            className={styles.requiredStar}>*</span>
+                                                            {t('anth3_date_of_admission_measurement')} {isAdmissionDateRequired(values) && <span
+                                                            className={styles.requiredStar}>*</span>}
                                                         </label>
                                                         <TextField
                                                             size="small"
@@ -4061,6 +4024,7 @@ const Followup = () => {
                                                             type="number"
                                                             name="currentWeight"
                                                             id="currentWeight"
+                                                            disabled={values.measurementMethod === NOT_MEASURED_POSITION}
                                                             value={values.currentWeight}
                                                             onChange={(e) => {
                                                                 const {value} = e.target;
@@ -4091,6 +4055,7 @@ const Followup = () => {
                                                             type="number"
                                                             name="currentHeightLength"
                                                             id="currentHeightLength"
+                                                            disabled={values.measurementMethod === NOT_MEASURED_POSITION}
                                                             value={values.currentHeightLength}
                                                             onChange={(e) => {
                                                                 const {value} = e.target;
@@ -4112,12 +4077,22 @@ const Followup = () => {
                                                         <label className={styles.label} htmlFor="measurementMethod">
                                                             {t('anth9_measuring_lying_down_or_standing_up?')} <span
                                                             className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="measurementMethod" />
                                                         <RadioGroup aria-label={surveyText("Measuring position")}
                                                                     name="measurementMethod" size="small"
                                                                     id="measurementMethod"
                                                                     value={values.measurementMethod}
-                                                                    onChange={handleChange}
+                                                                    onChange={(e) => {
+                                                                        const wasNotMeasured = values.measurementMethod === NOT_MEASURED_POSITION;
+                                                                        handleChange(e);
+                                                                        if (e.target.value === NOT_MEASURED_POSITION) {
+                                                                            setFieldValue('currentWeight', WEIGHT_NOT_MEASURED);
+                                                                            setFieldValue('currentHeightLength', HEIGHT_NOT_MEASURED);
+                                                                        } else if (wasNotMeasured) {
+                                                                            setFieldValue('currentWeight', '');
+                                                                            setFieldValue('currentHeightLength', '');
+                                                                        }
+                                                                    }}
                                                                     onBlur={handleBlur}
                                                                     error={touched.measurementMethod && !!errors.measurementMethod}>
                                                             <FormControlLabel value="LyingDown" control={<Radio/>}
@@ -4136,7 +4111,7 @@ const Followup = () => {
                                                                htmlFor="bilateralPittingOedema">
                                                             {t('anth10_bilateral_pitting_oedema')} <span
                                                             className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="bilateralPittingOedema" />
                                                         <RadioGroup aria-label={surveyText("Bilateral Pitting oedema")}
                                                                     name="bilateralPittingOedema" size="small"
                                                                     id="bilateralPittingOedema"
@@ -4151,13 +4126,14 @@ const Followup = () => {
                                                         </RadioGroup>
                                                     </Grid>
 
+                                                    {isReasonNotMeasuredAsked(values) && (
                                                     <Grid item xs={7} className={{
                                                         [styles.invalid]: touched.reasonNotMeasured && !!errors.reasonNotMeasured,
                                                     }}>
                                                         <label className={styles.label} htmlFor="reasonNotMeasured">
                                                             {t('anth11_if_any_of_the_above_measurement_was_not_done,_what_is_the_reason_for_not_measuring_the_child?')}
                                                             <span className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="reasonNotMeasured" />
                                                         <RadioGroup aria-label={surveyText("Measuring position")}
                                                                     name="reasonNotMeasured" size="small"
                                                                     id="reasonNotMeasured"
@@ -4179,6 +4155,7 @@ const Followup = () => {
                                                                               label={t('na')}/>
                                                         </RadioGroup>
                                                     </Grid>
+                                                    )}
 
                                                     <Grid item xs={12} display={"flex"} alignItems={"center"}
                                                           justifyContent={"center"}>
@@ -4263,7 +4240,7 @@ const Followup = () => {
                                                             variant="contained"
                                                             color="primary"
                                                             type="submit"
-                                                            disabled={loadingStatus || submitButtonDisabled}
+                                                            disabled={loadingStatus || submitButtonDisabled || busy}
                                                             endIcon={<Check/>}
                                                         >
                                                             {loadingStatus ? 
@@ -4277,7 +4254,7 @@ const Followup = () => {
                                                                 variant="outlined"
                                                                 color="warning"
                                                                 onClick={() => handleSaveOfflineClick(values)}
-                                                                disabled={loadingStatus}
+                                                                disabled={loadingStatus || busy}
                                                                 sx={{ ml: 2 }}
                                                             >{surveyText("Save Offline")} </Button>
                                                         )}
