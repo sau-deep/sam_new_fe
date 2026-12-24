@@ -49,6 +49,8 @@ describe('survey location capture', () => {
     Geolocation.clearWatch.mockResolvedValue();
     try {
       const capture = captureSurveyLocation();
+      // On Android `timeout` delays delivery of the fixes: it must stay well inside the 20 s window.
+      expect(Geolocation.watchPosition.mock.calls[0][0]).toEqual({ enableHighAccuracy: true, timeout: 5000 });
       const timestamp = Date.now();
       Geolocation.watchPosition.mock.calls[0][1](reading(8, timestamp));
       expect(surveyLocationMetadata(await capture)).toEqual({

@@ -273,6 +273,8 @@ export function lastRecordedSurveyLocation() {
   };
 }
 
+const NATIVE_MAX_FIX_DELAY_MS = 5000;
+
 // Survey readings are scoped to the current visit. A fresh fix is stored as the
 // last recorded location; when no fresh fix arrives in the capture window (no
 // network for A-GPS, cold GPS), the last recorded location is used instead, so
@@ -332,7 +334,9 @@ export function captureSurveyLocation() {
       if (best.accuracy <= targetAccuracyMeters) finish();
     };
     if (native) {
-      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: captureWindowMs }, (position, error) => {
+      // For a watch, the Android plugin uses `timeout` as the longest time it may hold fixes back to
+      // deliver them in a batch. 20 s delivered the first fix after ~25 s, past the capture window.
+      Geolocation.watchPosition({ enableHighAccuracy: true, timeout: NATIVE_MAX_FIX_DELAY_MS }, (position, error) => {
         if (position) receive(position);
         // A timeout or a missing fix can still recover within the capture window (a cold GPS
         // often needs more than 10 s); only a refused permission ends the capture early.
