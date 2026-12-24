@@ -110,11 +110,15 @@ export const THR12_OPTIONS_BY_STATE = Object.freeze({
   ],
 });
 
+/**
+ * THR12 choices for a state. A state added to the locations without its own packet list still gets
+ * "None of the above": THR12 is required here and on the server, so it must always be answerable.
+ */
+export const thr12OptionsFor = state => THR12_OPTIONS_BY_STATE[state] || [NONE_OF_THE_ABOVE];
+
 /** True when THR12 holds another state's packet (the state was changed after answering). */
-export const isThr12FromOtherState = v => {
-  const options = v && THR12_OPTIONS_BY_STATE[v.state];
-  return !!options && !!v.thrMostLiked && !options.some(({ value }) => value === v.thrMostLiked);
-};
+export const isThr12FromOtherState = v => !!v && !!v.state && !!v.thrMostLiked
+  && !thr12OptionsFor(v.state).some(({ value }) => value === v.thrMostLiked);
 
 /** MN5/MN8 answers after which the count box and the "reason consumed less" question are asked. */
 export const SUPPLEMENT_PERIODS = Object.freeze(['During last one month', 'During last one week']);

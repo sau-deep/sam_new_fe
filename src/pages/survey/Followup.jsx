@@ -40,9 +40,9 @@ import {saveOfflineForm, newClientId} from 'utils/indexDB'
 import {
   DOB_AFTER_VISIT_MESSAGE, followupAgeMonths, isDobAfterVisit,
   FEEDING_SECTION_RESET, FOLLOWUP_DETAIL_LIMITS, FOLLOWUP_LIMITS, FOLLOWUP_OTHER_DETAIL_INPUTS, FOLLOWUP_REQUIRED_WHEN,
-  FOLLOWUP_URL, HEIGHT_NOT_MEASURED, NOT_MEASURED_POSITION, THR12_OPTIONS_BY_STATE, WEIGHT_NOT_MEASURED, buildFollowupPayload,
+  FOLLOWUP_URL, HEIGHT_NOT_MEASURED, NOT_MEASURED_POSITION, WEIGHT_NOT_MEASURED, buildFollowupPayload,
   followupFieldForKey, followupMissingAnswers, hasHomeVisits, isAdmissionDateRequired, isChronicSpecifyAsked,
-  isFeedingSectionAsked, isIronPeriod, isReasonNotMeasuredAsked, isThrSamAsked, isThrUsageAsked, validateFollowupRequest,
+  isFeedingSectionAsked, isIronPeriod, isReasonNotMeasuredAsked, isThrSamAsked, isThrUsageAsked, thr12OptionsFor, validateFollowupRequest,
 } from './payload/followupPayload';
 import {
   GPS_REQUIRED_MESSAGE, SURVEY_LIST_ROUTE, collectYupErrors, errorSummary, localIsoDate, mapRequestErrors, maxCharsRule, otherDetailRule,
@@ -2076,26 +2076,24 @@ const Followup = () => {
                                                                                     <span
                                                                                         className={styles.requiredStar}>*</span>
                                                                                 </label><FieldError name="thrMostLiked" />
-                                                                                {THR12_OPTIONS_BY_STATE[values.state] && (
-                                                                                    <RadioGroup
-                                                                                        aria-label={surveyText("THR most liked")}
-                                                                                        name="thrMostLiked"
-                                                                                        size="small"
-                                                                                        id="thrMostLiked"
-                                                                                        value={values.thrMostLiked}
-                                                                                        onChange={handleChange}
-                                                                                        onBlur={handleBlur}
-                                                                                        error={touched.thrMostLiked && !!errors.thrMostLiked}
-                                                                                    >
-                                                                                        {THR12_OPTIONS_BY_STATE[values.state].map(({value, label}) => (
-                                                                                            <FormControlLabel
-                                                                                                key={value}
-                                                                                                value={value}
-                                                                                                control={<Radio/>}
-                                                                                                label={t(label)}/>
-                                                                                        ))}
-                                                                                    </RadioGroup>
-                                                                                )}
+                                                                                <RadioGroup
+                                                                                    aria-label={surveyText("THR most liked")}
+                                                                                    name="thrMostLiked"
+                                                                                    size="small"
+                                                                                    id="thrMostLiked"
+                                                                                    value={values.thrMostLiked}
+                                                                                    onChange={handleChange}
+                                                                                    onBlur={handleBlur}
+                                                                                    error={touched.thrMostLiked && !!errors.thrMostLiked}
+                                                                                >
+                                                                                    {thr12OptionsFor(values.state).map(({value, label}) => (
+                                                                                        <FormControlLabel
+                                                                                            key={value}
+                                                                                            value={value}
+                                                                                            control={<Radio/>}
+                                                                                            label={t(label)}/>
+                                                                                    ))}
+                                                                                </RadioGroup>
 
                                                                             </Grid>
 

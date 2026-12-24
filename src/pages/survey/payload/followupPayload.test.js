@@ -1,6 +1,6 @@
 import {
   FD3_FOOD_ITEMS, FOLLOWUP_DETAIL_LIMITS, buildFollowupPayload as buildRequest, followupFieldForKey, followupMissingAnswers,
-  THR12_OPTIONS_BY_STATE, hasHomeVisits, isThrUsageAsked, validateFollowupRequest,
+  THR12_OPTIONS_BY_STATE, hasHomeVisits, isThrUsageAsked, thr12OptionsFor, validateFollowupRequest,
 } from './followupPayload';
 import { GPS_REQUIRED_MESSAGE } from './common';
 
@@ -315,6 +315,15 @@ describe('required conditional answers and hidden answers (2026-12 data-quality 
       const own = THR12_OPTIONS_BY_STATE[state].some(option => option.value === value);
       expect(buildFollowupPayload(values({ state, thrMostLiked: value })).thrMostLiked).toBe(own ? value : '');
     })));
+  });
+
+  it('keeps THR12 answerable in a state without its own packet list', () => {
+    expect(thr12OptionsFor('QA State').map(({ value }) => value)).toEqual(['None of the above']);
+    const none = values({ state: 'QA State', thrMostLiked: 'None of the above' });
+    expect(followupMissingAnswers(none)).toEqual({});
+    expect(validateFollowupRequest(buildFollowupPayload(none))).toEqual({});
+    // A packet picked before changing to that state is not kept.
+    expect(buildFollowupPayload(values({ state: 'QA State', thrMostLiked: 'Balamrutham' })).thrMostLiked).toBe('');
   });
 
   it('asks MN6 only when MN5 is last month / last week, like MN9 (C3)', () => {
