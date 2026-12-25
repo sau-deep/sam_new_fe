@@ -1,5 +1,5 @@
 // Flow test for the Follow-Up page: Next with missing answers marks them and scrolls to the
-// top-most one; a double tap on Retry or on the error dialog's Save Offline acts once.
+// top-most one, and opens the next page at the top; a double tap on Retry or on the error dialog's Save Offline acts once.
 /* eslint-disable testing-library/no-render-in-setup, testing-library/no-unnecessary-act, testing-library/no-node-access --
    this file drives the page with react-dom and act() directly; Testing Library is not used. */
 import React from 'react';
@@ -72,6 +72,7 @@ function formik() {
   const form = container.querySelector('form');
   let fiber = form[Object.keys(form).find(k => k.startsWith('__reactFiber'))];
   while (fiber && !fiber.memoizedProps?.innerRef?.current?.setValues) fiber = fiber.return;
+  if (!fiber) throw new Error('Formik handle not found on the page');
   return fiber.memoizedProps.innerRef.current;
 }
 const fill = values => step(() => { formik().setValues({ ...formik().values, ...values }); }, 150);
@@ -95,7 +96,7 @@ async function failToSubmit() {
 beforeEach(async () => {
   mockSkipAnswerRules = false;
   scrolledTo = [];
-  window.scrollTo = () => {};
+  window.scrollTo = jest.fn();
   window.confirm = () => false;
   Element.prototype.scrollIntoView = function scrollIntoView() { scrolledTo.push(this); };
   ['log', 'warn', 'error'].forEach(k => jest.spyOn(console, k).mockImplementation(() => {}));
@@ -130,9 +131,40 @@ it('Next marks every missing answer and scrolls to the top-most one', async () =
   });
 }, 60000);
 
+/** Failing fields on this page whose question shows no error text. */
+const unexplainedErrors = () => Object.entries(formik().errors)
+  .filter(([name, message]) => !field(name)?.closest('.MuiGrid-item')?.textContent.includes(message))
+  .map(([name]) => name);
+
+it('Next shows a message at every missed question on both pages', async () => {
+  await next(700);
+  expect(Object.keys(formik().errors)).toEqual(expect.arrayContaining(['state', 'sexOfRespondent', 'educationRespondent']));
+  expect(unexplainedErrors()).toEqual([]);
+
+  await fill(RESPONDENT);
+  await next();
+  expect(field('childName')).toBeTruthy();
+  await next(700);
+  expect(Object.keys(formik().errors)).toEqual(
+    expect.arrayContaining(['childSex', 'chronicMedicalCondition', 'childWeightLast1Month', 'childHeightLast1Month']),
+  );
+  expect(unexplainedErrors()).toEqual([]);
+}, 60000);
+
+it('Next opens the following page at the top, and only when the page is complete', async () => {
+  window.scrollTo.mockClear();
+  await next(); // nothing answered yet
+  expect(window.scrollTo).not.toHaveBeenCalled();
+  await fill(RESPONDENT);
+  await next();
+  expect(field('childName')).toBeTruthy();
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+}, 60000);
+
 it('a double tap on Retry sends the form once, with the same submission id', async () => {
   await failToSubmit();
   const retry = buttonWithText(/^retry$/i);
+  expect(retry).toBeTruthy();
   await step(() => { retry.click(); retry.click(); }, 300);
   expect(apiService.post).toHaveBeenCalledTimes(2); // the first attempt + one retry
   const ids = apiService.post.mock.calls.map(call => call[2].params.clientSubmissionId);
@@ -147,6 +179,7 @@ it('a double tap on Save Offline in the error dialog saves the form once', async
   await failToSubmit();
   saveOfflineForm.mockImplementation(() => sleep(50));
   const save = [...document.querySelectorAll('[role="dialog"] button')].find(b => /save offline/i.test(b.textContent));
+  expect(save).toBeTruthy();
   await step(() => { save.click(); save.click(); }, 300);
   expect(saveOfflineForm).toHaveBeenCalledTimes(1);
   expect(saveOfflineForm.mock.calls[0][0].clientSubmissionId).toBe(apiService.post.mock.calls[0][2].params.clientSubmissionId);
