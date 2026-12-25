@@ -474,12 +474,8 @@ const Followup = () => {
      const handleNext = (values, actions) => {
     const currentValidationSchema = step === 0 ? step1ValidationSchema : step === 1 ? step2ValidationSchema : step3ValidationSchema;
     // Every failing field, not just the first: the page scrolls to the top-most one below.
-    currentValidationSchema.validate(values, { abortEarly: false }).then((data) => {
-      if (values.ageRespondent) {
-        setStep((prevStep) => prevStep + 1);
-      } else {
-        setStep(2);
-      }
+    currentValidationSchema.validate(values, { abortEarly: false }).then(() => {
+      setStep((prevStep) => prevStep + 1);
       actions.setTouched({}); // Reset touched fields
     }).catch((err) => {
       // Set errors for each invalid field

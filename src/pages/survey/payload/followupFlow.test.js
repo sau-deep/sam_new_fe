@@ -45,16 +45,17 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 const RESPONDENT = {
   state: 'Bihar', district: 'Patna', block: 'Danapur', village: 'Village 45', icdsProject: 'Project', childCode: '1',
-  visitDate: '2026-12-01', nameOfRespondent: 'Test', sexOfRespondent: 'Female', ageRespondent: '30', educationRespondent: 'Primary',
+  visitDate: '2026-12-01', nameOfRespondent: 'Test', sexOfRespondent: 'Female', ageRespondent: '30', educationRespondent: 'Primary (1-5 class)',
 };
+// Medicines, counselling and referral store 1 = Yes, 2 = No; the other questions store Yes / No.
 const CHILD = {
   childName: 'Test', childSex: 'Male', childDob: '2025-01-01', birthWeight: '2.5', chronicMedicalCondition: 'No',
   childWeightLast1Month: 'No', childHeightLast1Month: 'No', fedSolidOrSemisolidFood: 'No', recordedWeightAtAdmission: '7',
-  admissionMeasurementDate: '2026-11-01', lastRecordedWeight: '7', lastMeasurementDate: '2026-11-20', measurementMethod: 'Standing',
+  admissionMeasurementDate: '2026-11-01', lastRecordedWeight: '7', lastMeasurementDate: '2026-11-20', measurementMethod: 'StandingUp',
   currentWeight: 8, lastRecordedHeightLength: 70, recordedHeightLengthAtAdmission: 70, currentHeightLength: 71,
-  bilateralPittingOedema: 'No', receivedMedicinesFromAnmOrMo: 'No', consumedAntibiotics: 'No', consumedDewormingMedicine: 'No',
-  consumedIronSyrup: 'No', consumedMultivitamin: 'No', awwHomeVisitsCount: '0', toldAboutUndernutritionTreatment: 'No',
-  referredToHealthFacility: 'No', receivedThr: 'No', ashaHomeVisitsCount: '0',
+  bilateralPittingOedema: 'No', receivedMedicinesFromAnmOrMo: '2', consumedAntibiotics: '2', consumedDewormingMedicine: '2',
+  consumedIronSyrup: '2', consumedMultivitamin: '2', awwHomeVisitsCount: '0', toldAboutUndernutritionTreatment: '2',
+  referredToHealthFacility: '2', receivedThr: 'No', ashaHomeVisitsCount: '0',
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
