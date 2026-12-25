@@ -477,6 +477,7 @@ const Followup = () => {
     currentValidationSchema.validate(values, { abortEarly: false }).then(() => {
       setStep((prevStep) => prevStep + 1);
       actions.setTouched({}); // Reset touched fields
+      window.scrollTo(0, 0); // Open the next page at its first question
     }).catch((err) => {
       // Set errors for each invalid field
       const errors = {};
@@ -1195,7 +1196,7 @@ const Followup = () => {
                                                         <label className={styles.label} htmlFor="sexOfRespondent">
                                                             {t("gender_of_respondent")} <span
                                                             className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="sexOfRespondent" />
                                                         <RadioGroup aria-label={surveyText("Beneficiary caste category")}
                                                                     name="sexOfRespondent" size="small"
                                                                     id="sexOfRespondent" value={values.sexOfRespondent}
@@ -1269,7 +1270,7 @@ const Followup = () => {
                                                         <label className={styles.label} htmlFor="educationRespondent">
                                                             {t("education_level_of_respondent")} <span
                                                             className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="educationRespondent" />
                                                         <RadioGroup aria-label={surveyText("Beneficiary caste category")}
                                                                     name="educationRespondent" size="small"
                                                                     id="educationRespondent"
@@ -1366,7 +1367,7 @@ const Followup = () => {
                                                         <label className={styles.label} htmlFor="childSex">
                                                             {t('cq2_sex_of_child')} <span
                                                             className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="childSex" />
                                                         <RadioGroup aria-label={surveyText("Beneficiary caste category")}
                                                                     name="childSex" size="small"
                                                                     id="childSex" value={values.childSex}
@@ -1495,7 +1496,7 @@ const Followup = () => {
                                                                htmlFor="chronicMedicalCondition">
                                                             {t('cq6_does_the_child_have_any_chronic_medical_condition_/_disability?')}
                                                             <span className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="chronicMedicalCondition" />
                                                         <RadioGroup aria-label={surveyText("Chronic medical condition")}
                                                                     name="chronicMedicalCondition" size="small"
                                                                     id="chronicMedicalCondition"
@@ -1568,7 +1569,7 @@ const Followup = () => {
                                                         <label className={styles.label} htmlFor="childWeightLast1Month">
                                                             {t("gm1_weight_measured")}
                                                             <span className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="childWeightLast1Month" />
                                                         <RadioGroup aria-label={surveyText("Child weight measured last month")}
                                                                     name="childWeightLast1Month" size="small"
                                                                     id="childWeightLast1Month"
@@ -1618,7 +1619,7 @@ const Followup = () => {
                                                         <label className={styles.label} htmlFor="childHeightLast1Month">
                                                             {t("gm2_height_measured")}
                                                             <span className={styles.requiredStar}>*</span>
-                                                        </label>
+                                                        </label><FieldError name="childHeightLast1Month" />
                                                         <RadioGroup aria-label={surveyText("Child height measured last month")}
                                                                     name="childHeightLast1Month" size="small"
                                                                     id="childHeightLast1Month"
