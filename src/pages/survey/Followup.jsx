@@ -473,12 +473,9 @@ const Followup = () => {
 
      const handleNext = (values, actions) => {
     const currentValidationSchema = step === 0 ? step1ValidationSchema : step === 1 ? step2ValidationSchema : step3ValidationSchema;
-    currentValidationSchema.validate(values).then((data) => {
-      if (values.ageRespondent) {
-        setStep((prevStep) => prevStep + 1);
-      } else {
-        setStep(2);
-      }
+    // Every failing field, not just the first: the page scrolls to the top-most one below.
+    currentValidationSchema.validate(values, { abortEarly: false }).then(() => {
+      setStep((prevStep) => prevStep + 1);
       actions.setTouched({}); // Reset touched fields
     }).catch((err) => {
       // Set errors for each invalid field
@@ -498,8 +495,11 @@ const Followup = () => {
       actions.setErrors(errors); // Set formik errors
       // const element = document.querySelector('.survey_invalid__FWSPn')
       setTimeout(() => {
-        const first = Object.keys(errors)[0];
-        const element = first && (document.querySelector(`[name="${first}"]`) || document.getElementById(first));
+        // The top-most one on the page; the schema lists the conditional questions last.
+        const element = Object.keys(errors)
+          .map((field) => document.querySelector(`[name="${field}"]`) || document.getElementById(field))
+          .filter(Boolean)
+          .reduce((top, el) => (top && !(el.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING) ? top : el), null);
         element?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       }, 500);
     });
@@ -812,7 +812,7 @@ const Followup = () => {
     };
 
     // Retry re-sends the request that was built (same submission id), not the form values.
-    const handleRetry = async () => {
+    const handleRetry = () => runOnce(async () => {
       setShowErrorDialog(false);
       const prepared = preparedRef.current;
       if (!prepared) return;
@@ -823,13 +823,13 @@ const Followup = () => {
       } finally {
         setIsRetrying(false);
       }
-    };
+    });
 
     // The dialog's Save Offline queues the request that just failed to send.
-    const handleErrorSaveOffline = () => {
+    const handleErrorSaveOffline = () => runOnce(async () => {
       const prepared = preparedRef.current;
-      if (prepared) queueOffline(prepared);
-    };
+      if (prepared) await queueOffline(prepared);
+    });
 
     return (
         <>
